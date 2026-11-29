@@ -1247,7 +1247,7 @@ applyUILang();
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const auth=window.NWAuth;
   if(!auth||!auth.call) return;                      // رابط جدول الرحلة للكابتن: بدون روستر
-  const canUp=auth.role==='مدير'||auth.role==='مشرف';
+  const canUp=auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف';
   const cache={};                                     // date -> {map, n, by, at}
   let filled={d1:null,d2:null,date:null};
   // رقم الرحلة بدون مسافات (NW13-O-5 + NW20-O-4 = NW13-O-5+NW20-O-4)
