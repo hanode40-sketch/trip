@@ -1942,7 +1942,7 @@ applyUILang();
           ${c.length?`<div class="s">🪪 جدول الرحلة انرسل ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-send="${esc(it.duty)}" data-iq="${esc(iq)}">${m.length?'↻ إعادة':'📤 إرسال المسار'}</button><button class="bbtn sm" data-card="${esc(it.duty)}" data-iq="${esc(iq)}" ${busOf(it)?'':'disabled title="حدد رقم الحافلة أول"'}>🪪 جدول الرحلة</button>${canSwap(it)?`<button class="bbtn sm" data-swap="${esc(it.duty)}" data-iq="${esc(iq)}" title="الكابتن متعذر؟ بدّله">🔁 تبديل</button>`:''}</div></div>`; }).join('');
     const viewBtn=(it.off?'':`<button class="bbtn sm" data-view="${esc(it.duty)}" style="margin-top:6px">🖼️ عرض جدول الرحلة</button>`)
-      +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?' على '+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
+      +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
     return `<div class="bduty${dutyDone(it)?' done':''}${it.off?' off':''}" style="--bc:${B[0]}"><div class="bdh"><div><span class="t">${esc(it.duty)}</span><span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span>${it.trips.length>1?`<span class="btag" style="background:#ede9fe;color:#5b21b6">${it.trips.length} رحلات</span>`:''}</div>
       <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':`<br>⏰ إرسال المسار قبل ${fmtTs(dlTs(it))}`}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${viewBtn}</div>`;
@@ -2183,6 +2183,38 @@ applyUILang();
     ['عنده رحلة اليوم','has a trip today'],['بيصير تبادل','will be an exchange'],['✓ متاح (مو في روستر اليوم)','✓ available (not in today\'s roster)'],
     ['📤 رفع جدول الرحلات','📤 Upload trip schedule'],['جاري قراءة الملف...','Reading file...'],['ما فيه جدول رحلات مرفوع بعد.','No trip schedule uploaded yet.'],
     ['الشميسي','Shumaisi'],['الرياض','Riyadh'],['المدينة','Madinah'],['تبوك','Tabuk'],['جازان','Jazan'],['خميس مشيط','Khamis Mushait'],['حائل','Hail'],['البشائر','Al Bashayer'],['بريدة','Buraydah'],
+    // المواقع
+    ['📍 المواقع','📍 Locations'],['🔍 ابحث باسم الموقع أو رقم المسار (مثل NW15)','🔍 Search by location name or route (e.g. NW15)'],['🏠 السكن','🏠 Housing'],['🚏 المحطات','🚏 Stations'],['☕ الاستراحات','☕ Rest stops'],['الكل','All'],['🗺️ فتح الخريطة','🗺️ Open map'],
+    ['📋 نسخ الرابط','📋 Copy link'],['✓ تم النسخ','✓ Copied'],['لا يوجد رابط','No link'],['روابط مختلفة','different links'],[' — نتيجة البحث «',' — search results “'],['»','”'],[' موقع',' locations'],
+    ['سكن ','Housing '],['سكن','Housing'],
+    // المخالفات المرورية
+    ['مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى','traffic violation(s) awaiting his acknowledgement or objection — until'],
+    ['مخالفة مرورية لم تُرسل له بعد','traffic violation(s) not sent to him yet'],['⚠️ عليه','⚠️ Has'],['🟠 عليه','🟠 Has'],
+    ['✅ تم التنبيه والتحدث مع الكابتن','✅ Alerted and talked to the captain'],['شفت التنبيه وتحدثت مع الكابتن عن المخالفات','I saw the alert and talked to the captain about the violations'],
+    ['(مطلوب قبل إرسال جدول الرحلة)','(required before sending the trip schedule)'],['📲 رابط المخالفات','📲 Violations link'],
+    ['🗂️ إرسال المخالفات من نظام المخالفات','🗂️ Send violations from the Traffic Violations system'],['📲 إعادة إرسال رابط المخالفات للكابتن','📲 Resend violations link to the captain'],
+    ['تحدّث مع الكابتن قبل المغادرة','Talk to the captain before departure'],[': يفتح رسالة المخالفات على الواتساب ويؤكد',': he opens the violations message on WhatsApp and confirms'],
+    ['الإقرار','acknowledgement'],['الاعتراض','objection'],['المخالفات غير المُرسلة تُرسل له من','unsent violations are sent to him from'],['نظام المخالفات','the Traffic Violations system'],
+    // الرحلات الإضافية
+    ['➕ رحلة إضافية (مسار خاص)','➕ Extra trip (custom route)'],['➕ رحلة إضافية','➕ Extra trip'],['رحلة إضافية — مسار خاص','Extra trip — custom route'],['رحلة إضافية على','Extra trip on'],
+    ['تعديل رحلة إضافية','Edit extra trip'],['إلغاء الرحلة الإضافية','Cancel extra trip'],['رحلة إضافية','Extra trip'],[' — مسار خاص',' — custom route'],
+    ['✏️ تعديل','✏️ Edit'],['✖ إلغاء الرحلة','✖ Cancel trip'],['🚀 مباشر (دايركت) — بدون توقف','🚀 Direct — no stops'],['🛑 بنقاط توقف','🛑 With stops'],['🚀 مباشر','🚀 Direct'],['مباشر','Direct'],
+    ['نفس نقاط توقف الرحلة الأصلية (','Same stops as the original trip ('],[' نقطة)',' stops)'],['مباشرة بدون أي توقف','direct, no stops'],
+    ['محطة في كل سطر — وتقدر تكتب الوقت بعدها، مثال:','One station per line — you can add the time after it, e.g.:'],
+    ['كابتن متاح (على رأس العمل وما عندهم رحلة اليوم) — سائقين','captains available (in operation, no trip today) — drivers of'],[' أول',' first'],
+    [' · الرحلة تدخل روستر هذا اليوم، وتنحسب للكباتن في الحوافز حسب الخط',' · The trip is added to this day\'s roster and counts toward the captains\' incentives by line'],
+    ['فتح الرحلات الإضافية للمدير والمشرف بس','Opening extra trips is for managers and supervisors only'],['لازم يتحدّث كود Apps Script (نظام الدخول) أول','The Apps Script code (login system) must be updated first'],
+    ['اختر الرحلة','Choose the trip'],['اختر السبب','Choose the reason'],['اختر الكابتن الأول','Choose captain 1'],['اسم أو إقامة أو رقم وظيفي','Name, Iqama or employee no.'],
+    ['اكتب السبب في الملاحظة','Write the reason in the note'],['اكتب محطة الانطلاق والوصول','Enter departure and arrival stations'],['اكتب نقاط التوقف، أو اختر «مباشر»','Enter the stops, or choose “Direct”'],
+    ['وقت الخروج من الكراج','Depot out time'],['الخروج من الكراج','Depot out'],['الخط (للحوافز)','Line (for incentives)'],['الكابتن الثاني (اختياري)','Captain 2 (optional)'],
+    ['الكابتن مو موجود في إدارة السائقين','The captain is not in Drivers Management'],['عنده رحلة ثانية اليوم','has another trip today'],['مو على رأس العمل','is not in operation'],
+    ['بحث عن كابتن','Search captain'],['تأكد من الخط والمحطات والأوقات','Check the line, stations and times'],['تأكد من الكباتن','Check the captains'],
+    ['انتهت الجلسة — سجّل دخول من جديد','Session expired — log in again'],['تعذّر الاتصال — جرّب مرة ثانية','Connection failed — try again'],['تعذّر الحفظ:','Save failed:'],['تعذّر الإلغاء:','Cancel failed:'],
+    ['حدد وقت المغادرة','Set the departure time'],['حفظ التعديل','Save changes'],['💾 فتح الرحلة','💾 Open trip'],['فتح الرحلة','Open trip'],['جاري الحفظ...','Saving...'],
+    ['مثلاً: 20 راكب زيادة','e.g. 20 extra passengers'],['نقاط التوقف','Stops'],['نوع الباص','Bus type'],['نوع الرحلة','Trip type'],['— بدون —','— none —'],
+    ['المغادرة','Departure'],['الوصول','Arrival'],['ملاحظة','Note'],['الكابتن الأول','Captain 1'],
+    ['ركاب زيادة','Extra passengers'],['باص بديل (عطل)','Replacement bus (breakdown)'],['طلب الإدارة','Management request'],
+    ['حدد رقم الحافلة أول','Set the bus number first'],['الكابتن متعذر؟ بدّله','Captain unavailable? Swap him'],['↻ إعادة','↻ Resend'],
     [' ← ',' → '],['،',','],[' س ','h '],[' د)','m)']
   ].sort((a,b)=>b[0].length-a[0].length);
   function trText(t){ for(const [a,e] of EN) if(t.includes(a)) t=t.split(a).join(e); return t; }
@@ -2273,7 +2305,7 @@ applyUILang();
           <label>نوع الباص <select id="xBus">${['STANDARD','VIP','WHEELCHAIR'].map(b=>`<option value="${b}"${ed&&busKey(ed.bus)===b?' selected':''}>${BUS[b][3]}</option>`).join('')}</select></label>
           <label>من <input id="xFr" list="xSt" value="${esc(ed?ed.fr:'')}"></label><label>إلى <input id="xTo" list="xSt" value="${esc(ed?ed.to:'')}"></label>
           <label>الخروج من الكراج <select id="xDisp">${GKNOWN.map(g=>`<option${ed&&garOf(ed.disp)===g?' selected':''}>${g}</option>`).join('')}</select></label>`
-        :`<label class="full">الرحلة <select id="xTrip"${ed?' disabled':''}>${trips.map((t,i)=>`<option value="${i}"${ed&&nk(ed.parent)===nk(t.trip)?' selected':''}>${esc(t.trip)} · ${esc(t.fr)} ← ${esc(t.to)} · ${esc(t.t0)}</option>`).join('')}</select></label>`}
+        :`<label class="full">${L("الرحلة","Trip")} <select id="xTrip"${ed?' disabled':''}>${trips.map((t,i)=>`<option value="${i}"${ed&&nk(ed.parent)===nk(t.trip)?' selected':''}>${esc(t.trip)} · ${esc(t.fr)} ← ${esc(t.to)} · ${esc(t.t0)}</option>`).join('')}</select></label>`}
         <label>وقت الخروج من الكراج <input id="xDt" type="time"></label>
         <label>المغادرة <input id="xT0" type="time"></label>
         <label>الوصول <input id="xT1" type="time"></label>
@@ -2302,7 +2334,7 @@ applyUILang();
       q('#xStopsW').style.display=st&&custom?'':'none';
       q('#xHint2')&&q('#xHint2').remove();
       if(!custom){ const n=((t&&t.stops)||[]).filter(x=>String(x[3]).toUpperCase()!=='INACTIVE').length;
-        q('#xKind').insertAdjacentHTML('afterend',`<span id="xHint2" class="s" style="font-weight:500">${st?`نفس نقاط توقف الرحلة الأصلية (${n} نقطة)`:'من '+esc(t?t.fr:'')+' إلى '+esc(t?t.to:'')+' مباشرة بدون أي توقف'}</span>`); } };
+        q('#xKind').insertAdjacentHTML('afterend',`<span id="xHint2" class="s" style="font-weight:500">${st?`نفس نقاط توقف الرحلة الأصلية (${n} نقطة)`:L('من ','From ')+esc(t?t.fr:'')+L(' إلى ',' to ')+esc(t?t.to:'')+L(' مباشرة بدون أي توقف',' — direct, no stops')}</span>`); } };
     q('#xKind').onchange=kindUi; if(!custom) q('#xTrip').addEventListener('change',kindUi); kindUi();
     // الكباتن: على رأس العمل وما عندهم رحلة هذا اليوم — كراج الانطلاق أول
     const busy=new Set(); Object.keys(ROSTER||{}).forEach(k=>{ if(!k.startsWith('__')) (ROSTER[k]||[]).forEach(iq=>{ if(iq) busy.add(String(iq)); }); });
