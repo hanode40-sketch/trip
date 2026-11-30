@@ -1634,6 +1634,9 @@ applyUILang();
   .bdrv .s{font-size:12px;color:var(--nw-muted)}
   .bok{color:#16a34a;font-weight:800;font-size:13px}
   .bno{color:#dc2626;font-weight:800;font-size:13px}
+  .bstale{margin-top:10px;padding:10px 12px;border:1.5px solid #f59e0b;background:rgba(245,158,11,.10);border-radius:12px;font-size:13px;line-height:1.6}
+  .bstale.ok{border-color:rgba(22,163,74,.45);background:rgba(22,163,74,.08);color:#16a34a}
+  .bstale a{color:inherit;text-decoration:underline}
   .bmsg{padding:30px;text-align:center;color:var(--nw-muted)}
   #lQ{font:inherit;font-size:14px;padding:10px 14px;border-radius:12px;border:1px solid var(--nw-line,#e5e7eb);background:var(--nw-soft,#f8fafc);color:var(--nw-ink);outline:none}
   #lQ:focus{border-color:#2c5cc5;box-shadow:0 0 0 3px rgba(44,92,197,.18)}
@@ -1840,6 +1843,18 @@ applyUILang();
   }
   const sentOf=(it,iq)=>(SENT[it.duty+'|'+iq]||[]);
   const isSent=(it,iq)=>sentOf(it,iq).some(x=>x.kind==='مسار');
+  /* ---- انرسل لكابتن ثم تغيّر الروستر: الكابتن ما عاد في الواجب (غير التبديل — له تنبيهه الخاص) ---- */
+  let STALE_OK={}; try{ STALE_OK=JSON.parse(localStorage.getItem('nwStaleOk')||'{}')||{}; }catch(_){}
+  const staleKey=(it,iq)=>it.date+'|'+it.duty+'|'+iq;
+  function staleOf(it){
+    const pre=it.duty+'|', out=[];
+    Object.keys(SENT).forEach(k=>{ if(k.indexOf(pre)!==0) return; const iq=k.slice(pre.length);
+      if(!iq||(it.drivers||[]).includes(iq)) return;
+      if(SUBS.some(x=>x.orig===iq&&it.trips.some(t=>nk(t.trip)===nk(x.trip)))) return;
+      const L=SENT[k].filter(x=>x.kind==='مسار'||x.kind==='بطاقة'); if(L.length) out.push({iq,L,ok:STALE_OK[staleKey(it,iq)]||null}); });
+    return out;
+  }
+  const staleOpen=it=>staleOf(it).some(x=>!x.ok);
   const dutyDone=it=>!it.off&&it.drivers.every(iq=>isSent(it,iq));
   /* ---- موعد الإرسال: أول مغادرة في الواجب − LEAD_H ساعات ---- */
   const tsOf=s=>{ const m=String(s||'').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/); return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime():NaN; };
@@ -1864,12 +1879,14 @@ applyUILang();
     const act=all.filter(it=>!it.off), drvN=act.reduce((a,it)=>a+it.drivers.length,0), sentN=act.reduce((a,it)=>a+it.drivers.filter(iq=>isSent(it,iq)).length,0);
     const pct=drvN?Math.round(sentN/drvN*100):0;
     $('bPct').textContent=drvN?pct+'%':'—'; $('bBar').style.width=pct+'%'; $('bBar').style.background=pct>=95?'#16a34a':pct>=60?'#f59e0b':'#dc2626';
-    const n={miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
+    const staleN=all.filter(staleOpen).length;
+    const n={stale:staleN,miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
     const lateN=act.reduce((a,it)=>a+it.drivers.filter(iq=>timing(it,iq)==='late').length,0);
     $('bCnt').textContent=`${act.length} واجب · ${sentN} من ${drvN} كابتن وصلهم المسار`+(lateN?` · ${lateN} انرسل متأخر (أقل من ${LEAD_H} ساعات)`:'')+(all.length-act.length?` · ${all.length-act.length} واجب ما يشتغل/مو في الروستر`:'');
-    $('bChips').innerHTML=[['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']].map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
+    $('bChips').innerHTML=(staleN?[['stale','⚠️ تغيّر بعد الإرسال']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']]).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
     const info=[];
     info.push(`<div class="bnote">📅 الجدول${META.__prev?' <b style="color:#b7791f">(السابق — هذا اليوم قبل بداية الجدول الجديد)</b>':''}: ${esc(META.valid||'—')}${META.by?' · رفعه '+esc(META.by)+' ('+esc(META.at)+')':''} · 📋 روستر ${esc($('bDate').value)}: ${ROSTER&&ROSTER.__n?ROSTER.__n+' رحلة'+(ROSTER.__by?' · رفعه '+esc(ROSTER.__by)+' ('+esc(ROSTER.__at)+')':''):'<b style="color:#dc2626">غير مرفوع</b>'}</div>`);
+    if(staleN) info.push(`<div class="bwarn">⚠️ ${staleN} واجب فيه كابتن انرسل له المسار ثم تغيّر الروستر وما عاد في الواجب — اضغط «⚠️ تغيّر بعد الإرسال» وبلّغهم بالإلغاء.</div>`);
     if(ROSTER&&!ROSTER.__n) info.push('<div class="bwarn">⚠️ ما فيه روستر مرفوع لهذا التاريخ — الواجبات تطلع «لا يعمل اليوم» لين يترفع.</div>');
     if(ROSTER&&ROSTER.__n){   // تطابق الروستر مع الجدول: رحلات في الروستر مو موجودة في الجدول = غالباً روستر قديم أو جدول قديم
       const known=new Set((SCHED||[]).map(t=>nk(t.trip)).concat(EXTRAS.map(x=>nk(x.trip))));
@@ -1879,7 +1896,7 @@ applyUILang();
       if(miss.length) info.push(`<div class="bnote">ℹ️ ${miss.length} واجب رحلة خروجه مو موجودة في الروستر: <span style="direction:ltr;unicode-bidi:isolate">${esc(miss.slice(0,20).join(', '))}${miss.length>20?' …':''}</span></div>`);
     }
     $('bInfo').innerHTML=info.join('');
-    let L=all.filter(it=> FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
+    let L=all.filter(it=> FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
     if(FILTER==='miss'||FILTER==='over') L.sort((a,b)=>dlTs(a)-dlTs(b));   // الأقرب موعداً أول
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q));
     $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
@@ -1966,6 +1983,13 @@ applyUILang();
   function busKey(b){ b=String(b||'').toUpperCase(); return b.includes('VIP')?'VIP':b.includes('WHEEL')||b.includes('كراسي')?'WHEELCHAIR':'STANDARD'; }
   const MID_OPEN=new Set();
   document.addEventListener('toggle',e=>{ const d=e.target; if(d&&d.classList&&d.classList.contains('bmid')){ if(d.open) MID_OPEN.add(d.dataset.mid); else MID_OPEN.delete(d.dataset.mid); } },true);
+  function staleHtml(it){
+    return staleOf(it).map(x=>{ const r=DRV[x.iq]||[], last=x.L[x.L.length-1], what=[...new Set(x.L.map(y=>y.kind==='بطاقة'?'جدول الرحلة':'المسار'))].join(' و');
+      if(x.ok) return `<div class="bstale ok">✓ <b>${esc(r[1]||x.iq)}</b> <span class="s">(${esc(x.iq)})</span> — انرسل له ${what} قبل تغيّر الروستر، وتم إبلاغه بالإلغاء <span class="s">(${esc(x.ok.by)} · ${esc(x.ok.at)})</span> <a href="#" data-staleun="${esc(it.duty)}" data-iq="${esc(x.iq)}">تراجع</a></div>`;
+      return `<div class="bstale"><div>⚠️ <b>تغيّر الروستر بعد الإرسال</b></div>
+        <div style="margin:4px 0">انرسل ${what} للكابتن <b>${esc(r[1]||x.iq)}</b> <span class="s">(${esc(x.iq)})</span> — ${esc(last.by)} · ${esc(last.at)}<br>وهو الحين <b>مو في هذا الواجب</b> حسب الروستر المرفوع. بلّغه إن الرسالة ملغية ويحذفها.</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-stalewa="${esc(it.duty)}" data-iq="${esc(x.iq)}">📤 إبلاغه بالإلغاء (واتساب)</button><button class="bbtn sm" data-staleok="${esc(it.duty)}" data-iq="${esc(x.iq)}">✓ تم إبلاغه</button></div></div>`; }).join('');
+  }
   function card(it){
     const B=BUS[busKey(it.bus)], dt=mins(it.disp.dt), t0=mins(it.disp.t0), prev=dt!=null&&dt>t0;
     let last=t0, nextDay=false;
@@ -1989,7 +2013,7 @@ applyUILang();
       +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
     return `<div class="bduty${dutyDone(it)?' done':''}${it.off?' off':''}" style="--bc:${B[0]}"><div class="bdh"><div><span class="t">${esc(it.duty)}</span><span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span>${it.trips.length>1?`<span class="btag" style="background:#ede9fe;color:#5b21b6">${it.trips.length} رحلات</span>`:''}</div>
-      <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':`<br>⏰ إرسال المسار قبل ${fmtTs(dlTs(it))}`}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${viewBtn}</div>`;
+      <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':`<br>⏰ إرسال المسار قبل ${fmtTs(dlTs(it))}`}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${staleHtml(it)}${viewBtn}</div>`;
   }
 
   /* ---------- الرسالة ---------- */
@@ -2211,6 +2235,9 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
+    ['⚠️ تغيّر بعد الإرسال','⚠️ Changed after sending'],['تغيّر الروستر بعد الإرسال','Roster changed after sending'],['📤 إبلاغه بالإلغاء (واتساب)','📤 Notify cancellation (WhatsApp)'],['✓ تم إبلاغه','✓ Notified'],
+    ['وهو الحين','who is now'],['مو في هذا الواجب','not in this duty'],['حسب الروستر المرفوع. بلّغه إن الرسالة ملغية ويحذفها.','per the uploaded roster. Tell him the message is cancelled and to delete it.'],
+    ['وتم إبلاغه بالإلغاء','and was notified of the cancellation'],['قبل تغيّر الروستر','before the roster changed'],['تراجع','Undo'],
     ['رحلات أخرى','more trips'],['رحلة أخرى','more trip'],
     ['📋 لوحة الإرسال','📋 Dispatch board'],['✍️ إرسال يدوي','✍️ Manual send'],['تاريخ الرحلات','Trip date'],['اليوم التالي','next day'],['اليوم','Today'],['بكرة','Tomorrow'],
     ['بحث برقم الواجب أو الرحلة','Search by duty or trip'],['مثال: NW04 أو NW28-1-1 أو اسم الكابتن...','e.g. NW04, NW28-1-1 or driver name...'],
@@ -2337,6 +2364,23 @@ applyUILang();
   $('bList').addEventListener('keydown',e=>{ const inp=e.target.closest('[data-busin]'); if(inp&&e.key==='Enter'&&inp.value.trim()) saveBus(inp.dataset.busin,inp.value); });
   { const dl=document.createElement('datalist'); dl.id='bBusList'; dl.innerHTML=BUSL.map(b=>`<option value="${esc(b[0])}">${esc(b[1])} · ${esc(b[2])}</option>`).join(''); document.body.appendChild(dl); }
   setInterval(()=>{ if(document.visibilityState==='visible'&&!document.querySelector('.bmod')&&!(document.activeElement&&document.activeElement.matches('input'))) draw(); },60e3);   // تحديث العدّاد كل دقيقة
+  $('bList').addEventListener('click',e=>{
+    const w=e.target.closest('[data-stalewa]'), o=e.target.closest('[data-staleok]'), u=e.target.closest('[data-staleun]');
+    if(!w&&!o&&!u) return; e.preventDefault();
+    const el=w||o||u, it=dayItems().find(x=>x.duty===(el.dataset.stalewa||el.dataset.staleok||el.dataset.staleun)), iq=el.dataset.iq; if(!it) return;
+    const save=()=>{ try{ localStorage.setItem('nwStaleOk',JSON.stringify(STALE_OK)); }catch(_){} draw(); };
+    if(u){ delete STALE_OK[staleKey(it,iq)]; save(); return; }
+    if(o){ const d=new Date(); STALE_OK[staleKey(it,iq)]={by:auth.name||'',at:pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())}; save(); return; }
+    const r=DRV[iq]||[], num=String(waNum(iq)).replace(/\D/g,''); if(!num){ alert('ما فيه رقم جوال لهذا الكابتن'); return; }
+    const dd=it.date.split('-').reverse().join('/'), nm=r[1]||'';
+    const T={ar:`مرحباً ${nm}،\nرسالة المسار اللي وصلتك للواجب ${it.duty} بتاريخ ${dd} *ملغية* — أنت لست ضمن هذا الواجب.\nالرجاء تجاهلها وحذفها، وسيصلك واجبك الصحيح إن وُجد.`,
+      en:`Hello ${nm},\nThe route message you received for duty ${it.duty} on ${dd} is *CANCELLED* — you are not assigned to this duty.\nPlease ignore and delete it. Your correct duty will be sent to you if any.`,
+      ur:`السلام علیکم ${nm}،\nڈیوٹی ${it.duty} (${dd}) کے لیے آپ کو بھیجا گیا روٹ میسج *منسوخ* ہے — آپ اس ڈیوٹی میں شامل نہیں ہیں۔\nبراہ کرم اسے نظر انداز کر کے ڈیلیٹ کر دیں۔ اگر آپ کی کوئی اور ڈیوٹی ہے تو وہ آپ کو بھیج دی جائے گی۔`,
+      id:`Halo ${nm},\nPesan rute untuk tugas ${it.duty} tanggal ${dd} *DIBATALKAN* — Anda tidak ditugaskan pada tugas ini.\nMohon abaikan dan hapus pesan tersebut. Tugas Anda yang benar akan dikirim jika ada.`};
+    const l=(typeof langPref!=='undefined'&&langPref[iq])||langOf(iq), txt=T[l]&&l!=='en'&&l!=='ar'?T[l]+'\n\n'+T.en:(l==='ar'?T.ar:T.en+'\n\n'+T.ar);
+    if(!confirm('سيفتح واتساب برسالة إلغاء للكابتن '+(nm||iq)+'.\nبعد ما ترسلها اضغط «✓ تم إبلاغه».')) return;
+    waGo(num,txt,isMobile?'wa':undefined);
+  });
   $('bList').onclick=e=>{ const s=e.target.closest('[data-send]'), c=e.target.closest('[data-card]'); if(s) openSend(s.dataset.send,s.dataset.iq,'msg'); else if(c) openSend(c.dataset.card,c.dataset.iq,'card'); };
   if(canUp){ $('bUpSched').style.display=''; $('bUpRoster').style.display=''; $('bXNew').style.display=''; }
   /* ================= الرحلات الإضافية (المدير والمشرف) =================
