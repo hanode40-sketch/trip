@@ -400,7 +400,9 @@ const ROUTE_STOPS={"NW01-I":[["Hail Bus Station","https://maps.app.goo.gl/tT4Yq6
 // ---- المحطة الغربية بالرياض (Riyadh Western Station · 1120) — جداول 2/12/2026 ----
 // البيع منها وإليها لم يُفعَّل بعد؛ ما دامت القيمة false تُخفى المحطة من المسار ورسالة الكابتن.
 // لما يُفعَّل البيع: غيّرها إلى true فقط.
-const WESTERN_STATION_ACTIVE=false;
+const WESTERN_STATION_ACTIVE=true;
+const WS_ACTIVE_FROM='2026-12-02';   // المحطة مفعّلة للرحلات من هذا التاريخ (حسب تاريخ الرحلة)
+function wsActive(d){ d=d||schedDate(); return WESTERN_STATION_ACTIVE && (!d || d>=WS_ACTIVE_FROM); }
 const WS_NAME='Riyadh Western Station';
 const WS_NIGHT_LINK='https://www.google.com/maps?q=24.581409786796122,46.617074204163806';  // النقطة الليلية (المرور بين 00:20 و 05:00)
 // البطاقات المؤقتة بدون المحطة الغربية (مجلد duty_ws_off/) تُستخدم من 2/12 ما دامت المحطة غير مفعّلة
@@ -408,7 +410,7 @@ const WS_OFF_CARDS=["NW17-1-1","NW17-2-1","NW17-3-1","NW17-4-1","NW18-1-1","NW18
 const WS_NIGHT_TRIPS=['NW17-O-2','NW18-O-3','NW18B-I-1','NW20-O-2'];
 function routeStops(dirKey, tripCode){
   const L=ROUTE_STOPS[dirKey]; if(!L) return null;
-  if(!WESTERN_STATION_ACTIVE) return L.filter(s=>s[0]!==WS_NAME);
+  if(!wsActive()) return L.filter(s=>s[0]!==WS_NAME);
   return L.map(s=>s[0]===WS_NAME&&WS_NIGHT_TRIPS.includes(tripCode)?[s[0]+' (Night point)',WS_NIGHT_LINK]:s);
 }
 const DRIVER_DATA=[];   // قائمة السائقين تنحمّل من النظام بعد الدخول (بيانات شخصية — ما تنكتب في الصفحة العامة)
@@ -719,7 +721,7 @@ async function buildDutyPdf(){ const r=await buildDutyPdfFrom(currentDutyData())
 async function buildDutyPdfFrom(D){
   if(!window.PDFLib) throw new Error('nolib');
   if(D.ex) return buildExtraPdf(D);
-  const code=D.code, info=DUTY_INDEX[code]; if(!info) throw new Error('nofile'); const prev=isPrevSched(D.date)&&PREV_CARDS[code]; const wsOff=!prev&&!WESTERN_STATION_ACTIVE&&WS_OFF_CARDS.includes(code); const L=DUTY_LAYOUT[prev||info[1]];
+  const code=D.code, info=DUTY_INDEX[code]; if(!info) throw new Error('nofile'); const prev=isPrevSched(D.date)&&PREV_CARDS[code]; const wsOff=!prev&&!wsActive(D.date)&&WS_OFF_CARDS.includes(code); const L=DUTY_LAYOUT[prev||info[1]];
   let res=null;
   // أسماء فيها "+" (مثل NW13+NW19-1-1) — نجرب أكثر من صيغة للرابط لأن بعض السيرفرات تتعامل مع + كمسافة
   const names=[...new Set([encodeURIComponent(code), code, code.replace(/\+/g,'_'), code.replace(/\+/g,'-')])];
