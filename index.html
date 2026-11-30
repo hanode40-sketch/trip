@@ -1613,7 +1613,11 @@ applyUILang();
   .bt1{background:#eaf1ff;color:#1d4ed8;border:1.5px solid #60a5fa}.bt1 b{color:#1e40af}
   [data-theme="dark"] .bt0{background:rgba(34,197,94,.13);color:#86efac}[data-theme="dark"] .bt0 b{color:#bbf7d0}
   [data-theme="dark"] .bt1{background:rgba(96,165,250,.13);color:#93c5fd}[data-theme="dark"] .bt1 b{color:#dbeafe}
-  .btrips .btr+.btr{border-top:1px dotted var(--nw-line)}
+  .btrips .btr+.btr,.btrips .bmid,.btrips .bmid+.btr{border-top:1px dotted var(--nw-line)}
+  .btrips .bmid>summary{cursor:pointer;list-style:none;padding:6px 0;font-size:13px;font-weight:700;color:var(--nw-muted,#64748b)}
+  .btrips .bmid>summary::-webkit-details-marker{display:none}
+  .btrips .bmid[open]>summary{color:var(--nw-ink)}
+  .btrips .bmid .btr{border-top:1px dotted var(--nw-line)}
   .btrips .s{font-size:12.5px;color:var(--nw-muted)}
   .bbar input[type=search],.bbar input[type=date],.bbar select{font:inherit;font-size:14px;padding:9px 11px;border-radius:10px;border:1px solid var(--nw-line,#d6d9de);background:var(--nw-card,#fff);color:var(--nw-ink)}
   .btrips .nx{font-size:11.5px;color:#b45309;font-weight:700}
@@ -1956,11 +1960,15 @@ applyUILang();
     draw();
   }
   function busKey(b){ b=String(b||'').toUpperCase(); return b.includes('VIP')?'VIP':b.includes('WHEEL')||b.includes('كراسي')?'WHEELCHAIR':'STANDARD'; }
+  const MID_OPEN=new Set();
+  document.addEventListener('toggle',e=>{ const d=e.target; if(d&&d.classList&&d.classList.contains('bmid')){ if(d.open) MID_OPEN.add(d.dataset.mid); else MID_OPEN.delete(d.dataset.mid); } },true);
   function card(it){
     const B=BUS[busKey(it.bus)], dt=mins(it.disp.dt), t0=mins(it.disp.t0), prev=dt!=null&&dt>t0;
     let last=t0, nextDay=false;
-    const trips=it.trips.map(t=>{ const m=mins(t.t0); if(m!=null&&last!=null&&m<last) nextDay=true; last=m;
-      return `<div class="btr"><span class="tc">${esc(t.trip)}</span> <bdi>${esc(t.fr)}</bdi> ← <bdi>${esc(t.to)}</bdi><div class="s btm"><span class="bt0"><span>مغادرة</span> <b dir="ltr">${esc(t.t0)}</b></span>${t.t1?`<span class="bt1"><span>وصول</span> <b dir="ltr">${esc(t.t1)}</b></span>`:''}${nextDay?' <span class="nx">(اليوم التالي)</span>':''}</div></div>`; }).join('');
+    const tripsA=it.trips.map(t=>{ const m=mins(t.t0); if(m!=null&&last!=null&&m<last) nextDay=true; last=m;
+      return `<div class="btr"><span class="tc">${esc(t.trip)}</span> <bdi>${esc(t.fr)}</bdi> ← <bdi>${esc(t.to)}</bdi><div class="s btm"><span class="bt0"><span>مغادرة</span> <b dir="ltr">${esc(t.t0)}</b></span>${t.t1?`<span class="bt1"><span>وصول</span> <b dir="ltr">${esc(t.t1)}</b></span>`:''}${nextDay?' <span class="nx">(اليوم التالي)</span>':''}</div></div>`; });
+    // أكثر من رحلتين: نعرض أول وآخر رحلة، والباقي يفتح بضغطة
+    const trips=tripsA.length<=2?tripsA.join(''):tripsA[0]+`<details class="bmid" data-mid="${esc(it.duty)}"${MID_OPEN.has(it.duty)?' open':''}><summary>＋ ${tripsA.length-2} ${tripsA.length-2===1?'رحلة أخرى':'رحلات أخرى'}</summary>${tripsA.slice(1,-1).join('')}</details>`+tripsA[tripsA.length-1];
     const drv=it.off?`<div class="bdrv"><span class="s">${it.inRoster?'بدون كابتن في الروستر':'مو موجود في روستر هذا اليوم'}${/daily/i.test(it.days)?'':' · '+esc(it.days)}</span></div>`
       : it.drivers.map((iq,i)=>{ const r=DRV[iq]||[], S=sentOf(it,iq), m=S.filter(x=>x.kind==='مسار'), c=S.filter(x=>x.kind==='بطاقة');
         const sb=subOf(it,iq), was=sb&&sentOf(it,sb.orig).some(x=>x.kind==='مسار');
@@ -2199,6 +2207,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
+    ['رحلات أخرى','more trips'],['رحلة أخرى','more trip'],
     ['📋 لوحة الإرسال','📋 Dispatch board'],['✍️ إرسال يدوي','✍️ Manual send'],['تاريخ الرحلات','Trip date'],['اليوم التالي','next day'],['اليوم','Today'],['بكرة','Tomorrow'],
     ['بحث برقم الواجب أو الرحلة','Search by duty or trip'],['مثال: NW04 أو NW28-1-1 أو اسم الكابتن...','e.g. NW04, NW28-1-1 or driver name...'],
     ['كل الكراجات','All depots'],['الكراج','Depot'],['🔄 تحديث','🔄 Refresh'],['📤 رفع الجدول','📤 Upload schedule'],['📤 رفع الروستر','📤 Upload roster'],
