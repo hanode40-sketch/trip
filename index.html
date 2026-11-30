@@ -413,9 +413,20 @@ const DRIVER_DATA=[];   // قائمة السائقين تنحمّل من الن�
 if(window.NWAuth&&NWAuth.drivers) NWAuth.drivers().then(L=>{ DRIVER_DATA.length=0; L.forEach(d=>DRIVER_DATA.push([d[0],d[2],d[3],d[4],d[4]]));  window.dispatchEvent(new Event('nw-drivers')); });
 
 const TRIP_DB={};
+// ---- جداول 2/12/2026: الرحلات بتاريخ قبل SCHED_FROM تاخذ المواعيد والبطاقات السابقة تلقائياً ----
+const SCHED_FROM='2026-12-02';
+const PREV_TIMES={"NW18-I-1":"07:15","NW18-I-4":"22:15","NW18B-I-2":"10:14","NW18-I-2":"16:14","NW18-O-4":"17:29","NW19-I-2 + NW13-I-1":"11:45","NW20-I-4 + NW13-I-4":"20:44"};       // وقت أول رحلة (المغادرة من الجراج) قبل 2/12
+const PREV_RET_TIMES={"NW13-I-5":"20:00","NW13-I-1":"02:30","NW13-I-2":"05:00","NW13-I-3":"08:30","NW13-I-4":"11:00","NW13-I-6":"23:00"};   // وقت الرحلة الثانية قبل 2/12
+const PREV_CARDS={"NW17-1-1":"A","NW17-2-1":"A","NW17-3-1":"A","NW17-4-1":"A","NW18-1-1":"A","NW18-2-1":"A","NW18-3-1":"A","NW18-4-1":"A","NW18-5-1":"A","NW18-6-1":"A","NW18-7-1":"A","NW18-8-1":"A","NW18-9-1":"A","NW18-10-1":"A","NW18-11-1":"A","NW18-12-1":"A","NW33-1-1":"A","NW33-2-1":"A","NW13+NW19-1-1":"C","NW13+NW19-6-1":"C","NW13+NW19-7-1":"C","NW13+NW19-9-1":"C","NW13+NW20-10-1":"C","NW13+NW20-11-1":"C","NW13+NW20-12-1":"C","NW13+NW20-2-1":"C","NW13+NW20-3-1":"C","NW13+NW20-4-1":"C","NW13+NW20-5-1":"C","NW13+NW20-8-1":"C"};       // البطاقات السابقة في مجلد duty_prev/ + شكل النموذج
+let SCHED_DATE_OVERRIDE=null;
+function schedDate(){ return SCHED_DATE_OVERRIDE || (typeof tripDateInput!=='undefined' && tripDateInput && tripDateInput.value) || ''; }
+function isPrevSched(d){ d=d||schedDate(); return !!d && d<SCHED_FROM; }
 // ذهاب وعودة = الرحلة الثانية ترجع لنقطة البداية؛ غير كذا = رحلتين متتاليتين (مثل جدة ← مكة ← الرياض)
 function isRound(t){ return !!(t&&t.ret&&t.ret.end===t.start); }
-TRIP_DATA.forEach(r=>{ TRIP_DB[r[0]]={start:r[1], end:r[2], time:r[3], dirKey:r[4], dutyCode:r[5], ret:r[6]||null}; });
+TRIP_DATA.forEach(r=>{
+  const ret=r[6]?{code:r[6].code,start:r[6].start,end:r[6].end,dirKey:r[6].dirKey,get time(){ return (isPrevSched()&&PREV_RET_TIMES[r[6].code])||r[6].time; }}:null;
+  TRIP_DB[r[0]]={start:r[1], end:r[2], get time(){ return (isPrevSched()&&PREV_TIMES[r[0]])||r[3]; }, dirKey:r[4], dutyCode:r[5], ret};
+});
 
 function subtractMinutes(hhmm, mins){
   const [h,m]=hhmm.split(':').map(Number);
@@ -706,11 +717,11 @@ async function buildDutyPdf(){ const r=await buildDutyPdfFrom(currentDutyData())
 async function buildDutyPdfFrom(D){
   if(!window.PDFLib) throw new Error('nolib');
   if(D.ex) return buildExtraPdf(D);
-  const code=D.code, info=DUTY_INDEX[code]; if(!info) throw new Error('nofile'); const L=DUTY_LAYOUT[info[1]];
+  const code=D.code, info=DUTY_INDEX[code]; if(!info) throw new Error('nofile'); const prev=isPrevSched(D.date)&&PREV_CARDS[code]; const L=DUTY_LAYOUT[prev||info[1]];
   let res=null;
   // أسماء فيها "+" (مثل NW13+NW19-1-1) — نجرب أكثر من صيغة للرابط لأن بعض السيرفرات تتعامل مع + كمسافة
   const names=[...new Set([encodeURIComponent(code), code, code.replace(/\+/g,'_'), code.replace(/\+/g,'-')])];
-  outer: for(const dir of ['duty/','duty_part1/duty/','duty_part2/duty/','']){   // '' = الملفات المرفوعة في الصفحة الرئيسية للمستودع
+  outer: for(const dir of (prev?['duty_prev/']:['duty/','duty_part1/duty/','duty_part2/duty/',''])){   // '' = الملفات المرفوعة في الصفحة الرئيسية للمستودع
     for(const nm of names){
       try{ const r=await fetch(dir+nm+'.pdf',{cache:'no-cache'}); if(r.ok){ res=r; break outer; } }catch(e){}
     }
@@ -885,6 +896,11 @@ document.getElementById('duty-dljpg-btn').addEventListener('click',async()=>{
   catch(e){ dutyStatus.textContent=T.imgFail; dutyStatus.style.color='var(--text-danger)'; }
 });
 tripDateInput.addEventListener('input',()=>{ dutyCache=null; });
+tripDateInput.addEventListener('change',()=>{   // تغيّر التاريخ قبل/بعد 2/12 يغيّر المواعيد
+  if(!lastTripCode||!TRIP_DB[lastTripCode]) return; const t=TRIP_DB[lastTripCode].time;
+  if(t&&departureTimeInput.value!==t){ departureTimeInput.value=t; arrivalTimeInput.value=subtractMinutes(t,15); }
+  applyTrip(lastTripCode,true);
+});
 
 // ---------- Message building ----------
 const messageSection=document.getElementById('message-section');
@@ -1110,7 +1126,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
   const cv=document.getElementById('card-view'); cv.style.display='block';
   const st=document.getElementById('cv-status'), op=document.getElementById('cv-open'), dl=document.getElementById('cv-dl'), im=document.getElementById('cv-img');
   const p=i=>q.get('n'+i)?{name:q.get('n'+i),iqama:q.get('i'+i)||'',mobile:q.get('m'+i)||''}:null;
-  const D={code,trip:q.get('t')||'',date:q.get('d')||'',bus:q.get('b')||'',p1:p(1),p2:p(2)};
+  const D={code,trip:q.get('t')||'',date:q.get('d')||'',bus:q.get('b')||'',p1:p(1),p2:p(2)}; SCHED_DATE_OVERRIDE=D.date||null;
   try{ const x=q.get('x'); if(x){ const o=JSON.parse(x); if(o&&Array.isArray(o.stops)) D.ex=o; } }catch(_){}
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   document.getElementById('cv-info').innerHTML=[D.trip&&('Trip: <b>'+esc(D.trip)+'</b>'),'Shift: <b>'+esc(code)+'</b>',D.date&&('Date: <b>'+esc(fmtDateDMY(D.date))+'</b>'),
