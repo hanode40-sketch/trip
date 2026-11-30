@@ -2154,7 +2154,16 @@ applyUILang();
     let hr=0, valid=''; ws.eachRow((row,i)=>{ if(!hr&&/^trip$/i.test(cellTxt(row.getCell(3).value))) hr=i; row.eachCell(c=>{ const t=cellTxt(c.value); if(/valid for period/i.test(t)) valid=t.replace(/^.*?:\s*/,''); }); });
     if(!hr) throw new Error('ما لقيت عمود TRIP في ورقة SCHEDULE');
     const trips=[];
-    ws.eachRow((row,i)=>{ if(i<=hr+1) return; const g=c=>row.getCell(c).value, code=cellTxt(g(3)); if(!/^NW/i.test(code)) return;
+    // الأعمدة حسب عناوينها (جدول 2/12/2026 انضاف فيه عمود Bus Duty قبل Driver Duty فتزحزحت الأعمدة) — وإذا ما لقينا العناوين نرجع للترتيب القديم
+    const HD={}; ws.getRow(hr).eachCell((c,col)=>{ const k=cellTxt(c.value).toLowerCase().replace(/\s+/g,' ').trim(); if(k&&!HD[k]) HD[k]=col; });
+    const byH=!!(HD['driver duty']&&HD['dispatch time']&&HD['start time']&&HD['end time']);
+    const C=byH?{route:HD['route']||2,duty:HD['driver duty'],disp:HD['dispatch info'],dt:HD['dispatch time'],fr:HD['starting station'],t0:HD['start time'],to:HD['end station'],t1:HD['end time'],after:HD['end of trip info']||0,days:HD['days of operation']||HD['days']||0,mod:HD['modification']||HD['modifications']||HD['changes']||0}:null;
+    ws.eachRow((row,i)=>{ if(i<=hr) return; const g=c=>row.getCell(c).value, code=cellTxt(g(3)); if(!/^NW/i.test(code)) return;
+      if(C){ const f=row.getCell(3).fill, argb=String((f&&f.fgColor&&f.fgColor.argb)||'').toUpperCase();
+        const bus=argb.endsWith('FFC000')?'VIP':argb.endsWith('00B0F0')?'WHEELCHAIR':'STANDARD';
+        trips.push({trip:code,route:cellTxt(g(C.route)),duty:cellTxt(g(C.duty)),disp:cellTxt(g(C.disp)),dt:cellTime(g(C.dt)),fr:cellTxt(g(C.fr)),t0:cellTime(g(C.t0)),to:cellTxt(g(C.to)),t1:cellTime(g(C.t1)),
+          after:C.after?cellTxt(g(C.after)):'',days:C.days?cellTxt(g(C.days)):'',mod:C.mod?cellTxt(g(C.mod)):'',bus,stops:[]}); return; }
+      if(i===hr+1) return;   // الشكل القديم: صف عناوين ثاني (Station / time)
       const f=row.getCell(3).fill, argb=String((f&&f.fgColor&&f.fgColor.argb)||'').toUpperCase();
       const bus=argb.endsWith('FFC000')?'VIP':argb.endsWith('00B0F0')?'WHEELCHAIR':'STANDARD';
       // من جدول 19/11: انضاف بعد عمود الوصول عمود "بعد الرحلة" (Riyadh Depot / Keep bus and drivers at Station…) وتأخر عمود الأيام خانة
