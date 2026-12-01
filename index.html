@@ -400,7 +400,7 @@ const ROUTE_STOPS={"NW01-I":[["Hail Bus Station","https://maps.app.goo.gl/tT4Yq6
 // ---- المحطة الغربية بالرياض (Riyadh Western Station · 1120) — جداول 2/12/2026 ----
 // البيع منها وإليها لم يُفعَّل بعد؛ ما دامت القيمة false تُخفى المحطة من المسار ورسالة الكابتن.
 // لما يُفعَّل البيع: غيّرها إلى true فقط.
-const WESTERN_STATION_ACTIVE=true;
+const WESTERN_STATION_ACTIVE=false;   // غير مفعّلة (إيميل 27/11: البطاقات المؤقتة إلى أن يصل إذن التفعيل) — لما يصل الإذن: true
 const WS_ACTIVE_FROM='2026-12-02';   // المحطة مفعّلة للرحلات من هذا التاريخ (حسب تاريخ الرحلة)
 function wsActive(d){ d=d||schedDate(); return WESTERN_STATION_ACTIVE && (!d || d>=WS_ACTIVE_FROM); }
 const WS_NAME='Riyadh Western Station';
