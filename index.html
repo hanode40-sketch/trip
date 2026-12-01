@@ -2069,7 +2069,27 @@ applyUILang();
 
   /* ---------- نافذة الإرسال ---------- */
   function modal(html){ const m=document.createElement('div'); m.className='bmod'; m.innerHTML='<div>'+html+'</div>'; document.body.appendChild(m); m.addEventListener('click',e=>{ if(e.target===m||e.target.closest('[data-close]')) m.remove(); }); return m; }
-  function waNum(iq){ const r=DRV[iq]||[]; return WAFIX[iq]||r[4]||r[3]||''; }
+  /* ---- بعض الكباتن لهم رقمين في خانة الجوال (اتصال + واتساب) — نفصلها ونخلي الموظف يختار ---- */
+  let WAPICK={}; try{ WAPICK=JSON.parse(localStorage.getItem('nwBoardWaPick')||'{}')||{}; }catch(_){}
+  function phonesOf(iq){
+    const r=DRV[iq]||[], raw=String(r[4]||r[3]||''), out=[];
+    const runs=[]; let m; const re=/\d+/g; while((m=re.exec(raw))) runs.push({d:m[0],s:m.index,e:m.index+m[0].length});
+    let cur=null; const nums=[];
+    runs.forEach(x=>{ const gap=cur?raw.slice(cur.e,x.s):'';
+      if(cur&&cur.d.length<9&&/^[\s\-]$/.test(gap)){ cur.d+=x.d; cur.e=x.e; } else { if(cur) nums.push(cur); cur={d:x.d,s:x.s,e:x.e}; } });
+    if(cur) nums.push(cur);
+    let prevEnd=0;
+    nums.forEach(n=>{ const lbl=raw.slice(prevEnd,n.s); prevEnd=n.e;
+      if(n.d.length<9||out.some(x=>x.d.slice(-9)===n.d.slice(-9))) return;
+      out.push({d:n.d,wa:/واتس|وتس|whats|\bwa\b/i.test(lbl),call:/اتصال|جوال|call|mob/i.test(lbl)}); });
+    return out;
+  }
+  function waNum(iq){
+    if(WAFIX[iq]) return WAFIX[iq];
+    const P=phonesOf(iq); if(!P.length) return '';
+    const pk=WAPICK[iq]&&P.find(x=>x.d.slice(-9)===String(WAPICK[iq]).slice(-9));
+    return (pk||P.find(x=>x.wa)||P[0]).d;
+  }
   /* ---------- تنبيه المخالفات المرورية (من نظام المخالفات) قبل إرسال جدول الرحلة ---------- */
   const FINES_API='https://script.google.com/macros/s/AKfycbyhMGws-oWKytVX3_tG_C9SsEwvf6cyLzCJmuiRpm4OyCS3xYcoFmjFfxuRcOrNDTmxfw/exec', FINES_OBJ='https://hanode40-sketch.github.io/fines/objection.html?t=';
   async function finesPending(iqs){
@@ -2134,13 +2154,14 @@ applyUILang();
         const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it)}))||'';
         return (ML[l]||ML.en).card(r[1]||'',it.duty,dateTxt(it.date,l),link); } return compose(it,iq,l); };
     let text;
-    const orig=String(r[4]||r[3]||'').replace(/\D/g,''), origShow=window.waShow?waShow(orig):orig;
+    const PH=phonesOf(iq), orig=(PH.find(x=>x.wa)||PH[0]||{d:''}).d, origShow=window.waShow?waShow(orig):orig;
     if(kind==='card'&&!busOf(it)){ alert(L('حدد رقم الحافلة للواجب أول — جدول الرحلة ينرسل بعد تعيين الحافلة','Set the bus number for this duty first — the card is sent after the bus is assigned')); return; }
     text=mk(lang);
     const m=modal(`<h3 style="margin:0 0 6px">${kind==='card'?'🪪 إرسال جدول الرحلة':'📤 إرسال المسار'} — ${esc(r[1]||iq)}</h3>
       <div class="bnote" style="margin:0 0 10px">${esc(it.duty)} · ${esc(it.date)}</div>
       <label class="bnote" style="display:block;margin:0 0 4px;font-weight:700">رقم الواتساب</label>
       <input id="bmNum" type="tel" dir="ltr" style="width:100%;box-sizing:border-box;margin-bottom:4px" value="${esc(window.waShow?waShow(waNum(iq)):waNum(iq))}">
+      ${PH.length>1?`<div id="bmPick" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"><span class="bnote" style="align-self:center">للكابتن ${PH.length} أرقام — اختر:</span>${PH.map((x,i)=>`<button type="button" class="bbtn sm" data-ph="${esc(x.d)}" dir="ltr">${x.wa?'💬 واتساب':x.call?'📞 اتصال':'📱 رقم '+(i+1)} · ${esc(window.waShow?waShow(x.d):x.d)}</button>`).join('')}</div>`:''}
       <div id="bmBad" class="bno" style="display:none;margin-bottom:6px">الرقم غير صحيح</div>
       <div id="bmFix" class="bnote" style="display:${WAFIX[iq]?'flex':'none'};align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 4px;color:#b7791f">⚠️ هذا رقم معدّل على هذا الجهاز — رقم الكابتن الأصلي: <b dir="ltr">${esc(origShow||'—')}</b> <button type="button" class="bbtn" id="bmReset" style="padding:3px 10px">رجّع الأصلي</button></div>
       <label class="bnote" id="bmSaveL" style="display:none;align-items:center;gap:6px;margin:4px 0 0;cursor:pointer"><input type="checkbox" id="bmSave"> احفظ هذا الرقم للكابتن (بدّل رقمه المسجل على هذا الجهاز)</label>
@@ -2155,7 +2176,13 @@ applyUILang();
     const num=m.querySelector('#bmNum'), ok=()=>{ const v=window.waValidNum?waValidNum(num.value):/\d{9,}/.test(num.value); m.querySelector('#bmBad').style.display=ok0(v); m.querySelector('#bmGo').disabled=!v; return v; }, ok0=v=>v?'none':'';
     const saveL=m.querySelector('#bmSaveL'), dOf=v=>window.waDigits?waDigits(v):String(v).replace(/\D/g,''), same=(x,y)=>x.slice(-9)===y.slice(-9);
     const chg=()=>{ saveL.style.display=(!same(dOf(num.value),orig)&&!same(dOf(num.value),WAFIX[iq]||orig))?'flex':'none'; };
-    num.oninput=()=>{ ok(); chg(); }; ok();
+    num.oninput=()=>{ ok(); chg(); markPick(); }; ok();
+    const pickBox=m.querySelector('#bmPick');
+    function markPick(){ if(!pickBox) return; const cur=dOf(num.value).slice(-9); pickBox.querySelectorAll('[data-ph]').forEach(b=>{ const on=b.dataset.ph.slice(-9)===cur; b.style.background=on?'#16a34a':''; b.style.color=on?'#fff':''; b.style.borderColor=on?'#16a34a':''; }); }
+    if(pickBox){ markPick(); pickBox.addEventListener('click',e=>{ const b=e.target.closest('[data-ph]'); if(!b) return;
+      num.value=window.waShow?waShow(b.dataset.ph):b.dataset.ph; WAPICK[iq]=b.dataset.ph; try{ localStorage.setItem('nwBoardWaPick',JSON.stringify(WAPICK)); }catch(_){}
+      if(WAFIX[iq]){ delete WAFIX[iq]; try{ localStorage.setItem('nwBoardWa',JSON.stringify(WAFIX)); }catch(_){} m.querySelector('#bmFix').style.display='none'; }
+      ok(); chg(); markPick(); }); }
     m.querySelector('#bmReset').onclick=()=>{ delete WAFIX[iq]; try{ localStorage.setItem('nwBoardWa',JSON.stringify(WAFIX)); }catch(e){} num.value=origShow; m.querySelector('#bmFix').style.display='none'; ok(); chg(); };
     if(isMobile){ const h=m.querySelector('#bmHow'); h.previousElementSibling.style.display='none'; h.style.display='none'; }
     m.querySelector('#bmLang').onchange=e=>{ lang=e.target.value; const ta=m.querySelector('#bmTxt'); ta.value=mk(lang); ta.dir=ML[lang].rtl?'rtl':'ltr';
