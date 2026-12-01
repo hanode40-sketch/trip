@@ -1634,6 +1634,12 @@ applyUILang();
   .bdrv .s{font-size:12px;color:var(--nw-muted)}
   .bok{color:#16a34a;font-weight:800;font-size:13px}
   .bno{color:#dc2626;font-weight:800;font-size:13px}
+  .bmpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
+  .bmph{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--nw-line);background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:start}
+  .bmph span{font-size:12px;opacity:.8}.bmph b{font-size:15px}
+  .bmph.on{border-color:#16a34a;background:rgba(22,163,74,.12)}
+  .bmph.on span::after{content:' ✓';color:#16a34a;font-weight:800}
+  .bmph.off{opacity:.45;cursor:default}
   .bstale{margin-top:10px;padding:10px 12px;border:1.5px solid #f59e0b;background:rgba(245,158,11,.10);border-radius:12px;font-size:13px;line-height:1.6}
   .bstale.ok{border-color:rgba(22,163,74,.45);background:rgba(22,163,74,.08);color:#16a34a}
   .bstale a{color:inherit;text-decoration:underline}
@@ -2159,9 +2165,13 @@ applyUILang();
     text=mk(lang);
     const m=modal(`<h3 style="margin:0 0 6px">${kind==='card'?'🪪 إرسال جدول الرحلة':'📤 إرسال المسار'} — ${esc(r[1]||iq)}</h3>
       <div class="bnote" style="margin:0 0 10px">${esc(it.duty)} · ${esc(it.date)}</div>
-      <label class="bnote" style="display:block;margin:0 0 4px;font-weight:700">رقم الواتساب</label>
+      <label class="bnote" style="display:block;margin:0 0 6px;font-weight:700">اختر رقم الإرسال</label>
+      ${(()=>{ const W=PH.find(x=>x.wa)||(PH.length>1?PH[1]:null), Cn=PH.find(x=>x!==W)||PH[0]||null, sh=d=>esc(window.waShow?waShow(d):d);
+        const opt=(k,ic,lbl,x)=>x?`<button type="button" class="bmph" data-ph="${esc(x.d)}"><span>${ic} ${lbl}</span><b dir="ltr">${sh(x.d)}</b></button>`:`<div class="bmph off"><span>${ic} ${lbl}</span><b>غير مسجّل</b></div>`;
+        return `<div id="bmPick" class="bmpick">${opt('c','📞','جوال الاتصال',Cn)}${opt('w','💬','رقم الواتساب',W&&W!==Cn?W:null)}</div>
+          ${!(W&&W!==Cn)?`<div class="bnote" style="margin:-2px 0 6px">رقم الواتساب نفس جوال الاتصال أو غير مسجّل — لو له رقم واتساب ثاني اكتبه تحت، أو سجّله في «إدارة السائقين» (خانة الجوال: <span dir="ltr">0536725485 / واتساب +923001234567</span>).</div>`:''}`; })()}
+      <label class="bnote" style="display:block;margin:0 0 4px">الرقم اللي ينرسل له (تقدر تعدّله)</label>
       <input id="bmNum" type="tel" dir="ltr" style="width:100%;box-sizing:border-box;margin-bottom:4px" value="${esc(window.waShow?waShow(waNum(iq)):waNum(iq))}">
-      ${PH.length>1?`<div id="bmPick" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"><span class="bnote" style="align-self:center">للكابتن ${PH.length} أرقام — اختر:</span>${PH.map((x,i)=>`<button type="button" class="bbtn sm" data-ph="${esc(x.d)}" dir="ltr">${x.wa?'💬 واتساب':x.call?'📞 اتصال':'📱 رقم '+(i+1)} · ${esc(window.waShow?waShow(x.d):x.d)}</button>`).join('')}</div>`:''}
       <div id="bmBad" class="bno" style="display:none;margin-bottom:6px">الرقم غير صحيح</div>
       <div id="bmFix" class="bnote" style="display:${WAFIX[iq]?'flex':'none'};align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 4px;color:#b7791f">⚠️ هذا رقم معدّل على هذا الجهاز — رقم الكابتن الأصلي: <b dir="ltr">${esc(origShow||'—')}</b> <button type="button" class="bbtn" id="bmReset" style="padding:3px 10px">رجّع الأصلي</button></div>
       <label class="bnote" id="bmSaveL" style="display:none;align-items:center;gap:6px;margin:4px 0 0;cursor:pointer"><input type="checkbox" id="bmSave"> احفظ هذا الرقم للكابتن (بدّل رقمه المسجل على هذا الجهاز)</label>
@@ -2178,7 +2188,7 @@ applyUILang();
     const chg=()=>{ saveL.style.display=(!same(dOf(num.value),orig)&&!same(dOf(num.value),WAFIX[iq]||orig))?'flex':'none'; };
     num.oninput=()=>{ ok(); chg(); markPick(); }; ok();
     const pickBox=m.querySelector('#bmPick');
-    function markPick(){ if(!pickBox) return; const cur=dOf(num.value).slice(-9); pickBox.querySelectorAll('[data-ph]').forEach(b=>{ const on=b.dataset.ph.slice(-9)===cur; b.style.background=on?'#16a34a':''; b.style.color=on?'#fff':''; b.style.borderColor=on?'#16a34a':''; }); }
+    function markPick(){ if(!pickBox) return; const cur=dOf(num.value).slice(-9); pickBox.querySelectorAll('[data-ph]').forEach(b=>b.classList.toggle('on',b.dataset.ph.slice(-9)===cur)); }
     if(pickBox){ markPick(); pickBox.addEventListener('click',e=>{ const b=e.target.closest('[data-ph]'); if(!b) return;
       num.value=window.waShow?waShow(b.dataset.ph):b.dataset.ph; WAPICK[iq]=b.dataset.ph; try{ localStorage.setItem('nwBoardWaPick',JSON.stringify(WAPICK)); }catch(_){}
       if(WAFIX[iq]){ delete WAFIX[iq]; try{ localStorage.setItem('nwBoardWa',JSON.stringify(WAFIX)); }catch(_){} m.querySelector('#bmFix').style.display='none'; }
