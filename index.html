@@ -1691,6 +1691,7 @@ applyUILang();
         <button class="bbtn" id="bRefresh">🔄 تحديث</button>
         <button class="bbtn" id="bUpSched" style="display:none">📤 رفع الجدول</button>
         <button class="bbtn" id="bUpRoster" style="display:none">📤 رفع الروستر</button>
+        <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ على هذا الجهاز">📱 أرقام الواتساب</button><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
         <button class="bbtn" id="bXNew" style="display:none">➕ رحلة إضافية (مسار خاص)</button>
       </div>
       <div class="bprog"><b id="bPct">—</b><div class="bar"><i id="bBar" style="width:0"></i></div><span id="bCnt" class="bnote" style="margin:0"></span></div>
@@ -2077,6 +2078,8 @@ applyUILang();
   function modal(html){ const m=document.createElement('div'); m.className='bmod'; m.innerHTML='<div>'+html+'</div>'; document.body.appendChild(m); m.addEventListener('click',e=>{ if(e.target===m||e.target.closest('[data-close]')) m.remove(); }); return m; }
   /* ---- بعض الكباتن لهم رقمين في خانة الجوال (اتصال + واتساب) — نفصلها ونخلي الموظف يختار ---- */
   let WAPICK={}; try{ WAPICK=JSON.parse(localStorage.getItem('nwBoardWaPick')||'{}')||{}; }catch(_){}
+  // أرقام الواتساب من ملف «أرقام السائقين» — تنحفظ في متصفح هذا الجهاز فقط (بيانات شخصية: ما تنكتب في الصفحة العامة)
+  let WAMAP={}; try{ WAMAP=JSON.parse(localStorage.getItem('nwWaMap')||'{}')||{}; }catch(_){}
   function phonesOf(iq){
     const r=DRV[iq]||[], raw=String(r[4]||r[3]||''), out=[];
     const runs=[]; let m; const re=/\d+/g; while((m=re.exec(raw))) runs.push({d:m[0],s:m.index,e:m.index+m[0].length});
@@ -2084,10 +2087,13 @@ applyUILang();
     runs.forEach(x=>{ const gap=cur?raw.slice(cur.e,x.s):'';
       if(cur&&cur.d.length<9&&/^[\s\-]$/.test(gap)){ cur.d+=x.d; cur.e=x.e; } else { if(cur) nums.push(cur); cur={d:x.d,s:x.s,e:x.e}; } });
     if(cur) nums.push(cur);
+    // رقم سعودي ملصوق بعده أرقام (05xxxxxxxx + زيادة) — ناخذ أول 10 أرقام فقط
+    nums.forEach(n=>{ if(/^05\d{8}\d+$/.test(n.d)&&n.d.length>12) n.d=n.d.slice(0,10); });
     let prevEnd=0;
     nums.forEach(n=>{ const lbl=raw.slice(prevEnd,n.s); prevEnd=n.e;
       if(n.d.length<9||out.some(x=>x.d.slice(-9)===n.d.slice(-9))) return;
       out.push({d:n.d,wa:/واتس|وتس|whats|\bwa\b/i.test(lbl),call:/اتصال|جوال|call|mob/i.test(lbl)}); });
+    const w=WAMAP[iq]; if(w){ const e=out.find(x=>x.d.slice(-9)===w.slice(-9)); if(e) e.wa=true; else out.push({d:w,wa:true,call:false}); }
     return out;
   }
   function waNum(iq){
@@ -2169,7 +2175,7 @@ applyUILang();
       ${(()=>{ const W=PH.find(x=>x.wa)||(PH.length>1?PH[1]:null), Cn=PH.find(x=>x!==W)||PH[0]||null, sh=d=>esc(window.waShow?waShow(d):d);
         const opt=(k,ic,lbl,x)=>x?`<button type="button" class="bmph" data-ph="${esc(x.d)}"><span>${ic} ${lbl}</span><b dir="ltr">${sh(x.d)}</b></button>`:`<div class="bmph off"><span>${ic} ${lbl}</span><b>غير مسجّل</b></div>`;
         return `<div id="bmPick" class="bmpick">${opt('c','📞','جوال الاتصال',Cn)}${opt('w','💬','رقم الواتساب',W&&W!==Cn?W:null)}</div>
-          ${!(W&&W!==Cn)?`<div class="bnote" style="margin:-2px 0 6px">رقم الواتساب نفس جوال الاتصال أو غير مسجّل — لو له رقم واتساب ثاني اكتبه تحت، أو سجّله في «إدارة السائقين» (خانة الجوال: <span dir="ltr">0536725485 / واتساب +923001234567</span>).</div>`:''}`; })()}
+          ${!(W&&W!==Cn)?`<div class="bnote" style="margin:-2px 0 6px">رقم الواتساب نفس جوال الاتصال أو غير مسجّل — لو له رقم واتساب ثاني اكتبه تحت، أو ارفع ملف أرقام السائقين من زر «📱 أرقام الواتساب» أعلى اللوحة.</div>`:''}`; })()}
       <label class="bnote" style="display:block;margin:0 0 4px">الرقم اللي ينرسل له (تقدر تعدّله)</label>
       <input id="bmNum" type="tel" dir="ltr" style="width:100%;box-sizing:border-box;margin-bottom:4px" value="${esc(window.waShow?waShow(waNum(iq)):waNum(iq))}">
       <div id="bmBad" class="bno" style="display:none;margin-bottom:6px">الرقم غير صحيح</div>
@@ -2525,6 +2531,25 @@ applyUILang();
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-xadd]'), ed=e.target.closest('[data-xedit]'), c=e.target.closest('[data-xcancel]');
     if(a) openExtra(a.dataset.xadd,null); else if(ed) openExtra(null,ed.dataset.xedit); else if(c) cancelExtra(c.dataset.xcancel); });
   $('bUpSched').onclick=openSchedUp;
+  $('bWaMap').onclick=()=>{ const n=Object.keys(WAMAP).length; if(n&&!confirm('محفوظ على هذا الجهاز أرقام واتساب لـ '+n+' كابتن.\nتبي ترفع ملف أحدث؟ (موافق = اختيار ملف · إلغاء = بدون تغيير)')) return; $('bWaFile').click(); };
+  $('bWaFile').onchange=async()=>{ const f=$('bWaFile').files[0]; if(!f) return;
+    try{ await exceljs(); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer());
+      const T=v=>{ if(v&&typeof v==='object'){ if(v.richText) return v.richText.map(x=>x.text).join(''); if(v.text) return String(v.text); if(v.result!=null) return String(v.result); } return String(v==null?'':v); };
+      const cl=v=>T(v).replace(/[⁦-⁩‎‏‪-‮]/g,'').trim(), dg=v=>cl(v).replace(/\D/g,'');
+      const map={}; let rows=0, bad=[];
+      wb.worksheets.forEach(ws=>{ let hr=0,iI=0,iW=0,iC=0;
+        ws.eachRow((row,i)=>{ if(hr&&i<=hr) return;
+          if(!hr){ row.eachCell((c,k)=>{ const h=cl(c.value).toLowerCase(); if(!iI&&/إقامة|اقامة|iqama|id number/.test(h)) iI=k; else if(!iW&&/واتس|whats/.test(h)&&!/دولة|أجنبي|نفس|رابط|link|country/.test(h)) iW=k; else if(!iC&&/اتصال|جوال|mobile|call/.test(h)&&!/نفس|واتس/.test(h)) iC=k; });
+            if(iI&&iW) hr=i; else { iI=iW=iC=0; } return; }
+          const iq=dg(row.getCell(iI).value), wa=dg(row.getCell(iW).value), call=iC?dg(row.getCell(iC).value):''; if(iq.length<5||!wa) return; rows++;
+          if(wa.slice(-9)===call.slice(-9)) return;   // نفس رقم الاتصال
+          const ok=(wa.startsWith('966')?wa.length===12:wa.startsWith('0')?wa.length===10&&wa.startsWith('05'):wa.length>=11&&wa.length<=13);
+          if(!ok){ bad.push(iq+': '+cl(row.getCell(iW).value)); return; }
+          map[iq]=wa.startsWith('0')?'966'+wa.slice(1):wa; }); });
+      if(!rows) throw new Error('ما لقيت عمود «رقم الإقامة» وعمود «رقم الواتساب» في الملف');
+      WAMAP=map; try{ localStorage.setItem('nwWaMap',JSON.stringify(WAMAP)); }catch(_){}
+      alert('تم ✓ — '+Object.keys(map).length+' كابتن رقم الواتساب عندهم غير رقم الاتصال، وصارت تظهر في خانة «💬 رقم الواتساب» على هذا الجهاز.'+(bad.length?'\n\nتم تجاهلها (الرقم يبدو غلط):\n'+bad.join('\n'):''));
+    }catch(e){ alert(e.message||'تعذّر قراءة الملف'); } finally{ $('bWaFile').value=''; } };
   $('bUpRoster').onclick=()=>{ const b=$('roster-up-btn'); if(b){ if(typeof tripDateInput!=='undefined') tripDateInput.value=$('bDate').value; b.click(); const sv=$('rm-save'); if(sv&&!sv.dataset.bh){ sv.dataset.bh=1; sv.addEventListener('click',()=>setTimeout(loadDay,2500)); } } };
   loadDay();
 })();
