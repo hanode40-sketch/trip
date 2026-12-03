@@ -2297,7 +2297,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
-    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
+    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
     ['سبب التعطل','Breakdown reason'],['كل الأسباب','All reasons'],['حافلة / واجب / سائق / موظف','Bus / duty / driver / staff'],['🔍 عرض التقرير','🔍 Show report'],
     ['اختر الفترة واضغط «عرض التقرير»','Choose the period and press "Show report"'],['ما فيه بلاغات في هذه الفترة','No reports in this period'],['جاري التحميل...','Loading...'],
     ['عدد البلاغات','Reports'],['مفتوح (مهمة)','Open (task)'],['متوسط زمن الاستجابة','Avg. response time'],['حافلة تعطّلت','Buses broken down'],
@@ -2389,7 +2389,7 @@ applyUILang();
   new MutationObserver(()=>{ if(trBusy||UI_LANG!=='en') return; trBusy=true; try{ trNode($('bWrap')); document.querySelectorAll('.bmod,.bsug').forEach(trNode); }finally{ trBusy=false; } })
     .observe(document.body,{childList:true,subtree:true,characterData:true});
   const _apply=window.applyUILang;
-  if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); if($('bWrap').classList.contains('rep')) supReport(); };
+  if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); if(PG==='log') supReport(); else if(PG==='sup') supPicker(); };
   const L=(a,e)=>UI_LANG==='en'?e:a;   // للتنبيهات (alert/confirm)
   /* ---------- الأحداث ---------- */
   const now=new Date(); $('bDate').value=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
@@ -2485,6 +2485,7 @@ applyUILang();
       SUP_OK=true; SUPS=j.items||[]; SUP_OPEN=j.open||SUPS.filter(x=>x.status!=='closed');
     }catch(_){ SUPS=[]; }
   }
+  let PG='';   // الصفحة الكاملة المفتوحة: log = سجل الإسناد · sup = اختيار واجب حافلة الإسناد
   let SUP_AFTER=null;   // تحديث سجل الإسناد بعد أي إجراء من صفحة السجل
   async function supRefresh(){ await loadSupports($('bDate').value); draw(); if(SUP_AFTER) SUP_AFTER(); }
   const supOf=it=>SUPS.filter(x=>x.duty===it.duty&&x.date===it.date);
@@ -2894,27 +2895,41 @@ applyUILang();
   $('bXNew').onclick=()=>openExtra(null,null);
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
-  function repHash(){ const on=location.hash==='#log', w=$('bWrap');
-    if(!on){ if(w.classList.contains('rep')){ w.classList.remove('rep'); $('supPage').innerHTML=''; SUP_AFTER=null; } return; }
-    if(!w.classList.contains('rep')) supReport(); }
-  window.addEventListener('hashchange',()=>{ if(REP_DONE||location.hash!=='#log') repHash(); });
+  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':'', w=$('bWrap');
+    if(h===PG&&(!h||w.classList.contains('rep'))) return;
+    PG=h; w.classList.remove('rep'); $('supPage').innerHTML=''; SUP_AFTER=null;
+    if(h==='log') supReport(); else if(h==='sup') supPicker(); }
+  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup)$/.test(location.hash)) repHash(); });
   // حافلة إسناد من أعلى اللوحة: أي موظف يختار أي واجب في اليوم (حتى لو من كراج ثاني)
-  $('bSupNew').onclick=()=>{
-    if(!SUP_OK) return openSupport('');
-    const L=dayItems().filter(it=>!it.off||busOf(it));
-    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🛠 حافلة إسناد — اختر الواجب</h3><button class="bbtn sm" data-close>✕</button></div>
-      <div class="bnote" style="margin-top:0">📅 ${esc($('bDate').value)} · كل الكراجات — ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن</div>
-      <input id="spQ" type="search" placeholder="مثال: NW18-1-1 أو 4207 أو اسم الكابتن" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1.5px solid var(--nw-line);font:inherit;margin-bottom:8px">
-      <div id="spL" style="max-height:55vh;overflow:auto"></div>`);
-    const q=m.querySelector('#spQ'), box=m.querySelector('#spL');
+  $('bSupNew').onclick=()=>{ if(!SUP_OK) return openSupport(''); if(location.hash==='#sup') supPicker(); else location.hash='#sup'; };
+  // صفحة كاملة لاختيار الواجب (كل الكراجات)
+  function supPicker(){
+    const gN=g=>UI_LANG==='en'&&GAR_EN[g]?GAR_EN[g]:g;
+    const ALL=dayItems().filter(it=>!it.off||busOf(it));
+    const m=$('supPage'); $('bWrap').classList.add('rep'); SUP_AFTER=null; window.scrollTo(0,0);
+    const gars=[...new Set(ALL.map(it=>it.garage).filter(Boolean))].sort();
+    m.innerHTML=`<div class="rp"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><h2 style="margin:0">🛠 حافلة إسناد — اختر الواجب</h2><button class="bbtn" id="spBack">→ رجوع للوحة الإرسال</button></div>
+      <div class="bnote" style="margin-top:0">📅 ${esc($('bDate').value)} · ${L('كل الكراجات','All depots')} — ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px">
+        <input id="spQ" type="search" placeholder="مثال: NW18-1-1 أو 4207 أو اسم الكابتن" style="flex:1;min-width:240px;box-sizing:border-box;padding:12px;border-radius:12px;border:1.5px solid var(--nw-line);background:var(--nw-card);color:var(--nw-ink);font:inherit;font-size:16px">
+        <select id="spG" style="padding:10px;border-radius:12px;border:1.5px solid var(--nw-line);background:var(--nw-card);color:var(--nw-ink);font:inherit"><option value="">${L('كل الكراجات','All depots')}</option>${gars.map(g=>`<option value="${esc(g)}">${esc(gN(g))}</option>`).join('')}</select>
+      </div>
+      <div id="spN" class="s" style="margin-bottom:6px"></div>
+      <div id="spL" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px"></div></div>`;
+    const q=m.querySelector('#spQ'), gs=m.querySelector('#spG'), box=m.querySelector('#spL');
     const txt=it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),busOf(it),(it.drivers||[]).map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase();
-    const show=()=>{ const v=q.value.trim().toLowerCase(), R=L.filter(it=>!v||txt(it).includes(v)).slice(0,60);
-      box.innerHTML=R.length?R.map(it=>`<button type="button" class="bbtn" data-spick="${esc(it.duty)}" style="display:block;width:100%;text-align:start;margin-bottom:6px;padding:9px 12px">
-        <b>${esc(it.duty)}</b> · ${esc(it.trips[0].fr)} ← ${esc(it.trips[it.trips.length-1].to)} · ${esc(it.trips[0].t0||'')}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}
-        <div class="s">${esc((it.drivers||[]).map(iq=>(DRV[iq]||[])[1]||iq).join(' + ')||'—')}${supOf(it).some(x=>x.status!=='closed')?' · <b style="color:#dc2626">🛠 فيه بلاغ مفتوح</b>':''}</div></button>`).join(''):'<div class="bmsg">ما فيه واجب بهذا البحث</div>'; };
-    q.oninput=show; show(); setTimeout(()=>q.focus(),50);
-    box.onclick=e=>{ const b=e.target.closest('[data-spick]'); if(!b) return; m.remove(); openSupport(b.dataset.spick); };
-  };
+    const show=()=>{ const v=q.value.trim().toLowerCase(), g=gs.value, R=ALL.filter(it=>(!g||it.garage===g)&&(!v||txt(it).includes(v)));
+      m.querySelector('#spN').textContent=R.length+L(' واجب',' duties');
+      box.innerHTML=R.length?R.map(it=>{ const op=supOf(it).some(x=>x.status!=='closed');
+        return `<button type="button" class="bbtn" data-spick="${esc(it.duty)}" style="display:block;width:100%;text-align:start;padding:11px 13px;${op?'border-color:#dc2626':''}">
+        <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><b>${esc(it.duty)}</b><span class="s">${esc(gN(it.garage||''))}${busOf(it)?' · 🚌 <b>'+esc(busOf(it))+'</b>':''}</span></div>
+        <div class="s" style="margin-top:3px">${esc(it.trips[0].fr)} ← ${esc(it.trips[it.trips.length-1].to)} · ${esc(it.trips[0].t0||'')}</div>
+        <div class="s" style="margin-top:3px">👨‍✈️ ${esc((it.drivers||[]).map(iq=>(DRV[iq]||[])[1]||iq).join(' + ')||'—')}</div>${op?'<div class="s" style="margin-top:3px"><b style="color:#dc2626">🛠 فيه بلاغ مفتوح</b></div>':''}</button>`; }).join(''):'<div class="bmsg" style="grid-column:1/-1">ما فيه واجب بهذا البحث</div>'; };
+    q.oninput=show; gs.onchange=show; show(); setTimeout(()=>q.focus(),50);
+    const back=()=>{ history.replaceState(null,'',location.pathname+location.search); repHash(); };
+    m.querySelector('#spBack').onclick=back;
+    box.onclick=e=>{ const b=e.target.closest('[data-spick]'); if(!b) return; back(); openSupport(b.dataset.spick); };
+  }
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-xadd]'), ed=e.target.closest('[data-xedit]'), c=e.target.closest('[data-xcancel]');
     if(a) openExtra(a.dataset.xadd,null); else if(ed) openExtra(null,ed.dataset.xedit); else if(c) cancelExtra(c.dataset.xcancel); });
   $('bUpSched').onclick=openSchedUp;
