@@ -2610,7 +2610,9 @@ applyUILang();
   }
   /* صورة النموذج (PNG) — للعرض والمشاركة على واتساب */
   const fullDT=v=>{ const m=String(v||'').match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}  ${m[4]}:${m[5]}`:(v||''); };
-  function supCanvas(x){
+  let SUP_LOGO=null;
+  const supLogo=()=>SUP_LOGO||(SUP_LOGO=new Promise(r=>{ const im=new Image(); im.onload=()=>r(im); im.onerror=()=>r(null); im.src='logo.png?v=1'; }));
+  function supCanvas(x,logo){
     const W=1100, P=40, LBL=300, F='"Segoe UI",Tahoma,Arial,sans-serif', c=document.createElement('canvas'), g=c.getContext('2d');
     const phone=iq=>{ const n=waNum(iq); return n?(window.waShow?waShow(n):n):''; };
     const secs=[
@@ -2624,6 +2626,7 @@ applyUILang();
     let H=P+70+20; secs.forEach(([,rows])=>{ H+=50; rows.forEach(r=>{ H+=Math.max(1,wrap(r[1]).length)*30+20; }); H+=14; }); H+=90;
     c.width=W; c.height=H; g.direction='rtl'; g.textBaseline='middle';
     g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+    if(logo){ const lh=70, lw=lh*logo.width/logo.height; g.drawImage(logo,W-P-lw,P-6,lw,lh); }
     g.fillStyle='#1f3f7a'; g.font='bold 38px '+F; g.textAlign='center'; g.fillText('حافلة إسناد',W/2,P+26);
     g.fillStyle='#64748b'; g.font='18px '+F; g.fillText((x.duty||'')+' · '+String(x.date||'').split('-').reverse().join('/')+(x.status==='closed'?'  ·  ✅ مغلق':'  ·  ⚠️ مفتوح'),W/2,P+64);
     g.fillStyle='#f59e0b'; g.fillRect(P,P+84,W-2*P,4);
@@ -2640,8 +2643,9 @@ applyUILang();
     g.textAlign='left'; g.fillStyle='#64748b'; g.font='16px '+F; g.fillText('Northwest Bus · '+fmtDT(x.createdAt),P,y+24);
     return c;
   }
-  function supImage(x){
-    const c=supCanvas(x), url=c.toDataURL('image/png'), name='حافلة-إسناد_'+x.duty+'_'+x.date+'.png';
+  async function supImage(x){
+    let c=supCanvas(x,await supLogo()), url; try{ url=c.toDataURL('image/png'); }catch(_){ c=supCanvas(x,null); url=c.toDataURL('image/png'); }   // لو الشعار ما ينقرأ: بدون شعار
+    const name='حافلة-إسناد_'+x.duty+'_'+x.date+'.png';
     const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🖼️ نموذج حافلة إسناد — ${esc(x.duty)}</h3><button class="bbtn sm" data-close>✕</button></div>
       <img src="${url}" alt="" style="width:100%;border-radius:10px;border:1px solid var(--nw-line);background:#fff">
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="bbtn" data-close>إغلاق</button><button class="bbtn" id="siDl">⬇️ تحميل الصورة</button><button class="bbtn p" id="siSh">📤 مشاركة (واتساب…)</button></div>`);
@@ -2661,7 +2665,7 @@ applyUILang();
       body{font-family:Tahoma,Arial,sans-serif;margin:28px;color:#111}h1{text-align:center;font-size:24px;margin:0 0 18px;border-bottom:3px solid #1f3f7a;padding-bottom:10px}
       h2{background:#1f3f7a;color:#fff;font-size:15px;padding:7px 12px;margin:18px 0 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px 10px;font-size:14px;text-align:right}th{background:#eef2f7;width:28%}
       .f{margin-top:30px;display:flex;justify-content:space-between;font-size:14px}</style></head><body>
-      <h1>حافلة إسناد</h1>
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1f3f7a;padding-bottom:10px;margin-bottom:18px"><img src="${new URL('logo.png?v=1',location.href).href}" style="height:60px"><h1 style="border:0;margin:0;padding:0;flex:1">حافلة إسناد</h1><div style="width:120px"></div></div>
       <h2>بيانات الحافلة المتعطلة</h2><table>${row('رقم الحافلة المتعطلة',x.brokenBus)}${row('مسار الرحلة',x.trip+' ('+x.duty+')')}${row('موقع التعطل',x.location+(x.mapUrl?' — '+x.mapUrl:''))}${row('سبب التعطل',x.reason+(x.reasonNote?' — '+x.reasonNote:''))}${row('تاريخ ووقت التعطل',fmtDT(x.breakAt)+' '+String(x.breakAt||'').slice(0,4))}</table>
       <h2>بيانات حافلة الإسناد</h2><table>${row('رقم حافلة الإسناد',x.supBus)}${row('الكراج المرسل',x.garage)}${row('تاريخ ووقت الخروج',fmtDT(x.outAt))}${row('وقت الوصول للموقع',fmtDT(x.arriveAt)+(x.arriveAt?' ('+durTxt(minsBetween(x.breakAt,x.arriveAt))+' من التعطل)':''))}</table>
       <h2>بيانات السائقين</h2><table>${drv}</table>
