@@ -2291,6 +2291,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
+    ['🖼️ صورة النموذج','🖼️ Form image'],['🖨️ طباعة / PDF','🖨️ Print / PDF'],
     ['🗑 حذف البلاغ','🗑 Delete report'],['🗑 حذف','🗑 Delete'],
     ['🛠 حافلة إسناد — اختر الواجب','🛠 Support bus — choose the duty'],['فيه بلاغ مفتوح','has an open report'],
     ['🛠 حافلة إسناد','🛠 Support bus'],['🛠 إسناد مفتوح','🛠 Open support'],['مهمة مفتوحة','Open task'],['حدّد مصير الحافلة المتعطلة لإغلاق البلاغ','set what happened to the broken bus to close it'],
@@ -2485,7 +2486,8 @@ applyUILang();
           ${open&&!x.arriveAt?`<button class="bbtn sm" data-sarr="${esc(x.id)}">📍 وصلت الموقع</button>`:''}
           ${open?`<button class="bbtn sm p" data-sclose="${esc(x.id)}">✅ إغلاق البلاغ</button>`:''}
           <button class="bbtn sm wa" data-swa="${esc(x.id)}">📤 إرسال لسائق الإسناد</button>
-          <button class="bbtn sm" data-sprint="${esc(x.id)}">🖨️ النموذج</button>
+          <button class="bbtn sm" data-simg="${esc(x.id)}">🖼️ صورة النموذج</button>
+          <button class="bbtn sm" data-sprint="${esc(x.id)}">🖨️ طباعة / PDF</button>
           ${open?`<button class="bbtn sm" data-sedit="${esc(x.id)}">✏️ تعديل</button>`:''}
           ${supCanDel(x)?`<button class="bbtn sm" data-sdel="${esc(x.id)}" style="color:#dc2626;border-color:rgba(220,38,38,.45)">🗑 حذف</button>`:''}
         </div></div>`; }).join('');
@@ -2606,6 +2608,51 @@ applyUILang();
         if(!j||!j.ok) throw new Error((j&&j.error)||''); m.remove(); await loadSupports($('bDate').value); draw();
       }catch(e){ q('#cOk').disabled=false; q('#cErr').textContent='تعذّر الإغلاق: '+(e.message||''); q('#cErr').style.display=''; } };
   }
+  /* صورة النموذج (PNG) — للعرض والمشاركة على واتساب */
+  const fullDT=v=>{ const m=String(v||'').match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}  ${m[4]}:${m[5]}`:(v||''); };
+  function supCanvas(x){
+    const W=1100, P=40, LBL=300, F='"Segoe UI",Tahoma,Arial,sans-serif', c=document.createElement('canvas'), g=c.getContext('2d');
+    const phone=iq=>{ const n=waNum(iq); return n?(window.waShow?waShow(n):n):''; };
+    const secs=[
+      ['بيانات الحافلة المتعطلة',[['رقم الحافلة المتعطلة',x.brokenBus],['مسار الرحلة',(x.trip||'')+'  ('+x.duty+')'],['موقع التعطل',x.location],['رابط الموقع',x.mapUrl],['سبب التعطل',(x.reason||'')+(x.reasonNote?' — '+x.reasonNote:'')],['تاريخ ووقت التعطل',fullDT(x.breakAt)]]],
+      ['بيانات حافلة الإسناد',[['رقم حافلة الإسناد',x.supBus],['الكراج المرسل',x.garage],['تاريخ ووقت الخروج',fullDT(x.outAt)],['وقت الوصول للموقع',x.arriveAt?fullDT(x.arriveAt)+'   (بعد '+durTxt(minsBetween(x.breakAt,x.arriveAt))+' من التعطل)':'—']]],
+      ['بيانات السائقين',[x.d1,x.d2].filter(Boolean).flatMap((iq,i)=>[['اسم السائق'+(i?' الثاني':''),(DRV[iq]||[])[1]||(i?x.d2Name:x.d1Name)||iq],['رقم الجوال'+(i?' (الثاني)':''),phone(iq)]])],
+      ['مصير الحافلة المتعطلة',[['الحالة',x.status==='closed'?(SUP_FATES[x.fate]||x.fate)+(x.fateNote?' — '+x.fateNote:''):'مفتوح — لم يُغلق بعد'],...(x.status==='closed'?[['أُغلق بواسطة',(x.closedBy||'')+' · '+fmtDT(x.closedAt)]]:[])]]];
+    // حساب الارتفاع مع لف النص الطويل
+    g.font='22px '+F; const VW=W-2*P-LBL-24;
+    const wrap=t=>{ const words=String(t==null?'':t).split(/\s+/), out=[]; let l=''; words.forEach(w=>{ const tt=l?l+' '+w:w; if(g.measureText(tt).width>VW&&l){ out.push(l); l=w; } else l=tt; }); out.push(l); return out; };
+    let H=P+70+20; secs.forEach(([,rows])=>{ H+=50; rows.forEach(r=>{ H+=Math.max(1,wrap(r[1]).length)*30+20; }); H+=14; }); H+=90;
+    c.width=W; c.height=H; g.direction='rtl'; g.textBaseline='middle';
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+    g.fillStyle='#1f3f7a'; g.font='bold 38px '+F; g.textAlign='center'; g.fillText('حافلة إسناد',W/2,P+26);
+    g.fillStyle='#64748b'; g.font='18px '+F; g.fillText((x.duty||'')+' · '+String(x.date||'').split('-').reverse().join('/')+(x.status==='closed'?'  ·  ✅ مغلق':'  ·  ⚠️ مفتوح'),W/2,P+64);
+    g.fillStyle='#f59e0b'; g.fillRect(P,P+84,W-2*P,4);
+    let y=P+110;
+    secs.forEach(([title,rows])=>{
+      g.fillStyle='#1f3f7a'; g.fillRect(P,y,W-2*P,40); g.fillStyle='#fff'; g.font='bold 22px '+F; g.textAlign='right'; g.fillText(title,W-P-16,y+21); y+=50;
+      rows.forEach(([k,v])=>{ g.font='22px '+F; const L=wrap(v||'—'), h=L.length*30+14;
+        g.fillStyle='#eef2f7'; g.fillRect(W-P-LBL,y,LBL,h); g.strokeStyle='#b6bfcc'; g.lineWidth=1; g.strokeRect(P,y,W-2*P,h); g.beginPath(); g.moveTo(W-P-LBL,y); g.lineTo(W-P-LBL,y+h); g.stroke();
+        g.fillStyle='#111827'; g.font='bold 21px '+F; g.textAlign='right'; g.fillText(k,W-P-14,y+h/2);
+        g.font='22px '+F; L.forEach((ln,i)=>{ const ltr=/^[\x20-\x7E]+$/.test(ln); g.direction=ltr?'ltr':'rtl'; g.textAlign=ltr?'right':'right'; g.fillText(ln,W-P-LBL-14,y+7+15+i*30); g.direction='rtl'; });
+        y+=h+6; });
+      y+=14; });
+    g.fillStyle='#111827'; g.font='20px '+F; g.textAlign='right'; g.fillText('موظف العمليات المرسل: '+(x.by||''),W-P,y+24);
+    g.textAlign='left'; g.fillStyle='#64748b'; g.font='16px '+F; g.fillText('Northwest Bus · '+fmtDT(x.createdAt),P,y+24);
+    return c;
+  }
+  function supImage(x){
+    const c=supCanvas(x), url=c.toDataURL('image/png'), name='حافلة-إسناد_'+x.duty+'_'+x.date+'.png';
+    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🖼️ نموذج حافلة إسناد — ${esc(x.duty)}</h3><button class="bbtn sm" data-close>✕</button></div>
+      <img src="${url}" alt="" style="width:100%;border-radius:10px;border:1px solid var(--nw-line);background:#fff">
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="bbtn" data-close>إغلاق</button><button class="bbtn" id="siDl">⬇️ تحميل الصورة</button><button class="bbtn p" id="siSh">📤 مشاركة (واتساب…)</button></div>`);
+    m.firstElementChild.style.maxWidth='760px';
+    const blob=()=>new Promise(r=>c.toBlob(r,'image/png'));
+    const dl=async()=>{ const b=await blob(), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); };
+    m.querySelector('#siDl').onclick=dl;
+    m.querySelector('#siSh').onclick=async()=>{ const f=new File([await blob()],name,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:'حافلة إسناد '+x.duty}); }catch(e){ if(e.name!=='AbortError') dl(); } }
+      else { await dl(); alert('المتصفح على الكمبيوتر ما يدعم المشاركة المباشرة — حمّلنا الصورة، أرفقها في واتساب.'); } };
+  }
   function supPrint(x){
     const w=window.open('','_blank'); if(!w) return alert('اسمح بالنوافذ المنبثقة للطباعة');
     const row=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'')}</td></tr>`;
@@ -2627,6 +2674,7 @@ applyUILang();
     const dl=e.target.closest('[data-sdel]'); if(dl){ const x=SUPS.find(s=>s.id===dl.dataset.sdel); if(x) supDelete(x); return; }
     const a=e.target.closest('[data-sadd]'), ed=e.target.closest('[data-sedit]'), ar=e.target.closest('[data-sarr]'), cl=e.target.closest('[data-sclose]'), wa=e.target.closest('[data-swa]'), pr=e.target.closest('[data-sprint]');
     if(a) return openSupport(a.dataset.sadd);
+    const im=e.target.closest('[data-simg]'); if(im){ const x=SUPS.find(s=>s.id===im.dataset.simg); if(x) supImage(x); return; }
     const id=(ed||ar||cl||wa||pr||{dataset:{}}).dataset; const x=SUPS.find(s=>s.id===(id.sedit||id.sarr||id.sclose||id.swa||id.sprint)); if(!x) return;
     if(ed) return openSupport('',x.id);
     if(cl) return supClose(x);
