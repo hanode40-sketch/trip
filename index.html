@@ -2291,6 +2291,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
+    ['🗑 حذف البلاغ','🗑 Delete report'],['🗑 حذف','🗑 Delete'],
     ['🛠 حافلة إسناد — اختر الواجب','🛠 Support bus — choose the duty'],['فيه بلاغ مفتوح','has an open report'],
     ['🛠 حافلة إسناد','🛠 Support bus'],['🛠 إسناد مفتوح','🛠 Open support'],['مهمة مفتوحة','Open task'],['حدّد مصير الحافلة المتعطلة لإغلاق البلاغ','set what happened to the broken bus to close it'],
     ['✅ إغلاق البلاغ','✅ Close report'],['📍 وصلت الموقع','📍 Arrived on site'],['📤 إرسال لسائق الإسناد','📤 Send to support driver'],['🖨️ النموذج','🖨️ Form'],
@@ -2486,7 +2487,26 @@ applyUILang();
           <button class="bbtn sm wa" data-swa="${esc(x.id)}">📤 إرسال لسائق الإسناد</button>
           <button class="bbtn sm" data-sprint="${esc(x.id)}">🖨️ النموذج</button>
           ${open?`<button class="bbtn sm" data-sedit="${esc(x.id)}">✏️ تعديل</button>`:''}
+          ${supCanDel(x)?`<button class="bbtn sm" data-sdel="${esc(x.id)}" style="color:#dc2626;border-color:rgba(220,38,38,.45)">🗑 حذف</button>`:''}
         </div></div>`; }).join('');
+  }
+  // الحذف: المدير والمشرف أي بلاغ — وصاحب البلاغ بلاغه هو
+  const supCanDel=x=>canUp||String(x.by||'').trim()===String(auth.name||'').trim();
+  function supDelete(x){
+    const m=modal(`<h3 style="margin:0 0 10px">🗑 حذف بلاغ حافلة إسناد — ${esc(x.duty)}</h3>
+      <div class="bnote" style="margin-top:0">المتعطلة <b>${esc(x.brokenBus)}</b> ← الإسناد <b>${esc(x.supBus)}</b> · ${esc(fmtDT(x.breakAt))} · بواسطة ${esc(x.by||'')}</div>
+      <div class="xform"><label class="full">سبب الحذف (إلزامي) <input id="dR" placeholder="مثلاً: بلاغ مكرر / انفتح بالغلط على واجب ثاني"></label></div>
+      <div id="dErr" class="bwarn" style="display:none"></div>
+      <div class="bnote">البلاغ يختفي من البرنامج، ويبقى محفوظ في الشيت بحالة «محذوف» مع السبب واسم من حذفه.</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn" id="dOk" style="background:#dc2626;color:#fff;border-color:#dc2626">🗑 حذف البلاغ</button></div>`);
+    const q=s2=>m.querySelector(s2), err=t=>{ q('#dErr').textContent=t; q('#dErr').style.display=''; };
+    setTimeout(()=>q('#dR').focus(),50);
+    q('#dOk').onclick=async()=>{ const r=q('#dR').value.trim(); if(r.length<3) return err('اكتب سبب الحذف');
+      q('#dOk').disabled=true;
+      try{ const j=await auth.call('supportDelete',{id:x.id,reason:r});
+        if(!j||!j.ok){ q('#dOk').disabled=false; return err(j&&j.error==='UNKNOWN_ACTION'?'الحذف يحتاج تحديث كود Apps Script (supportDelete).':j&&j.error==='FORBIDDEN'?'ما تقدر تحذف بلاغ موظف ثاني — المدير أو المشرف بس.':'تعذّر الحذف: '+((j&&j.error)||'')); }
+        m.remove(); await loadSupports($('bDate').value); draw();
+      }catch(e){ q('#dOk').disabled=false; err(e.message||'تعذّر الحذف'); } };
   }
   function supMsg(x){
     const it=dayItems().find(d=>d.duty===x.duty), cap=(it&&it.drivers||[]).map(iq=>{ const r=DRV[iq]||[]; const n=waNum(iq); return (r[1]||iq)+(n?' — '+(window.waShow?waShow(n):n):''); }).join('\n');
@@ -2604,6 +2624,7 @@ applyUILang();
     w.document.close();
   }
   $('bList').addEventListener('click',e=>{
+    const dl=e.target.closest('[data-sdel]'); if(dl){ const x=SUPS.find(s=>s.id===dl.dataset.sdel); if(x) supDelete(x); return; }
     const a=e.target.closest('[data-sadd]'), ed=e.target.closest('[data-sedit]'), ar=e.target.closest('[data-sarr]'), cl=e.target.closest('[data-sclose]'), wa=e.target.closest('[data-swa]'), pr=e.target.closest('[data-sprint]');
     if(a) return openSupport(a.dataset.sadd);
     const id=(ed||ar||cl||wa||pr||{dataset:{}}).dataset; const x=SUPS.find(s=>s.id===(id.sedit||id.sarr||id.sclose||id.swa||id.sprint)); if(!x) return;
