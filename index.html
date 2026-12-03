@@ -1561,6 +1561,9 @@ applyUILang();
 <!-- ================= لوحة الإرسال اليومية (على أساس واجب الكابتن) ================= -->
 <style>
   .bwrap{max-width:none;margin:0 auto 14px;padding:0 4px}
+  #supPage{display:none}.bwrap.rep>*:not(#supPage){display:none!important}.bwrap.rep>#supPage{display:block}
+  #supPage .rp{background:var(--nw-card,#fff);border:1px solid var(--nw-line);border-radius:16px;padding:16px}
+  #supPage input[type=date]{direction:ltr;text-align:right}
   .btabs{display:flex;gap:8px;margin:0 auto 14px;max-width:640px}
   .btabs button{flex:1;font:inherit;font-weight:800;font-size:15px;padding:12px;border-radius:12px;border:1px solid var(--nw-line,#e5e7eb);background:var(--nw-card,#fff);color:var(--nw-muted,#64748b);cursor:pointer;box-shadow:var(--nw-shadow)}
   .btabs button.on{background:var(--nw-navy,#13274f);color:#fff;border-color:transparent}
@@ -1677,6 +1680,7 @@ applyUILang();
   .bmod textarea{width:100%;box-sizing:border-box;min-height:240px;font:inherit;font-size:13px}
 </style>
 <div class="bwrap" id="bWrap" style="display:none">
+  <div id="supPage"></div>
   <div class="btabs"><button data-bt="board" class="on">📋 لوحة الإرسال</button><button data-bt="locs">📍 المواقع</button><button data-bt="manual">✍️ إرسال يدوي</button></div>
   <div id="bLocs" style="display:none">
     <div class="bpanel">
@@ -2293,6 +2297,14 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
+    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
+    ['سبب التعطل','Breakdown reason'],['كل الأسباب','All reasons'],['حافلة / واجب / سائق / موظف','Bus / duty / driver / staff'],['🔍 عرض التقرير','🔍 Show report'],
+    ['اختر الفترة واضغط «عرض التقرير»','Choose the period and press "Show report"'],['ما فيه بلاغات في هذه الفترة','No reports in this period'],['جاري التحميل...','Loading...'],
+    ['عدد البلاغات','Reports'],['مفتوح (مهمة)','Open (task)'],['متوسط زمن الاستجابة','Avg. response time'],['حافلة تعطّلت','Buses broken down'],
+    ['🚌 أكثر الحافلات تعطّلاً','🚌 Most frequent breakdowns'],['🔧 أسباب التعطل','🔧 Breakdown reasons'],['🏁 حسب الكراج المرسل','🏁 By sending depot'],['✅ مصير الحافلة','✅ Bus outcome'],
+    ['تعذّر التحميل: ','Could not load: '],['التقارير تحتاج تحديث كود Apps Script (supportRange).','Reports need the Apps Script update (supportRange).'],['الفترة طويلة — أقصى شي سنة','Period too long — one year max'],
+    ['عطل ميكانيكي','Mechanical'],['عطل كهربائي','Electrical'],['كفر / إطارات','Tyres'],['تكييف','A/C'],['حرارة المحرك','Engine overheating'],['حادث','Accident'],
+    ['أُصلحت في الموقع','Fixed on site'],['سُحبت (سطحة)','Towed'],['رجعت للكراج','Returned to depot'],['تم التبديل بحافلة الإسناد','Swapped with support bus'],['صورة النموذج','Form image'],
     ['🖼️ صورة النموذج','🖼️ Form image'],['🖨️ طباعة / PDF','🖨️ Print / PDF'],
     ['🗑 حذف البلاغ','🗑 Delete report'],['🗑 حذف','🗑 Delete'],
     ['🛠 حافلة إسناد — اختر الواجب','🛠 Support bus — choose the duty'],['فيه بلاغ مفتوح','has an open report'],
@@ -2377,7 +2389,7 @@ applyUILang();
   new MutationObserver(()=>{ if(trBusy||UI_LANG!=='en') return; trBusy=true; try{ trNode($('bWrap')); document.querySelectorAll('.bmod,.bsug').forEach(trNode); }finally{ trBusy=false; } })
     .observe(document.body,{childList:true,subtree:true,characterData:true});
   const _apply=window.applyUILang;
-  if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); };
+  if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); if($('bWrap').classList.contains('rep')) supReport(); };
   const L=(a,e)=>UI_LANG==='en'?e:a;   // للتنبيهات (alert/confirm)
   /* ---------- الأحداث ---------- */
   const now=new Date(); $('bDate').value=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
@@ -2451,7 +2463,7 @@ applyUILang();
      على رحلة مجدولة: نفس الخط والمحطات والأوقات — أو مسار خاص. تنحفظ في الشيت وتدخل الروستر، فتطلع هنا كواجب
      وتنحسب في إدارة السائقين وملف التحضير الشهري (الحافز حسب الخط) */
   const XREASONS=['ركاب زيادة','باص بديل (عطل)','طلب الإدارة','أخرى'];
-  const GAR_EN={'الشميسي':'Shumaysi','الرياض':'Riyadh','المدينة':'Madinah','تبوك':'Tabuk','جازان':'Jazan','خميس مشيط':'Khamis Mushait','حائل':'Hail','البشائر':'Al Bashayer','بريدة':'Buraydah'};
+  const GAR_EN={'القصيم':'Qassim','الشميسي':'Shumaysi','الرياض':'Riyadh','المدينة':'Madinah','تبوك':'Tabuk','جازان':'Jazan','خميس مشيط':'Khamis Mushait','حائل':'Hail','البشائر':'Al Bashayer','بريدة':'Buraydah'};
   function buildExtras(){
     EXD=EXTRAS.map(x=>{ const t={trip:x.trip,route:x.route,duty:x.duty,disp:x.disp,dt:x.dt,fr:x.fr,t0:x.t0,to:x.to,t1:x.t1,bus:x.bus,stops:x.stops||[],days:'Daily'};
       return { duty:x.duty, disp:t, trips:[t], garage:garOf(x.disp)||garOf(x.fr), bus:x.bus, days:'Daily', extra:x }; });
@@ -2466,7 +2478,7 @@ applyUILang();
   const nowLocal=()=>{ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
   const fmtDT=v=>{ if(!v) return ''; const m=String(v).match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); return m?`${m[3]}/${m[2]} ${m[4]}:${m[5]}`:String(v); };
   const minsBetween=(a,b)=>{ const x=Date.parse(a), y=Date.parse(b); return isNaN(x)||isNaN(y)?null:Math.round((y-x)/60000); };
-  const durTxt=n=>n==null?'':n<60?n+' د':Math.floor(n/60)+' س '+(n%60)+' د';
+  const durTxt=n=>{ if(n==null) return ''; const en=UI_LANG==='en'; return n<60?n+(en?'m':' د'):Math.floor(n/60)+(en?'h ':' س ')+(n%60)+(en?'m':' د'); };
   async function loadSupports(date){
     try{ const j=await auth.call('supportList',{date});
       if(!j||!j.ok){ SUP_OK=!(j&&j.error==='UNKNOWN_ACTION'); SUPS=[]; SUP_OPEN=[]; return; }
@@ -2691,22 +2703,23 @@ applyUILang();
   document.addEventListener('click',e=>{ const g=e.target.closest('[data-sgo]'); if(!g) return; e.preventDefault(); $('bDate').value=g.dataset.sgo; Promise.resolve(loadDay()).then(()=>{ FILTER='sup'; draw(); }); });
   /* ======================= 📊 تقارير حافلات الإسناد ======================= */
   async function supReport(){
+    const gN=g=>UI_LANG==='en'&&GAR_EN[g]?GAR_EN[g]:g;
     const d0=new Date(), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
     const first=iso(new Date(d0.getFullYear(),d0.getMonth(),1)), today=iso(d0);
-    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">📊 تقارير حافلات الإسناد</h3><button class="bbtn sm" data-close>✕</button></div>
+    const m=$('supPage'); $('bWrap').classList.add('rep'); window.scrollTo(0,0);
+    m.innerHTML=`<div class="rp"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap"><h2 style="margin:0">🛠️ سجل حافلات الإسناد</h2><button class="bbtn" id="rBack">→ رجوع للوحة الإرسال</button></div>
       <div class="xform" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <label>من تاريخ <input id="rF" type="date" value="${first}"></label>
         <label>إلى تاريخ <input id="rT" type="date" value="${today}"></label>
-        <label>الكراج المرسل <select id="rG"><option value="">كل الكراجات</option>${GKNOWN.map(g=>`<option>${g}</option>`).join('')}</select></label>
-        <label>الحالة <select id="rS"><option value="">الكل</option><option value="open">مفتوح</option><option value="closed">مغلق</option></select></label>
+        <label>الكراج المرسل <select id="rG"><option value="">كل الكراجات</option>${GKNOWN.map(g=>`<option value="${g}">${gN(g)}</option>`).join('')}</select></label>
+        <label>${L('الحالة','Status')} <select id="rS"><option value="">${L('الكل','All')}</option><option value="open">${L('مفتوح','Open')}</option><option value="closed">${L('مغلق','Closed')}</option></select></label>
         <label>سبب التعطل <select id="rR"><option value="">كل الأسباب</option>${SUP_REASONS.map(r=>`<option>${r}</option>`).join('')}</select></label>
-        <label>بحث <input id="rQ" type="search" placeholder="حافلة / واجب / سائق / موظف"></label>
+        <label>${L('بحث','Search')} <input id="rQ" type="search" placeholder="حافلة / واجب / سائق / موظف"></label>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0"><button class="bbtn p" id="rGo">🔍 عرض التقرير</button><button class="bbtn" id="rXl" disabled>⬇️ Excel</button></div>
-      <div id="rOut"><div class="bmsg">اختر الفترة واضغط «عرض التقرير»</div></div>`);
-    m.firstElementChild.style.maxWidth='1100px';
+      <div id="rOut"><div class="bmsg">اختر الفترة واضغط «عرض التقرير»</div></div></div>`;
     const q=s2=>m.querySelector(s2); let DATA=[], VIEW=[];
-    m.dataset.rep=1; m.addEventListener('click',()=>setTimeout(()=>{ if(!m.isConnected&&location.hash==='#log'){ history.replaceState(null,'',location.pathname+location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); } },0));
+    q('#rBack').onclick=()=>{ history.replaceState(null,'',location.pathname+location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); };
     const resp=x=>minsBetween(x.breakAt,x.arriveAt);
     const avg=a=>a.length?Math.round(a.reduce((s2,v)=>s2+v,0)/a.length):null;
     const tally=(L,f)=>{ const o={}; L.forEach(x=>{ const k=f(x)||'—'; o[k]=(o[k]||0)+1; }); return Object.entries(o).sort((a,b)=>b[1]-a[1]); };
@@ -2714,20 +2727,20 @@ applyUILang();
       return DATA.filter(x=>(!g||x.garage===g)&&(!st||(st==='closed')===(x.status==='closed'))&&(!rr||x.reason===rr)&&
         (!s2||[x.duty,x.trip,x.brokenBus,x.supBus,x.d1Name,x.d2Name,x.d1,x.d2,x.by,x.location].join(' ').toLowerCase().includes(s2)))
         .sort((a,b)=>String(b.breakAt).localeCompare(String(a.breakAt))); };
-    const tbl=(title,rows,h)=>`<div style="flex:1;min-width:220px"><div style="font-weight:800;margin:6px 0">${title}</div><table class="rtb"><tr><th>${h}</th><th>العدد</th></tr>${rows.slice(0,10).map(r=>`<tr><td>${esc(r[0])}</td><td><b>${r[1]}</b></td></tr>`).join('')||'<tr><td colspan="2">—</td></tr>'}</table></div>`;
+    const tbl=(title,rows,h)=>`<div style="flex:1;min-width:220px"><div style="font-weight:800;margin:6px 0">${title}</div><table class="rtb"><tr><th>${h}</th><th>${L('العدد','Count')}</th></tr>${rows.slice(0,10).map(r=>`<tr><td>${esc(r[0])}</td><td><b>${r[1]}</b></td></tr>`).join('')||'<tr><td colspan="2">—</td></tr>'}</table></div>`;
     const render=()=>{ VIEW=filt(); q('#rXl').disabled=!VIEW.length;
       const op=VIEW.filter(x=>x.status!=='closed'), R=VIEW.map(resp).filter(v=>v!=null&&v>=0), av=avg(R);
       const tile=(n,l,c)=>`<div style="flex:1;min-width:130px;padding:12px;border:1px solid var(--nw-line);border-radius:12px;text-align:center"><div style="font-size:26px;font-weight:800;color:${c||'inherit'}">${n}</div><div class="s">${l}</div></div>`;
       q('#rOut').innerHTML=!VIEW.length?'<div class="bmsg">ما فيه بلاغات في هذه الفترة</div>':`
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${tile(VIEW.length,'عدد البلاغات')}${tile(op.length,'مفتوح (مهمة)',op.length?'#dc2626':'#16a34a')}${tile(av==null?'—':durTxt(av),'متوسط زمن الاستجابة')}${tile(new Set(VIEW.map(x=>x.brokenBus)).size,'حافلة تعطّلت')}</div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px">
-          ${tbl('🚌 أكثر الحافلات تعطّلاً',tally(VIEW,x=>x.brokenBus),'الحافلة')}
-          ${tbl('🔧 أسباب التعطل',tally(VIEW,x=>x.reason),'السبب')}
-          ${tbl('🏁 حسب الكراج المرسل',tally(VIEW,x=>x.garage),'الكراج')}
-          ${tbl('✅ مصير الحافلة',tally(VIEW.filter(x=>x.status==='closed'),x=>SUP_FATES[x.fate]||x.fate),'المصير')}
+          ${tbl('🚌 أكثر الحافلات تعطّلاً',tally(VIEW,x=>x.brokenBus),L('الحافلة','Bus'))}
+          ${tbl('🔧 أسباب التعطل',tally(VIEW,x=>x.reason),L('السبب','Reason'))}
+          ${tbl('🏁 حسب الكراج المرسل',tally(VIEW,x=>gN(x.garage)),L('الكراج','Depot'))}
+          ${tbl('✅ مصير الحافلة',tally(VIEW.filter(x=>x.status==='closed'),x=>SUP_FATES[x.fate]||x.fate),L('المصير','Outcome'))}
         </div>
-        <div style="overflow:auto;max-height:45vh"><table class="rtb"><tr><th>التاريخ</th><th>الواجب / الرحلة</th><th>المتعطلة</th><th>الإسناد</th><th>الكراج</th><th>السبب</th><th>الموقع</th><th>التعطل</th><th>الوصول</th><th>الاستجابة</th><th>السائق</th><th>الحالة</th><th>بواسطة</th><th></th></tr>
-        ${VIEW.map(x=>`<tr><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.duty)}<div class="s">${esc(x.trip)}</div></td><td><b>${esc(x.brokenBus)}</b></td><td>${esc(x.supBus)}</td><td>${esc(x.garage)}</td><td>${esc(x.reason)}</td><td>${esc(x.location)}${x.mapUrl?` <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">📍</a>`:''}</td><td>${esc(fmtDT(x.breakAt))}</td><td>${esc(fmtDT(x.arriveAt))}</td><td>${resp(x)==null?'—':durTxt(resp(x))}</td><td>${esc([x.d1Name,x.d2Name].filter(Boolean).join(' + '))}</td><td>${x.status==='closed'?'✅ '+esc(SUP_FATES[x.fate]||x.fate):'<b style="color:#dc2626">⚠️ مفتوح</b>'}</td><td>${esc(x.by)}</td><td><button class="bbtn sm" data-rimg="${esc(x.id)}" title="صورة النموذج">🖼</button></td></tr>`).join('')}</table></div>`; };
+        <div style="overflow:auto;max-height:none"><table class="rtb"><tr><th>${L('التاريخ','Date')}</th><th>${L('الواجب / الرحلة','Duty / trip')}</th><th>${L('المتعطلة','Broken')}</th><th>${L('الإسناد','Support')}</th><th>${L('الكراج','Depot')}</th><th>${L('السبب','Reason')}</th><th>${L('الموقع','Location')}</th><th>${L('التعطل','Breakdown')}</th><th>${L('الوصول','Arrival')}</th><th>${L('الاستجابة','Response')}</th><th>${L('السائق','Driver')}</th><th>${L('الحالة','Status')}</th><th>${L('بواسطة','By')}</th><th></th></tr>
+        ${VIEW.map(x=>`<tr><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.duty)}<div class="s">${esc(x.trip)}</div></td><td><b>${esc(x.brokenBus)}</b></td><td>${esc(x.supBus)}</td><td>${esc(gN(x.garage))}</td><td>${esc(x.reason)}</td><td>${esc(x.location)}${x.mapUrl?` <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">📍</a>`:''}</td><td>${esc(fmtDT(x.breakAt))}</td><td>${esc(fmtDT(x.arriveAt))}</td><td>${resp(x)==null?'—':durTxt(resp(x))}</td><td>${esc([x.d1Name,x.d2Name].filter(Boolean).join(' + '))}</td><td>${x.status==='closed'?'✅ '+esc(SUP_FATES[x.fate]||x.fate):'<b style="color:#dc2626">⚠️ '+L('مفتوح','Open')+'</b>'}</td><td>${esc(x.by)}</td><td><button class="bbtn sm" data-rimg="${esc(x.id)}" title="صورة النموذج">🖼</button></td></tr>`).join('')}</table></div>`; };
     q('#rGo').onclick=async()=>{ const f=q('#rF').value, t=q('#rT').value; if(!f||!t||t<f) return alert('حدد الفترة صح');
       q('#rOut').innerHTML='<div class="bmsg">جاري التحميل...</div>';
       try{ const j=await auth.call('supportRange',{from:f,to:t});
@@ -2855,9 +2868,10 @@ applyUILang();
   $('bXNew').onclick=()=>openExtra(null,null);
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
-  function repHash(){ if(location.hash!=='#log'||document.querySelector('.bmod[data-rep]')) return;
-    const t=document.querySelector('[data-bt="board"]'); if(t&&!t.classList.contains('on')) t.click(); supReport(); }
-  window.addEventListener('hashchange',()=>{ if(REP_DONE) repHash(); });
+  function repHash(){ const on=location.hash==='#log', w=$('bWrap');
+    if(!on){ if(w.classList.contains('rep')){ w.classList.remove('rep'); $('supPage').innerHTML=''; } return; }
+    if(!w.classList.contains('rep')) supReport(); }
+  window.addEventListener('hashchange',()=>{ if(REP_DONE||location.hash!=='#log') repHash(); });
   // حافلة إسناد من أعلى اللوحة: أي موظف يختار أي واجب في اليوم (حتى لو من كراج ثاني)
   $('bSupNew').onclick=()=>{
     if(!SUP_OK) return openSupport('');
