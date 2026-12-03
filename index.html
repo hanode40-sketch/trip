@@ -2520,9 +2520,8 @@ applyUILang();
         <label>تاريخ ووقت الخروج <input id="sOut" type="datetime-local" value="${esc(ed?ed.outAt:nowLocal())}"></label>
         <label>وقت الوصول للموقع (لما يوصل) <input id="sArr" type="datetime-local" value="${esc(ed?ed.arriveAt:'')}"></label>
         <div class="full sec">بيانات السائقين</div>
-        <label class="full">بحث عن كابتن <input id="sQ" type="search" placeholder="اسم أو إقامة — كباتن الكراج المرسل أول"></label>
-        <label>السائق <select id="sD1"></select></label>
-        <label>السائق الثاني (اختياري) <select id="sD2"></select></label>
+        <label style="position:relative">السائق <input id="sD1" type="search" autocomplete="off" placeholder="اكتب الاسم أو الإقامة ▾"></label>
+        <label style="position:relative">السائق الثاني (اختياري) <input id="sD2" type="search" autocomplete="off" placeholder="اكتب الاسم أو الإقامة ▾"></label>
         <div class="full s" id="sMob"></div>
         <div class="full s">👤 موظف العمليات المرسل: <b>${esc(ed?ed.by:auth.name||'')}</b></div>
       </div>
@@ -2534,21 +2533,30 @@ applyUILang();
     // الكباتن: على رأس العمل وما عندهم رحلة اليوم (الاستعداد) — كراج الإرسال أول
     const busy=new Set(); Object.keys(ROSTER||{}).forEach(k=>{ if(!k.startsWith('__')) (ROSTER[k]||[]).forEach(iq=>{ if(iq) busy.add(String(iq)); }); });
     let ALL=[]; try{ ALL=await auth.drivers(); }catch(_){}
-    const fill=()=>{ const g=GAR_EN[q('#sGar').value]||'', s2=q('#sQ').value.trim().toLowerCase();
-      const L=ALL.filter(d=>d[6]==='operation'&&(!s2||(d[0]+' '+d[1]+' '+d[2]).toLowerCase().includes(s2)))
-        .sort((a,b)=>(busy.has(String(a[0])))-(busy.has(String(b[0])))||(b[5]===g)-(a[5]===g)||String(a[2]).localeCompare(String(b[2])));
-      const opt=(d,v)=>`<option value="${esc(d[0])}"${d[0]===v?' selected':''}>${esc(d[2])} · ${esc(d[0])}${d[5]&&d[5]!==g?' · '+esc(d[5]):''}${busy.has(String(d[0]))?' · عنده رحلة':''}</option>`;
-      const v1=q('#sD1').value||(ed&&ed.d1)||'', v2=q('#sD2').value||(ed&&ed.d2)||'';
-      q('#sD1').innerHTML='<option value="">— اختر —</option>'+L.map(d=>opt(d,v1)).join('');
-      q('#sD2').innerHTML='<option value="">— بدون —</option>'+L.map(d=>opt(d,v2)).join(''); mob(); };
-    const mob=()=>{ q('#sMob').innerHTML=['#sD1','#sD2'].map(s2=>q(s2).value).filter(Boolean).map(iq=>{ const r=DRV[iq]||[], n=waNum(iq); return '📱 '+esc(r[1]||iq)+': <b dir="ltr">'+esc(n?(window.waShow?waShow(n):n):'لا يوجد رقم')+'</b>'; }).join(' · '); };
-    q('#sQ').oninput=fill; q('#sGar').onchange=fill; q('#sD1').onchange=mob; q('#sD2').onchange=mob; fill();
+    // السائق: خانة بحث فيها القائمة — كباتن الاستعداد في الكراج المرسل أول
+    const listFor=v=>{ const g=GAR_EN[q('#sGar').value]||'', s2=v.trim().toLowerCase();
+      return ALL.filter(d=>d[6]==='operation'&&(!s2||(d[0]+' '+d[1]+' '+d[2]).toLowerCase().includes(s2)))
+        .sort((a,b)=>(busy.has(String(a[0])))-(busy.has(String(b[0])))||(b[5]===g)-(a[5]===g)||String(a[2]).localeCompare(String(b[2]))).slice(0,60); };
+    const dName=iq=>{ const d=ALL.find(x=>x[0]===iq); return d?d[2]+' · '+d[0]:iq; };
+    const combo=inp=>{
+      const box=document.createElement('div'); box.style.cssText='display:none;position:absolute;top:100%;left:0;right:0;z-index:30;max-height:260px;overflow:auto;background:var(--nw-card,#fff);border:1.5px solid var(--nw-line);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.18);font-weight:500';
+      inp.parentNode.appendChild(box);
+      const show=()=>{ const g=GAR_EN[q('#sGar').value]||'', v=inp.dataset.iq&&inp.value===dName(inp.dataset.iq)?'':inp.value, L=listFor(v);
+        box.innerHTML=(inp.id==='sD2'?'<div data-pk="" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--nw-line)">— بدون —</div>':'')+
+          (L.length?L.map(d=>`<div data-pk="${esc(d[0])}" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--nw-line)"><b>${esc(d[2])}</b> <span class="s">· ${esc(d[0])}${d[5]&&d[5]!==g?' · '+esc(d[5]):''}${busy.has(String(d[0]))?' · <span style="color:#b45309">عنده رحلة</span>':''}</span></div>`).join(''):'<div class="s" style="padding:8px 10px">ما فيه كابتن بهذا الاسم</div>');
+        box.style.display='block'; };
+      inp.addEventListener('focus',show); inp.addEventListener('input',()=>{ inp.dataset.iq=''; show(); mob(); });
+      inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!inp.dataset.iq) inp.value=''; },150));
+      box.addEventListener('mousedown',e=>{ const o=e.target.closest('[data-pk]'); if(!o) return; e.preventDefault(); inp.dataset.iq=o.dataset.pk; inp.value=o.dataset.pk?dName(o.dataset.pk):''; box.style.display='none'; mob(); inp.blur(); });
+    };
+    const mob=()=>{ q('#sMob').innerHTML=['#sD1','#sD2'].map(s2=>q(s2).dataset.iq).filter(Boolean).map(iq=>{ const r=DRV[iq]||[], n=waNum(iq); return '📱 '+esc(r[1]||dName(iq))+': <b dir="ltr">'+esc(n?(window.waShow?waShow(n):n):'لا يوجد رقم')+'</b>'; }).join(' · '); };
+    ['#sD1','#sD2'].forEach((s2,i)=>{ const inp=q(s2), v=ed?(i?ed.d2:ed.d1):''; if(v){ inp.dataset.iq=v; inp.value=dName(v); } combo(inp); }); mob();
     q('#sSave').onclick=async()=>{
       const err=t=>{ const e=q('#sErr'); e.textContent=t; e.style.display=''; };
       const nm=iq=>iq?((DRV[iq]||[])[1]||(ALL.find(d=>d[0]===iq)||[])[2]||''):'';
       const x={id:ed?ed.id:'',date:it.date,duty:it.duty,trip:q('#sTrip').value,brokenBus:q('#sBroken').value.trim(),location:q('#sLoc').value.trim(),mapUrl:q('#sMap').value.trim(),
         reason:q('#sReason').value,reasonNote:q('#sReasonNote').value.trim(),breakAt:q('#sBreak').value,supBus:q('#sSup').value.trim(),garage:q('#sGar').value,
-        outAt:q('#sOut').value,arriveAt:q('#sArr').value,d1:q('#sD1').value,d2:q('#sD2').value};
+        outAt:q('#sOut').value,arriveAt:q('#sArr').value,d1:q('#sD1').dataset.iq||'',d2:q('#sD2').dataset.iq||''};
       x.d1Name=nm(x.d1); x.d2Name=nm(x.d2);
       if(!x.brokenBus) return err('اكتب رقم الحافلة المتعطلة'); if(!x.location&&!x.mapUrl) return err('اكتب موقع التعطل أو الصق رابط الموقع');
       if(!x.breakAt) return err('حدد وقت التعطل'); if(!x.supBus) return err('اكتب رقم حافلة الإسناد'); if(!x.outAt) return err('حدد وقت خروج حافلة الإسناد');
