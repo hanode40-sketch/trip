@@ -2297,7 +2297,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
-    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
+    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
     ['سبب التعطل','Breakdown reason'],['كل الأسباب','All reasons'],['حافلة / واجب / سائق / موظف','Bus / duty / driver / staff'],['🔍 عرض التقرير','🔍 Show report'],
     ['اختر الفترة واضغط «عرض التقرير»','Choose the period and press "Show report"'],['ما فيه بلاغات في هذه الفترة','No reports in this period'],['جاري التحميل...','Loading...'],
     ['عدد البلاغات','Reports'],['مفتوح (مهمة)','Open (task)'],['متوسط زمن الاستجابة','Avg. response time'],['حافلة تعطّلت','Buses broken down'],
@@ -2608,6 +2608,13 @@ applyUILang();
       }catch(e){ b.disabled=false; b.textContent='💾 حفظ'; err(e.message||'تعذّر الحفظ'); }
     };
   }
+  // «تم التبديل بحافلة الإسناد» ← رقم حافلة الواجب يصير رقم حافلة الإسناد (نفس حفظ «تغيير» في البطاقة)
+  async function supSwapBus(x){
+    let v=String(x.supBus).trim(); const hit=BUSL.find(r=>r[1]===v&&r[0]!==v); if(hit) v=hit[0];
+    try{ const j=await auth.call('routeBus',{date:x.date,duty:x.duty,bus:v}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR');
+      if(x.date===$('bDate').value||dayItems().some(it=>it.duty===x.duty&&it.date===x.date)) BUSES[x.duty]=j.bus||[v,auth.name||'',''];
+    }catch(e){ alert(L('انغلق البلاغ، لكن ما تغيّر رقم الحافلة في البطاقة: ','Report closed, but the bus number was not updated: ')+(e.message||e)+L('\nغيّره يدوي من زر «تغيير».','\nChange it manually with "Change".')); }
+  }
   function supClose(x){
     const m=modal(`<h3 style="margin:0 0 10px">✅ إغلاق بلاغ حافلة الإسناد — ${esc(x.duty)}</h3>
       <div class="bnote" style="margin-top:0">الحافلة المتعطلة <b>${esc(x.brokenBus)}</b> · الإسناد <b>${esc(x.supBus)}</b></div>
@@ -2615,13 +2622,16 @@ applyUILang();
         <label class="full">مصير الحافلة المتعطلة <select id="cFate">${Object.entries(SUP_FATES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
         <label>وقت وصول حافلة الإسناد للموقع <input id="cArr" type="datetime-local" value="${esc(x.arriveAt||nowLocal())}"></label>
         <label class="full">ملاحظة <input id="cNote" placeholder="مثلاً: الركاب انتقلوا لحافلة الإسناد، الحافلة المتعطلة في ورشة الشميسي"></label>
-      </div><div id="cErr" class="bwarn" style="display:none"></div>
+      </div><div id="cSw" class="bnote" style="display:none">🔁 عند الإغلاق يتغيّر <b>رقم الحافلة</b> في بطاقة الواجب تلقائياً من <b>${esc(x.brokenBus||'—')}</b> إلى حافلة الإسناد <b>${esc(x.supBus||'—')}</b>.</div><div id="cErr" class="bwarn" style="display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn p" id="cOk">✅ إغلاق البلاغ</button></div>`);
     const q=s2=>m.querySelector(s2);
+    const sw=()=>{ q('#cSw').style.display=q('#cFate').value==='swapped'&&x.supBus?'':'none'; }; q('#cFate').onchange=sw; sw();
     q('#cOk').onclick=async()=>{ const f=q('#cFate').value, n=q('#cNote').value.trim(); if(f==='other'&&n.length<3){ q('#cErr').textContent='اكتب ملاحظة توضّح المصير'; q('#cErr').style.display=''; return; }
       q('#cOk').disabled=true;
       try{ const j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,fateNote:n,arriveAt:q('#cArr').value,status:'closed'}});
-        if(!j||!j.ok) throw new Error((j&&j.error)||''); m.remove(); await supRefresh();
+        if(!j||!j.ok) throw new Error((j&&j.error)||''); m.remove();
+        if(f==='swapped'&&x.supBus) await supSwapBus(x);
+        await supRefresh();
       }catch(e){ q('#cOk').disabled=false; q('#cErr').textContent='تعذّر الإغلاق: '+(e.message||''); q('#cErr').style.display=''; } };
   }
   /* صورة النموذج (PNG) — للعرض والمشاركة على واتساب */
