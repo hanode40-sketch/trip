@@ -1701,7 +1701,6 @@ applyUILang();
         <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ على هذا الجهاز">📱 أرقام الواتساب</button><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
         <button class="bbtn" id="bXNew" style="display:none">➕ رحلة إضافية (مسار خاص)</button>
         <button class="bbtn" id="bSupNew" style="display:none;border-color:#dc2626">🛠 حافلة إسناد</button>
-        <button class="bbtn" id="bSupRep" style="display:none">📊 تقارير الإسناد</button>
       </div>
       <div class="bprog"><b id="bPct">—</b><div class="bar"><i id="bBar" style="width:0"></i></div><span id="bCnt" class="bnote" style="margin:0"></span></div>
       <div class="bchips" id="bChips"></div>
@@ -1845,7 +1844,7 @@ applyUILang();
       SENT={}; ((s&&s.ok&&s.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SENT[k]=SENT[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
       BUSES=(s&&s.ok&&s.buses)||{};
       await loadSupports(date); if(my!==LOADING) return;
-      $('bSupNew').style.display=SUP_OK?'':'none'; $('bSupRep').style.display=SUP_OK?'':'none';
+      $('bSupNew').style.display=SUP_OK?'':'none'; if(!REP_DONE){ REP_DONE=1; repHash(); }
     }catch(e){ if(my===LOADING) $('bList').innerHTML='<div class="bmsg">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
     draw();
     try{ const iqs=[...new Set(dayItems().flatMap(it=>it.drivers||[]))]; FINES={}; if(iqs.length){ FINES=await finesPending(iqs); if(my===LOADING) draw(); } }catch(_){}
@@ -2707,6 +2706,7 @@ applyUILang();
       <div id="rOut"><div class="bmsg">اختر الفترة واضغط «عرض التقرير»</div></div>`);
     m.firstElementChild.style.maxWidth='1100px';
     const q=s2=>m.querySelector(s2); let DATA=[], VIEW=[];
+    m.dataset.rep=1; m.addEventListener('click',()=>setTimeout(()=>{ if(!m.isConnected&&location.hash==='#log'){ history.replaceState(null,'',location.pathname+location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); } },0));
     const resp=x=>minsBetween(x.breakAt,x.arriveAt);
     const avg=a=>a.length?Math.round(a.reduce((s2,v)=>s2+v,0)/a.length):null;
     const tally=(L,f)=>{ const o={}; L.forEach(x=>{ const k=f(x)||'—'; o[k]=(o[k]||0)+1; }); return Object.entries(o).sort((a,b)=>b[1]-a[1]); };
@@ -2853,7 +2853,11 @@ applyUILang();
     loadDay();
   }
   $('bXNew').onclick=()=>openExtra(null,null);
-  $('bSupRep').onclick=()=>supReport();
+  // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
+  let REP_DONE=0;
+  function repHash(){ if(location.hash!=='#log'||document.querySelector('.bmod[data-rep]')) return;
+    const t=document.querySelector('[data-bt="board"]'); if(t&&!t.classList.contains('on')) t.click(); supReport(); }
+  window.addEventListener('hashchange',()=>{ if(REP_DONE) repHash(); });
   // حافلة إسناد من أعلى اللوحة: أي موظف يختار أي واجب في اليوم (حتى لو من كراج ثاني)
   $('bSupNew').onclick=()=>{
     if(!SUP_OK) return openSupport('');
