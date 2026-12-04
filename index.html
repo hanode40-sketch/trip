@@ -2270,7 +2270,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       m.remove();
       const k=it.duty+'|'+iq, row={kind:kind==='card'?'بطاقة':'مسار',by:auth.name||'',at:'الحين…'};
       (SENT[k]=SENT[k]||[]).push(row); draw();
-      try{ const j=await auth.call('routeSent',{date:it.date,duty:it.duty,iqama:iq,name:r[1]||'',kind,trip:it.trips[0].trip});
+      try{ const j=await auth.call('routeSent',{date:it.date,duty:it.duty,iqama:iq,name:r[1]||'',kind,trip:it.trips[0].trip,dl:(t=>t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes()))(new Date(dlTs(it)))});   // dl = موعد الإرسال (لمؤشر أداء الموظف)
         if(j&&j.ok){ row.at=j.row[4]; row.by=j.row[3]; } else row.at='⚠️ ما انحفظ'; }catch(e){ row.at='⚠️ ما انحفظ'; }
       draw();
     };
