@@ -414,7 +414,7 @@ function routeStops(dirKey, tripCode){
   return L.map(s=>s[0]===WS_NAME&&WS_NIGHT_TRIPS.includes(tripCode)?[s[0]+' (Night point)',WS_NIGHT_LINK]:s);
 }
 const DRIVER_DATA=[];   // قائمة السائقين تنحمّل من النظام بعد الدخول (بيانات شخصية — ما تنكتب في الصفحة العامة)
-if(window.NWAuth&&NWAuth.drivers) NWAuth.drivers().then(L=>{ DRIVER_DATA.length=0; L.forEach(d=>DRIVER_DATA.push([d[0],d[2],d[3],d[4],d[4]]));  window.dispatchEvent(new Event('nw-drivers')); });
+if(window.NWAuth&&NWAuth.drivers) NWAuth.drivers().then(L=>{ DRIVER_DATA.length=0; L.forEach(d=>DRIVER_DATA.push([d[0],d[2],d[3],d[4],d[4],d[7]||'']));  window.dispatchEvent(new Event('nw-drivers')); });
 
 const TRIP_DB={};
 // ---- جداول 2/12/2026: الرحلات بتاريخ قبل SCHED_FROM تاخذ المواعيد والبطاقات السابقة تلقائياً ----
@@ -1738,7 +1738,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <details class="bmenu" id="bAdm"><summary class="bbtn">⚙️ إدارة ▾</summary><div class="bmenu-p">
           <button class="bbtn" id="bUpSched" style="display:none">📤 رفع الجدول</button>
           <button class="bbtn" id="bUpRoster" style="display:none">📤 رفع الروستر</button>
-          <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ على هذا الجهاز">📱 أرقام الواتساب</button>
+          <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ في النظام ويظهر لكل الأجهزة">📱 أرقام الواتساب</button>
         </div></details><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
         <button class="bbtn" id="bXNew" style="display:none">➕ رحلة إضافية (مسار خاص)</button>
         <button class="bbtn" id="bSupNew" style="display:none;border-color:#dc2626">🛠 حافلة إسناد</button>
@@ -1781,7 +1781,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const LEAD_H=6;    // المسار لازم يوصل الكابتن قبل الرحلة بـ 6 ساعات كأقل حد
   const BUSL=(typeof BUS_DATA!=='undefined'?BUS_DATA:[]);   // [رقم الحافلة، اللوحة، النوع VIP/WCR/STD]
   const DRV={}; (typeof DRIVER_DATA!=='undefined'?DRIVER_DATA:[]).forEach(r=>DRV[String(r[0])]=r);
-  window.addEventListener('nw-drivers',()=>{ DRIVER_DATA.forEach(r=>DRV[String(r[0])]=r); try{ draw(); }catch(e){} });   // [إقامة، اسم، جنسية، جوال، واتساب]
+  window.addEventListener('nw-drivers',()=>{ DRIVER_DATA.forEach(r=>DRV[String(r[0])]=r); try{ draw(); }catch(e){} });   // [إقامة، اسم، جنسية، جوال، جوال، واتساب من السيرفر]
   const WAFIX=JSON.parse(localStorage.getItem('nwBoardWa')||'{}');          // أرقام واتساب صُححت من هذا الجهاز
 
   /* ---------- صفحة المواقع: كل المحطات والسكن مع روابطها ---------- */
@@ -2149,7 +2149,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     nums.forEach(n=>{ const lbl=raw.slice(prevEnd,n.s); prevEnd=n.e;
       if(n.d.length<9||out.some(x=>x.d.slice(-9)===n.d.slice(-9))) return;
       out.push({d:n.d,wa:/واتس|وتس|whats|\bwa\b/i.test(lbl),call:/اتصال|جوال|call|mob/i.test(lbl)}); });
-    const w=WAMAP[iq]; if(w){ const e=out.find(x=>x.d.slice(-9)===w.slice(-9)); if(e) e.wa=true; else out.push({d:w,wa:true,call:false}); }
+    const w=(r[5]||WAMAP[iq]||''); if(w){ const e=out.find(x=>x.d.slice(-9)===w.slice(-9)); if(e) e.wa=true; else out.push({d:w,wa:true,call:false}); }
     return out;
   }
   function waNum(iq){
@@ -3040,7 +3040,23 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bUpSched').onclick=openSchedUp;
   // قائمة ⚙️ إدارة: تنقفل بعد الاختيار أو الضغط خارجها
   document.addEventListener('click',e=>{ const m=$('bAdm'); if(!m.open) return; if(!m.contains(e.target)||e.target.closest('.bmenu-p .bbtn')) m.open=false; });
-  $('bWaMap').onclick=()=>{ const n=Object.keys(WAMAP).length; if(n&&!confirm('محفوظ على هذا الجهاز أرقام واتساب لـ '+n+' كابتن.\nتبي ترفع ملف أحدث؟ (موافق = اختيار ملف · إلغاء = بدون تغيير)')) return; $('bWaFile').click(); };
+  // أرقام الواتساب: تنحفظ في شيت السائقين (السيرفر) وتظهر لكل الأجهزة — المحفوظ على الجهاز قديماً يبقى احتياط
+  async function waToServer(map){
+    const rows=Object.entries(map); if(!rows.length) return {ok:false,error:'EMPTY'};
+    const j=await auth.call('driversWa',{rows}).catch(()=>null);
+    if(j&&j.ok){ rows.forEach(([iq,wa])=>{ const r=DRV[iq]; if(r) r[5]=wa; }); try{ sessionStorage.removeItem('nwDrv1'); }catch(_){} try{ draw(); }catch(_){} }
+    return j||{ok:false,error:'NET'};
+  }
+  const waErr=j=>j&&j.error==='FORBIDDEN'?'ما عندك صلاحية حفظ الأرقام في النظام — انحفظت على هذا الجهاز فقط.':j&&/UNKNOWN_ACTION/.test(j.error||'')?'السيرفر يحتاج التحديث (Code.gs) — انحفظت على هذا الجهاز فقط مؤقتاً.':'تعذّر الحفظ في النظام — انحفظت على هذا الجهاز فقط مؤقتاً.';
+  $('bWaMap').onclick=async()=>{
+    const n=Object.keys(WAMAP).length, onSrv=Object.values(DRV).filter(r=>r[5]).length;
+    if(n&&!localStorage.getItem('nwWaMapSent')&&confirm('على هذا الجهاز أرقام واتساب محفوظة لـ '+n+' كابتن.\nتبي ترفعها للنظام عشان تظهر لكل الأجهزة والمرحّلين؟\n\n(موافق = رفعها الآن · إلغاء = اختيار ملف جديد)')){
+      const j=await waToServer(WAMAP);
+      if(j.ok){ try{ localStorage.setItem('nwWaMapSent','1'); }catch(_){} alert('تم ✓ — انحفظت في النظام: '+j.changed+' رقم جديد/متغيّر'+(j.same?' · '+j.same+' بدون تغيير':'')+(j.notFound&&j.notFound.length?'\n\n'+j.notFound.length+' رقم إقامة مو موجود في قائمة السائقين.':'')); }
+      else alert(waErr(j));
+      return; }
+    if(onSrv&&!confirm('في النظام أرقام واتساب لـ '+onSrv+' كابتن (تظهر لكل الأجهزة).\nتبي ترفع ملف أحدث؟ (موافق = اختيار ملف · إلغاء = بدون تغيير)')) return;
+    $('bWaFile').click(); };
   $('bWaFile').onchange=async()=>{ const f=$('bWaFile').files[0]; if(!f) return;
     try{ await exceljs(); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer());
       const T=v=>{ if(v&&typeof v==='object'){ if(v.richText) return v.richText.map(x=>x.text).join(''); if(v.text) return String(v.text); if(v.result!=null) return String(v.result); } return String(v==null?'':v); };
@@ -3057,7 +3073,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
           map[iq]=wa.startsWith('0')?'966'+wa.slice(1):wa; }); });
       if(!rows) throw new Error('ما لقيت عمود «رقم الإقامة» وعمود «رقم الواتساب» في الملف');
       WAMAP=map; try{ localStorage.setItem('nwWaMap',JSON.stringify(WAMAP)); }catch(_){}
-      alert('تم ✓ — '+Object.keys(map).length+' كابتن رقم الواتساب عندهم غير رقم الاتصال، وصارت تظهر في خانة «💬 رقم الواتساب» على هذا الجهاز.'+(bad.length?'\n\nتم تجاهلها (الرقم يبدو غلط):\n'+bad.join('\n'):''));
+      const j=await waToServer(map);
+      if(j.ok) try{ localStorage.setItem('nwWaMapSent','1'); }catch(_){}
+      alert('تم ✓ — '+Object.keys(map).length+' كابتن رقم الواتساب عندهم غير رقم الاتصال.\n'+(j.ok?'انحفظت في النظام وتظهر لكل الأجهزة والمرحّلين ('+j.changed+' جديد/متغيّر).'+(j.notFound&&j.notFound.length?'\n'+j.notFound.length+' رقم إقامة مو موجود في قائمة السائقين.':''):waErr(j))+(bad.length?'\n\nتم تجاهلها (الرقم يبدو غلط):\n'+bad.join('\n'):''));
     }catch(e){ alert(e.message||'تعذّر قراءة الملف'); } finally{ $('bWaFile').value=''; } };
   $('bUpRoster').onclick=()=>{ const b=$('roster-up-btn'); if(b){ if(typeof tripDateInput!=='undefined') tripDateInput.value=$('bDate').value; b.click(); const sv=$('rm-save'); if(sv&&!sv.dataset.bh){ sv.dataset.bh=1; sv.addEventListener('click',()=>setTimeout(loadDay,2500)); } } };
   loadDay();
