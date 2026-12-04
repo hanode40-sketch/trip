@@ -1596,6 +1596,9 @@ applyUILang();
   .bbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
   .bbar label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--nw-muted)}
   .bbar input,.bbar select{min-width:150px}
+  .bmenu{position:relative}.bmenu>summary{list-style:none;display:inline-block}.bmenu>summary::-webkit-details-marker{display:none}
+  .bmenu-p{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:50;display:flex;flex-direction:column;gap:6px;padding:8px;min-width:210px;background:var(--nw-card,#fff);border:1px solid var(--nw-line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .bmenu-p .bbtn{text-align:start}
   .bbtn{font:inherit;font-size:14px;font-weight:700;border-radius:10px;padding:9px 13px;border:1px solid var(--nw-line);background:var(--nw-soft,#f1f5f9);color:var(--nw-ink);cursor:pointer;white-space:nowrap}
   .bbtn.p{background:var(--nw-navy,#13274f);color:#fff;border-color:transparent}
   html[data-theme="dark"] .bbtn.p{background:#2c5cc5}
@@ -1725,9 +1728,11 @@ applyUILang();
         <label class="bgrow" style="position:relative">بحث برقم الواجب أو الرحلة أو الحافلة <input type="search" id="bQ" autocomplete="off" placeholder="مثال: NW04 أو NW28-1-1 أو اسم الكابتن أو رقم الحافلة..."><div id="bSug" class="bsug" style="display:none"></div></label>
         <button class="bbtn" id="bRefresh">🔄 تحديث</button>
         <button class="bbtn" id="bDayXls" title="تقرير Excel لإرسال المسارات في التاريخ والكراج المختار">📊 تقرير اليوم</button>
-        <button class="bbtn" id="bUpSched" style="display:none">📤 رفع الجدول</button>
-        <button class="bbtn" id="bUpRoster" style="display:none">📤 رفع الروستر</button>
-        <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ على هذا الجهاز">📱 أرقام الواتساب</button><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
+        <details class="bmenu" id="bAdm"><summary class="bbtn">⚙️ إدارة ▾</summary><div class="bmenu-p">
+          <button class="bbtn" id="bUpSched" style="display:none">📤 رفع الجدول</button>
+          <button class="bbtn" id="bUpRoster" style="display:none">📤 رفع الروستر</button>
+          <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ على هذا الجهاز">📱 أرقام الواتساب</button>
+        </div></details><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
         <button class="bbtn" id="bXNew" style="display:none">➕ رحلة إضافية (مسار خاص)</button>
         <button class="bbtn" id="bSupNew" style="display:none;border-color:#dc2626">🛠 حافلة إسناد</button>
       </div>
@@ -2322,7 +2327,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
-    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['📊 تقرير اليوم','📊 Day report'],['تقرير Excel لإرسال المسارات في التاريخ والكراج المختار','Excel report of route sending for the chosen date and depot'],['اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم','Choose the duty whose bus broke down — all depots, for'],['واليوم اللي قبله','and the day before'],['رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن','Bus no., duty, trip or driver name'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
+    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['⚙️ إدارة ▾','⚙️ Admin ▾'],['📊 تقرير اليوم','📊 Day report'],['تقرير Excel لإرسال المسارات في التاريخ والكراج المختار','Excel report of route sending for the chosen date and depot'],['اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم','Choose the duty whose bus broke down — all depots, for'],['واليوم اللي قبله','and the day before'],['رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن','Bus no., duty, trip or driver name'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
     ['سبب التعطل','Breakdown reason'],['كل الأسباب','All reasons'],['حافلة / واجب / سائق / موظف','Bus / duty / driver / staff'],['🔍 عرض التقرير','🔍 Show report'],
     ['اختر الفترة واضغط «عرض التقرير»','Choose the period and press "Show report"'],['ما فيه بلاغات في هذه الفترة','No reports in this period'],['جاري التحميل...','Loading...'],
     ['عدد البلاغات','Reports'],['مفتوح (مهمة)','Open (task)'],['متوسط زمن الاستجابة','Avg. response time'],['حافلة تعطّلت','Buses broken down'],
@@ -3024,6 +3029,8 @@ applyUILang();
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-xadd]'), ed=e.target.closest('[data-xedit]'), c=e.target.closest('[data-xcancel]');
     if(a) openExtra(a.dataset.xadd,null); else if(ed) openExtra(null,ed.dataset.xedit); else if(c) cancelExtra(c.dataset.xcancel); });
   $('bUpSched').onclick=openSchedUp;
+  // قائمة ⚙️ إدارة: تنقفل بعد الاختيار أو الضغط خارجها
+  document.addEventListener('click',e=>{ const m=$('bAdm'); if(!m.open) return; if(!m.contains(e.target)||e.target.closest('.bmenu-p .bbtn')) m.open=false; });
   $('bWaMap').onclick=()=>{ const n=Object.keys(WAMAP).length; if(n&&!confirm('محفوظ على هذا الجهاز أرقام واتساب لـ '+n+' كابتن.\nتبي ترفع ملف أحدث؟ (موافق = اختيار ملف · إلغاء = بدون تغيير)')) return; $('bWaFile').click(); };
   $('bWaFile').onchange=async()=>{ const f=$('bWaFile').files[0]; if(!f) return;
     try{ await exceljs(); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer());
