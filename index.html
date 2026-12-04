@@ -1724,6 +1724,7 @@ applyUILang();
         <label>الكراج <select id="bGar"><option value="">كل الكراجات</option></select></label>
         <label class="bgrow" style="position:relative">بحث برقم الواجب أو الرحلة أو الحافلة <input type="search" id="bQ" autocomplete="off" placeholder="مثال: NW04 أو NW28-1-1 أو اسم الكابتن أو رقم الحافلة..."><div id="bSug" class="bsug" style="display:none"></div></label>
         <button class="bbtn" id="bRefresh">🔄 تحديث</button>
+        <button class="bbtn" id="bDayXls" title="تقرير Excel لإرسال المسارات في التاريخ والكراج المختار">📊 تقرير اليوم</button>
         <button class="bbtn" id="bUpSched" style="display:none">📤 رفع الجدول</button>
         <button class="bbtn" id="bUpRoster" style="display:none">📤 رفع الروستر</button>
         <button class="bbtn" id="bWaMap" title="ملف أرقام السائقين (عمود رقم الإقامة + رقم الواتساب) — ينحفظ على هذا الجهاز">📱 أرقام الواتساب</button><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
@@ -2321,7 +2322,7 @@ applyUILang();
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
-    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم','Choose the duty whose bus broke down — all depots, for'],['واليوم اللي قبله','and the day before'],['رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن','Bus no., duty, trip or driver name'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
+    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['📊 تقرير اليوم','📊 Day report'],['تقرير Excel لإرسال المسارات في التاريخ والكراج المختار','Excel report of route sending for the chosen date and depot'],['اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم','Choose the duty whose bus broke down — all depots, for'],['واليوم اللي قبله','and the day before'],['رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن','Bus no., duty, trip or driver name'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
     ['سبب التعطل','Breakdown reason'],['كل الأسباب','All reasons'],['حافلة / واجب / سائق / موظف','Bus / duty / driver / staff'],['🔍 عرض التقرير','🔍 Show report'],
     ['اختر الفترة واضغط «عرض التقرير»','Choose the period and press "Show report"'],['ما فيه بلاغات في هذه الفترة','No reports in this period'],['جاري التحميل...','Loading...'],
     ['عدد البلاغات','Reports'],['مفتوح (مهمة)','Open (task)'],['متوسط زمن الاستجابة','Avg. response time'],['حافلة تعطّلت','Buses broken down'],
@@ -2917,6 +2918,43 @@ applyUILang();
     loadDay();
   }
   $('bXNew').onclick=()=>openExtra(null,null);
+  /* ---- 📊 تقرير اليوم: الإرسال لكل كابتن + ملخص الكراجات + الواجبات اللي ما تشتغل ---- */
+  $('bDayXls').onclick=async()=>{
+    if(!SCHED||!SCHED.length) return alert(L('ما فيه جدول رحلات مرفوع','No schedule uploaded'));
+    const b=$('bDayXls'), o=b.textContent; b.disabled=true; b.textContent='⏳';
+    try{ await exceljs(); const D=$('bDate').value, g=$('bGar').value, all=dayItems().filter(it=>!g||it.garage===g);
+      const wb=new ExcelJS.Workbook();
+      const head=(ws,cols)=>{ ws.views=[{rightToLeft:UI_LANG!=='en',state:'frozen',ySplit:1}]; ws.columns=cols.map(c=>({header:c[0],key:c[1],width:c[2]||14}));
+        ws.getRow(1).eachCell(c=>{ c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F3F7A'}}; c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; }); };
+      const ST={ok:L('في الوقت','On time'),late:L('متأخر','Late'),over:L('فات موعده — لم يُرسل','Overdue — not sent'),wait:L('لم يُرسل (باقي وقت)','Not sent (time left)')};
+      const COL={ok:'FFDCFCE7',late:'FFFEF3C7',over:'FFFEE2E2',wait:'FFF1F5F9'};
+      const ws=wb.addWorksheet(L('الإرسال','Sending'));
+      head(ws,[[L('الواجب','Duty'),'duty',14],[L('الكراج','Depot'),'garage',12],[L('الخروج','Exit'),'exit',9],[L('أول مغادرة','First departure'),'dep',10],[L('المسار','Route'),'route',42],[L('الرحلات','Trips'),'trips',22],
+        [L('الحافلة','Bus'),'bus',9],[L('الكابتن','Captain'),'role',10],[L('اسم الكابتن','Captain name'),'name',30],[L('الإقامة','Iqama'),'iq',13],[L('بديل عن','Substitute for'),'sub',24],
+        [L('موعد الإرسال','Send by'),'dl',14],[L('الحالة','Status'),'st',20],[L('وقت الإرسال','Sent at'),'at',17],[L('أرسله','Sent by'),'by',22],[L('بلاغ إسناد','Support report'),'sup',14]]);
+      const roleN=[L('الأول','1st'),L('الثاني','2nd'),L('الثالث','3rd')];
+      all.filter(it=>!it.off).forEach(it=>{ const f=it.trips[0], l=it.trips[it.trips.length-1], sp=supOf(it);
+        it.drivers.forEach((iq,i)=>{ const S=sentOf(it,iq).filter(x=>x.kind==='مسار').sort((a,b)=>String(a.at).localeCompare(String(b.at))), tm=timing(it,iq), sb=subOf(it,iq);
+          const r=ws.addRow({duty:it.duty,garage:it.garage,exit:it.disp.dt||it.disp.t0,dep:it.disp.t0,route:f.fr+' ← '+l.to,trips:it.trips.map(t=>t.trip).join(' · '),bus:busOf(it)||'',
+            role:roleN[i]||String(i+1),name:(DRV[iq]||[])[1]||'',iq,sub:sb?((DRV[sb.orig]||[])[1]||sb.orig)+(sb.reason?' — '+sb.reason:''):'',dl:fmtTs(dlTs(it)),st:ST[tm],
+            at:S[0]?String(S[0].at).replace('T',' ').slice(0,16):'',by:S[0]?S[0].by:'',sup:sp.length?sp.map(x=>x.status==='closed'?L('مغلق','Closed'):L('مفتوح','Open')).join('، '):''});
+          r.getCell('st').fill={type:'pattern',pattern:'solid',fgColor:{argb:COL[tm]}}; }); });
+      const sm=wb.addWorksheet(L('الملخص','Summary'));
+      head(sm,[[L('الكراج','Depot'),'g',16],[L('الواجبات','Duties'),'d',10],[L('الكباتن','Captains'),'c',10],[L('وصلهم المسار','Sent'),'s',12],[L('في الوقت','On time'),'ok',10],[L('متأخر','Late'),'late',10],[L('فات موعده','Overdue'),'over',11],[L('باقي وقت','Time left'),'wait',10],[L('النسبة','Rate'),'p',9],[L('لا يعمل','Not running'),'off',10]]);
+      const G={}; all.forEach(it=>{ const k=it.garage||'—', x=G[k]=G[k]||{g:k,d:0,c:0,s:0,ok:0,late:0,over:0,wait:0,off:0};
+        if(it.off){ x.off++; return; } x.d++; it.drivers.forEach(iq=>{ x.c++; const t=timing(it,iq); x[t]++; if(t==='ok'||t==='late') x.s++; }); });
+      const rows=Object.values(G).sort((a,b)=>a.g.localeCompare(b.g,'ar')), T={g:L('الإجمالي','Total'),d:0,c:0,s:0,ok:0,late:0,over:0,wait:0,off:0};
+      rows.forEach(x=>{ Object.keys(T).forEach(k=>{ if(k!=='g') T[k]+=x[k]; }); sm.addRow({...x,p:x.c?Math.round(x.s*100/x.c)+'%':''}); });
+      sm.addRow({...T,p:T.c?Math.round(T.s*100/T.c)+'%':''}).font={bold:true};
+      const off=all.filter(it=>it.off);
+      if(off.length){ const wo=wb.addWorksheet(L('لا يعمل','Not running'));
+        head(wo,[[L('الواجب','Duty'),'duty',14],[L('الكراج','Depot'),'garage',12],[L('أول مغادرة','First departure'),'dep',10],[L('المسار','Route'),'route',42],[L('السبب','Reason'),'why',30]]);
+        off.forEach(it=>wo.addRow({duty:it.duty,garage:it.garage,dep:it.disp.t0,route:it.trips[0].fr+' ← '+it.trips[it.trips.length-1].to,why:it.inRoster?L('بدون كابتن في الروستر','No captain in roster'):L('مو موجود في الروستر','Not in roster')})); }
+      const buf=await wb.xlsx.writeBuffer();
+      downloadBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),L('تقرير الإرسال ','Dispatch report ')+D+(g?' '+g:'')+'.xlsx');
+    }catch(e){ alert(L('تعذّر إنشاء الملف: ','Could not create the file: ')+(e.message||'')); }
+    b.disabled=false; b.textContent=o;
+  };
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
   function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':'', w=$('bWrap');
