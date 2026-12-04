@@ -1279,7 +1279,7 @@ applyUILang();
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const auth=window.NWAuth;
   if(!auth||!auth.call) return;                      // رابط جدول الرحلة للكابتن: بدون روستر
-  const canUp=auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف';
+  const canUp=(auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف')&&!document.documentElement.classList.contains('nw-ro');   // «عرض»: بدون رفع
   const cache={};                                     // date -> {map, n, by, at}
   let filled={d1:null,d2:null,date:null};
   // رقم الرحلة بدون مسافات (NW13-O-5 + NW20-O-4 = NW13-O-5+NW20-O-4)
@@ -1705,6 +1705,13 @@ applyUILang();
   .xform input[type=time]{direction:ltr;text-align:right}
   @media (max-width:560px){ .xform{grid-template-columns:1fr} }
   .bmod textarea{width:100%;box-sizing:border-box;min-height:240px;font:inherit;font-size:13px}
+
+/* صلاحية «عرض» (nw-ro): يشوف اللوحة والسجلات والتقارير بدون إرسال أو تعديل */
+html.nw-ro [data-send],html.nw-ro [data-swap],html.nw-ro [data-unsub],html.nw-ro [data-staleun],html.nw-ro [data-staleok],html.nw-ro [data-stalewa],
+html.nw-ro [data-busin],html.nw-ro [data-bussave],html.nw-ro [data-busedit],html.nw-ro [data-sadd],html.nw-ro [data-sedit],html.nw-ro [data-sarr],
+html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-fnlink],
+html.nw-ro [data-ra=arr],html.nw-ro [data-ra=close],html.nw-ro [data-ra=wa],html.nw-ro #bSupNew,html.nw-ro #bXNew,html.nw-ro [data-bt=manual]{display:none!important}
+html.nw-ro [data-fnok]{pointer-events:none}
 </style>
 <div class="bwrap" id="bWrap" style="display:none">
   <div id="supPage"></div>
@@ -1757,7 +1764,7 @@ applyUILang();
   const hhmm=m=>{ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
   const mins=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); return m?(+m[1])*60+(+m[2]):null; };
   const nk=s=>String(s||'').toUpperCase().replace(/\s+/g,'');
-  const canUp=auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف';
+  const canUp=(auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف')&&!document.documentElement.classList.contains('nw-ro');   // «عرض»: بدون رفع
   // كراجات المرحّل: نقبل «كراج الشميسي» أو «الشميسي» أو بالإنجليزي — و«all» أو كراج غير معروف = كل الكراجات
   const GKNOWN=['الشميسي','الرياض','المدينة','تبوك','جازان','خميس مشيط','حائل','البشائر','بريدة'];
   let MYG=null; const myG=()=>MYG||(MYG=(auth.garages||(auth.user&&auth.user.g)||[]).map(g=>{ const x=String(g).replace(/كراج/g,'').trim(); return GKNOWN.includes(x)?x:(garOf(x)||''); }).filter(Boolean));
@@ -2540,7 +2547,9 @@ applyUILang();
         </div></div>`; }).join('');
   }
   // الحذف: المدير والمشرف أي بلاغ — وصاحب البلاغ بلاغه هو
-  const supCanDel=x=>canUp||String(x.by||'').trim()===String(auth.name||'').trim();
+  // الحذف: مع جدول الصلاحيات = «كامل» أو صاحب البلاغ (لو مو «عرض») · قبله: المدير/المشرف أو صاحب البلاغ
+  const supCanDel=x=>{ const mine=String(x.by||'').trim()===String(auth.name||'').trim(), ro=document.documentElement.classList.contains('nw-ro');
+    if(auth.grid) return (auth.level&&auth.level('trip')==='f')||(mine&&!ro); return canUp||mine; };
   function supDelete(x){
     const m=modal(`<h3 style="margin:0 0 10px">🗑 حذف بلاغ حافلة إسناد — ${esc(x.duty)}</h3>
       <div class="bnote" style="margin-top:0">المتعطلة <b>${esc(x.brokenBus)}</b> ← الإسناد <b>${esc(x.supBus)}</b> · ${esc(fmtDT(x.breakAt))} · بواسطة ${esc(x.by||'')}</div>
