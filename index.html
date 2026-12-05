@@ -1566,6 +1566,7 @@ applyUILang();
   #supPage input[type=date]{direction:ltr;text-align:right}
   .sp-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--nw-line);margin-bottom:12px}
   .sp-top h2{margin:0 0 4px;font-size:22px}
+  #supPage .rp.sf{max-width:760px;margin:0 auto}
   .sp-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
   .sp-q{flex:1;min-width:260px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1.5px solid var(--nw-line);border-radius:12px;background:var(--nw-card)}
   .sp-q input{flex:1;border:0;outline:0;background:transparent;color:var(--nw-ink);font:inherit;font-size:16px;padding:12px 0}
@@ -2577,12 +2578,33 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const num=String(waNum(iq)).replace(/\D/g,''); if(!num){ alert('ما فيه رقم جوال للكابتن '+((DRV[iq]||[])[1]||iq)); return; }
     waGo(num,supMsg(x),isMobile?'wa':undefined);
   }
-  async function openSupport(duty,sid){
+  /* نموذج بلاغ الإسناد: صفحة كاملة (#supf) + مسودة محفوظة على الجهاز — لو طلع الموظف من البرنامج (واتساب/الخرائط) ورجع، يلقى البلاغ مثل ما تركه */
+  const SUPF_K='nwSupForm', SUPF_IDS=['sBroken','sTrip','sLoc','sMap','sReason','sBreak','sReasonNote','sSup','sGar','sOut','sArr'];
+  const supfGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(SUPF_K)||'null'); return o&&Date.now()-o.at<24*3600e3?o:null; }catch(_){ return null; } };
+  const supfSet=o=>{ try{ localStorage.setItem(SUPF_K,JSON.stringify(Object.assign(o,{at:Date.now()}))); }catch(_){} };
+  function supfClose(){ try{ localStorage.removeItem(SUPF_K); }catch(_){} if(location.hash==='#supf') history.replaceState(null,'',location.pathname+location.search); repHash(); }
+  function supFull(html){
+    const w=$('bWrap'), pg=$('supPage'); PG='supf'; w.classList.add('rep'); SUP_AFTER=null;
+    pg.innerHTML='<div class="rp sf">'+html+'</div>'; window.scrollTo(0,0);
+    const m=pg.firstElementChild; m.remove=supfClose;
+    m.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) supfClose(); });
+    return m;
+  }
+  // فتح الصفحة بعد إعادة التحميل (#supf): نرجع لتاريخ البلاغ ونفتحه بالمسودة
+  async function supfRestore(){
+    const o=supfGet(); if(!o){ supfClose(); return; }
+    if(o.date&&o.date!==$('bDate').value){ $('bDate').value=o.date; await loadDay(); }
+    openSupport(o.duty,o.sid,true);
+  }
+  async function openSupport(duty,sid,restoring){
     if(!SUP_OK) return alert('حفظ بلاغات حافلة الإسناد يحتاج تحديث كود Apps Script لنظام الدخول (supportSave / supportList / supportUpdate).\nأرسل الكود لـ Claude ليضيفه.');
     const ed=sid?SUPS.find(x=>x.id===sid):null, it=dayItems().find(d=>d.duty===(ed?ed.duty:duty)); if(!it) return;
     const myg=myG()[0]||garOf(it.disp&&it.disp.disp)||'';
     const busNow=ed?ed.brokenBus:busOf(it);
-    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🛠 ${ed?'تعديل بلاغ':'حافلة إسناد'} — ${esc(it.duty)}</h3><button class="bbtn sm" data-close>✕</button></div>
+    const KEY={duty:it.duty,sid:sid||'',date:it.date}, old=supfGet(), draft=old&&old.duty===KEY.duty&&old.sid===KEY.sid&&old.date===KEY.date?old.v:null;
+    supfSet(Object.assign({},KEY,{v:draft||null}));
+    if(location.hash!=='#supf') history.pushState(null,'',location.pathname+location.search+'#supf');
+    const m=supFull(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🛠 ${ed?'تعديل بلاغ':'حافلة إسناد'} — ${esc(it.duty)}</h3><button class="bbtn sm" data-close>✕</button></div>
       <div class="bnote" style="margin-top:0">📅 ${esc(it.date)} · ${esc(it.trips.map(t=>t.trip).join(' / '))}</div>
       <div class="xform">
         <div class="full sec">بيانات الحافلة المتعطلة</div>
@@ -2607,7 +2629,6 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <datalist id="sBusL">${BUS_DATA.map(b=>`<option value="${esc(b[0])}">${esc(b[1])} · ${esc(b[2]||'')}</option>`).join('')}</datalist>
       <div id="sErr" class="bwarn" style="display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn p" id="sSave">💾 ${ed?'حفظ التعديل':'حفظ وإرسال للسائق'}</button></div>`);
-    m.firstElementChild.style.maxWidth='720px';
     const q=s2=>m.querySelector(s2);
     // الكباتن: على رأس العمل وما عندهم رحلة اليوم (الاستعداد) — كراج الإرسال أول
     const busy=new Set(); Object.keys(ROSTER||{}).forEach(k=>{ if(!k.startsWith('__')) (ROSTER[k]||[]).forEach(iq=>{ if(iq) busy.add(String(iq)); }); });
@@ -2629,7 +2650,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
       box.addEventListener('mousedown',e=>{ const o=e.target.closest('[data-pk]'); if(!o) return; e.preventDefault(); inp.dataset.iq=o.dataset.pk; inp.value=o.dataset.pk?dName(o.dataset.pk):''; box.style.display='none'; mob(); inp.blur(); });
     };
     const mob=()=>{ q('#sMob').innerHTML=['#sD1','#sD2'].map(s2=>q(s2).dataset.iq).filter(Boolean).map(iq=>{ const r=DRV[iq]||[], n=waNum(iq); return '📱 '+esc(r[1]||dName(iq))+': <b dir="ltr">'+esc(n?(window.waShow?waShow(n):n):'لا يوجد رقم')+'</b>'; }).join(' · '); };
-    ['#sD1','#sD2'].forEach((s2,i)=>{ const inp=q(s2), v=ed?(i?ed.d2:ed.d1):''; if(v){ inp.dataset.iq=v; inp.value=dName(v); } combo(inp); }); mob();
+    ['#sD1','#sD2'].forEach((s2,i)=>{ const inp=q(s2), v=draft?(draft[i?'d2':'d1']||''):ed?(i?ed.d2:ed.d1):''; if(v){ inp.dataset.iq=v; inp.value=dName(v); } combo(inp); });
+    if(draft) SUPF_IDS.forEach(id=>{ const e=q('#'+id); if(e&&draft[id]!=null) e.value=draft[id]; });
+    mob();
+    // حفظ المسودة مع كل تعديل
+    const saveDraft=()=>{ if(!m.isConnected) return; const v={d1:q('#sD1').dataset.iq||'',d2:q('#sD2').dataset.iq||''}; SUPF_IDS.forEach(id=>{ const e=q('#'+id); if(e) v[id]=e.value; }); supfSet(Object.assign({},KEY,{v})); };
+    m.addEventListener('input',saveDraft); m.addEventListener('change',saveDraft); m.addEventListener('mousedown',()=>setTimeout(saveDraft,60));
+    if(draft&&restoring){ const n=document.createElement('div'); n.className='bnote'; n.style.cssText='margin:0 0 10px;padding:10px 12px;border-radius:10px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;font-weight:700;font-size:14px'; n.textContent='↩️ رجعنا لك البلاغ مثل ما تركته — كمّل وأرسل.'; m.querySelector('.xform').before(n); }
     q('#sSave').onclick=async()=>{
       const err=t=>{ const e=q('#sErr'); e.textContent=t; e.style.display=''; };
       const nm=iq=>iq?((DRV[iq]||[])[1]||(ALL.find(d=>d[0]===iq)||[])[2]||''):'';
@@ -2644,7 +2671,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const b=q('#sSave'); b.disabled=true; b.textContent='جاري الحفظ...';
       try{ const j=await auth.call(ed?'supportUpdate':'supportSave',ed?{id:ed.id,patch:x}:{rec:x});
         if(!j||!j.ok){ b.disabled=false; b.textContent='💾 حفظ'; if(j&&j.error==='UNKNOWN_ACTION'){ SUP_OK=false; return err('السيرفر ما فيه حفظ بلاغات الإسناد بعد — يحتاج تحديث كود Apps Script.'); } return err('تعذّر الحفظ: '+((j&&j.error)||'')); }
-        m.remove(); await loadSupports(it.date); draw();
+        supfClose(); await loadSupports(it.date); draw();
         if(!ed&&confirm('تم الحفظ ✓\nتفتح واتساب الحين وترسل تفاصيل البلاغ لسائق حافلة الإسناد؟')) supSendWa(j.rec||x,x.d1);
       }catch(e){ b.disabled=false; b.textContent='💾 حفظ'; err(e.message||'تعذّر الحفظ'); }
     };
@@ -2972,11 +2999,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   };
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
-  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':'', w=$('bWrap');
+  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':location.hash==='#supf'?'supf':'', w=$('bWrap');
     if(h===PG&&(!h||w.classList.contains('rep'))) return;
+    if(PG==='supf'&&h!=='supf') try{ localStorage.removeItem('nwSupForm'); }catch(_){}   // رجوع من البلاغ (زر الرجوع) = إلغاء المسودة
     PG=h; w.classList.remove('rep'); $('supPage').innerHTML=''; SUP_AFTER=null;
-    if(h==='log') supReport(); else if(h==='sup') supPicker(); }
-  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup)$/.test(location.hash)) repHash(); });
+    if(h==='log') supReport(); else if(h==='sup') supPicker(); else if(h==='supf') supfRestore(); }
+  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup|supf)$/.test(location.hash)) repHash(); });
   // حافلة إسناد من أعلى اللوحة: أي موظف يختار أي واجب في اليوم (حتى لو من كراج ثاني)
   $('bSupNew').onclick=()=>{ if(!SUP_OK) return openSupport(''); if(location.hash==='#sup') supPicker(); else location.hash='#sup'; };
   // واجبات يوم ثاني (لليوم اللي قبل تاريخ اللوحة) بدون ما نغيّر اللوحة: نجيب الروستر والحافلات ثم نحسبها ونرجّع الحالة
