@@ -2716,10 +2716,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
     q('#cOk').onclick=async()=>{ const f=q('#cFate').value, n=q('#cNote').value.trim(); if(f==='other'&&n.length<3){ q('#cErr').textContent='اكتب ملاحظة توضّح المصير'; q('#cErr').style.display=''; return; }
       q('#cOk').disabled=true;
       try{ const j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,fateNote:n,arriveAt:q('#cArr').value,status:'closed'}});
-        if(!j||!j.ok) throw new Error((j&&j.error)||''); m.remove();
+        // CLOSED = البلاغ انغلق قبل (غالباً من أول ضغطة والنت قطع قبل ما يوصل الرد، أو أغلقه موظف ثاني) — نعتبره تم
+        const already=j&&!j.ok&&j.error==='CLOSED';
+        if(!already&&(!j||!j.ok)) throw new Error((j&&j.error)||''); m.remove();
         if(f==='swapped'&&x.supBus) await supSwapBus(x);
         await supRefresh();
-      }catch(e){ q('#cOk').disabled=false; q('#cErr').textContent='تعذّر الإغلاق: '+(e.message||''); q('#cErr').style.display=''; } };
+        if(already) alert('البلاغ مغلق من قبل ✓\n(غالباً انغلق من أول ضغطة والنت تأخر في الرد، أو أغلقه موظف ثاني) — حدّثنا القائمة.');
+      }catch(e){ q('#cOk').disabled=false; q('#cErr').textContent='تعذّر الإغلاق: '+(/fetch|network|Load failed|timeout/i.test(e.message||'')?'النت ضعيف — حدّث الصفحة وتأكد هل انغلق قبل ما تعيد':(e.message||'')); q('#cErr').style.display=''; } };
   }
   /* صورة النموذج (PNG) — للعرض والمشاركة على واتساب */
   const fullDT=v=>{ const m=String(v||'').match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}  ${m[4]}:${m[5]}`:(v||''); };
