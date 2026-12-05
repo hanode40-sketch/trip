@@ -2608,6 +2608,21 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bQ').addEventListener('search',()=>{ if(!$('bQ').value){ $('bSug').style.display='none'; draw(); } });
   $('bRefresh').onclick=()=>{ loadSched(true).then(loadDay); };
   $('bChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
+  // مهمة وردية جاية (مو ورديتك): تنبيه قبل الإرسال/التسكين — المتأخر من الورديات السابقة ما يسأل (هو من مهامك الحين)
+  let SHF_OK={};
+  $('bList').addEventListener('click',e=>{
+    const t=e.target.closest('[data-send],[data-card],[data-bussave],[data-busedit]'); if(!t) return;
+    const cs=curShift(); if(!cs) return;
+    const isBus=!t.matches('[data-send]'), duty=t.dataset.send||t.dataset.card||t.dataset.bussave||t.dataset.busedit;
+    const it=dayItems().find(x=>x.duty===duty); if(!it) return;
+    let w=null, nm='';
+    if(isBus){ const b=busShift(it); if(b){ w=b.w[0]; nm=b.s.name; } } else { const p=prepWin(it); if(p){ w=p[0]; nm=(SHIFTS_T.find(z=>z.id===p[2])||{}).name||''; } }
+    if(w==null||w<=cs.w[0]) return;
+    const k=(isBus?'b|':'r|')+it.date+'|'+duty; if(SHF_OK[k]&&Date.now()-SHF_OK[k]<10*60e3) return;
+    const what=isBus?'تسكين الباص وجدول الرحلة':'إرسال المسار';
+    if(confirm('⚠️ هذا الواجب ليس من مهام ورديتك.\n'+what+' للواجب '+duty+' على وردية '+nm+'.\n\nتبي تكمّل على أي حال؟')) SHF_OK[k]=Date.now();
+    else { e.stopImmediatePropagation(); e.preventDefault(); }
+  },true);
   // مهمة الزميل: الأزرار باهتة — نسأل قبل ما يكمّل (للطوارئ)
   $('bList').addEventListener('click',e=>{
     const R=ROLES; if(!R||!R.me||R.me==='both'||Date.now()-ROLE_OK<10*60e3) return;
