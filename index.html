@@ -1926,10 +1926,22 @@ html.nw-ro [data-fnok]{pointer-events:none}
     Object.keys(SENT).forEach(k=>{ if(k.indexOf(pre)!==0) return; const iq=k.slice(pre.length);
       if(!iq||(it.drivers||[]).includes(iq)) return;
       if(SUBS.some(x=>x.orig===iq&&it.trips.some(t=>nk(t.trip)===nk(x.trip)))) return;
-      const L=SENT[k].filter(x=>x.kind==='مسار'||x.kind==='بطاقة'); if(L.length) out.push({iq,L,ok:STALE_OK[staleKey(it,iq)]||null}); });
+      const L=SENT[k].filter(x=>x.kind==='مسار'||x.kind==='بطاقة'); if(!L.length) return;
+      // «تم إبلاغه» من السيرفر (يشوفه كل المرحّلين) — والقديم المحفوظ في الجهاز ينرفع للسيرفر مرة
+      const A=SENT[k].filter(x=>x.kind==='إبلاغ إلغاء'||x.kind==='تراجع إلغاء'), la=A[A.length-1], loc=STALE_OK[staleKey(it,iq)];
+      let ok=la?(la.kind==='إبلاغ إلغاء'?{by:la.by,at:la.at}:null):null;
+      if(!la&&loc){ ok=loc; staleMig(it,iq); }
+      out.push({iq,L,ok}); });
     return out;
   }
   const staleOpen=it=>staleOf(it).some(x=>!x.ok);
+  const STALE_MIG=new Set();
+  function staleMig(it,iq){ const k=staleKey(it,iq); if(STALE_MIG.has(k)) return; STALE_MIG.add(k); setTimeout(()=>staleMark(it,iq,'cancel',true),50); }
+  async function staleMark(it,iq,kind,quiet){
+    try{ const j=await auth.call('routeSent',{date:it.date,duty:it.duty,iqama:iq,name:(DRV[iq]||[])[1]||'',kind,trip:it.trips[0].trip});
+      if(j&&j.ok&&j.row){ const k=j.row[0]+'|'+j.row[1]; (SENT[k]=SENT[k]||[]).push({kind:j.row[2],by:j.row[3],at:j.row[4]}); delete STALE_OK[staleKey(it,iq)]; try{ localStorage.setItem('nwStaleOk',JSON.stringify(STALE_OK)); }catch(_){} draw(); return true; }
+      if(!quiet) alert('تعذّر الحفظ: '+((j&&j.error)||'')); }catch(_){ if(!quiet) alert('تعذّر الحفظ — تأكد من النت'); }
+    return false; }
   const dutyDone=it=>!it.off&&it.drivers.every(iq=>isSent(it,iq));
   /* ---- موعد الإرسال: أول مغادرة في الواجب − LEAD_H ساعات ---- */
   const tsOf=s=>{ const m=String(s||'').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/); return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime():NaN; };
@@ -2602,8 +2614,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!w&&!o&&!u) return; e.preventDefault();
     const el=w||o||u, it=dayItems().find(x=>x.duty===(el.dataset.stalewa||el.dataset.staleok||el.dataset.staleun)), iq=el.dataset.iq; if(!it) return;
     const save=()=>{ try{ localStorage.setItem('nwStaleOk',JSON.stringify(STALE_OK)); }catch(_){} draw(); };
-    if(u){ delete STALE_OK[staleKey(it,iq)]; save(); return; }
-    if(o){ const d=new Date(); STALE_OK[staleKey(it,iq)]={by:auth.name||'',at:pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())}; save(); return; }
+    if(u){ el.style.pointerEvents='none'; staleMark(it,iq,'uncancel'); return; }
+    if(o){ o.disabled=true; o.textContent='جاري الحفظ…'; staleMark(it,iq,'cancel').then(ok=>{ if(!ok){ o.disabled=false; o.textContent='✓ تم إبلاغه'; } }); return; }
     const r=DRV[iq]||[], num=String(waNum(iq)).replace(/\D/g,''); if(!num){ alert('ما فيه رقم جوال لهذا الكابتن'); return; }
     const dd=it.date.split('-').reverse().join('/'), nm=r[1]||'';
     const T={ar:`مرحباً ${nm}،\nرسالة المسار اللي وصلتك للواجب ${it.duty} بتاريخ ${dd} *ملغية* — أنت لست ضمن هذا الواجب.\nالرجاء تجاهلها وحذفها، وسيصلك واجبك الصحيح إن وُجد.`,
