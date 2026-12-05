@@ -1991,7 +1991,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const carried=(it,c)=>{ if(TASK==='bus') return false; const d=dlTs(it); return d<c.w[0]&&d>=c.w[0]-864e5&&!it.off&&!dutyDone(it); };
   function shiftView(L,key){ key=key===undefined?SHF:key; if(!key) return L;
     if(key==='mine'){ const c=curShift(); return c?L.filter(it=>inMine(it,c)||carried(it,c)):L; }
-    const x=SHIFTS_T.find(z=>z.id===key); return x?L.filter(it=>{ const p=prepWin(it); return p&&p[2]===x.id; }):L; }
+    const x=SHIFTS_T.find(z=>z.id===key); return x?L.filter(it=>{ if(TASK==='bus'){ const b=busShift(it); return !!b&&b.s.id===x.id; } const p=prepWin(it); return p&&p[2]===x.id; }):L; }
   async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_T=j.shifts.filter(x=>x.on!==0); for(const k in PREP) delete PREP[k]; try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} }
   /* ---- أدوار الموظفين في الوردية (من إثبات الدوام): 📤 المسارات · 🚌 الباصات وجداول الرحلات — تناوب يومي ---- */
   let ROLES=null, ROLE_OK=0;
@@ -2048,8 +2048,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
     let tk=$('bTask'); if(!tk){ tk=document.createElement('div'); tk.id='bTask'; tk.className='bshf'; $('bShf').after(tk);
       tk.onclick=e=>{ const b=e.target.closest('[data-task]'); if(!b||b.dataset.task===TASK) return; setTask(b.dataset.task); }; }
     const NX=CS&&nextOf(CS);
-    tk.style.display=SHF==='mine'&&CS?'':'none';
-    tk.innerHTML=SHF==='mine'&&CS?[['route','📤 المسارات'+(NX?' · رحلات '+esc(NX.s.name):'')],['bus','🚌 الباصات والجداول · رحلات '+esc(CS.s.name)]].map(([k,t])=>`<button class="${TASK===k?'on':''}" data-task="${k}">${t}</button>`).join(''):'';
+    // زرّي المهمتين يظهرون دائماً (إلا «الكل») — مع «ورديتي» أو أي وردية مختارة
+    const SX=SHF==='mine'?CS:(SHIFTS_T.find(z=>z.id===SHF)?{s:SHIFTS_T.find(z=>z.id===SHF),w:(x=>{ const d=new Date(); return shInst(x,new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()+hmM(x.start)*60e3)||[0,0]; })(SHIFTS_T.find(z=>z.id===SHF))}:null);
+    const SN=SX&&SX.w[1]?instAt(SX.w[1]):null;
+    tk.style.display=SX?'':'none';
+    tk.innerHTML=SX?[['route','📤 المسارات'+(SN?' · رحلات '+esc(SN.s.name):'')],['bus','🚌 الباصات والجداول · رحلات '+esc(SX.s.name)]].map(([k,t])=>`<button class="${TASK===k?'on':''}" data-task="${k}">${t}</button>`).join(''):'';
     $('bShf').innerHTML=[['mine','🕐 ورديتي'+(CS?' ('+esc(CS.s.name)+')':'')]].concat(SHIFTS_T.map(x=>{ const w=shInst(x,Date.now())||[0,0], n=w[1]?instAt(w[1]):null; return [x.id,esc(x.name)+(n?' <small style="opacity:.7">← رحلات '+esc(n.s.name)+'</small>':'')]; })).concat([['','الكل']])
       .map(([k,t])=>{ const n=nLeft(shiftView(all0,k)); return `<button data-shf="${k}" class="${SHF===k?'on':''}">${t}<span class="n ${n?'':'z'}">${n||'✓'}</span></button>`; }).join('');
     const act=all.filter(it=>!it.off), drvN=act.reduce((a,it)=>a+it.drivers.length,0), sentN=act.reduce((a,it)=>a+it.drivers.filter(iq=>isSent(it,iq)).length,0);
