@@ -2059,10 +2059,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const pct=drvN?Math.round(sentN/drvN*100):0;
     $('bPct').textContent=drvN?pct+'%':'—'; $('bBar').style.width=pct+'%'; $('bBar').style.background=pct>=95?'#16a34a':pct>=60?'#f59e0b':'#dc2626';
     const staleN=all.filter(staleOpen).length, supN=dayItems().filter(it=>supOf(it).some(x=>x.status!=='closed')).length;
-    const n={bus:act.filter(busNeed).length,sup:supN,stale:staleN,miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
+    const BT=TASK==='bus'&&SHF!=='';   // مهمة الباصات: فلاتر خاصة (ناقص باص/جدول · مكتمل)
+    if(BT&&!['bus','busok','all','off','sup','stale'].includes(FILTER)) FILTER='bus';
+    if(!BT&&FILTER==='busok') FILTER='miss';
+    const n={busok:act.filter(it=>!busNeed(it)).length,bus:act.filter(busNeed).length,sup:supN,stale:staleN,miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
     const lateN=act.reduce((a,it)=>a+it.drivers.filter(iq=>timing(it,iq)==='late').length,0);
     $('bCnt').textContent=`${act.length} واجب · ${sentN} من ${drvN} كابتن وصلهم المسار`+(lateN?` · ${lateN} انرسل متأخر (بعد نهاية وردية التجهيز)`:'')+(all.length-act.length?` · ${all.length-act.length} واجب ما يشتغل/مو في الروستر`:'');
-    $('bChips').innerHTML=(supN?[['sup','🛠 إسناد مفتوح']]:[]).concat(staleN?[['stale','⚠️ تغيّر بعد الإرسال']]:[]).concat(ROLES&&(ROLES.me==='bus'||ROLES.me==='both')?[['bus','🚌 باص/جدول ناقص']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']]).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
+    $('bChips').innerHTML=(supN?[['sup','🛠 إسناد مفتوح']]:[]).concat(staleN?[['stale','⚠️ تغيّر بعد الإرسال']]:[]).concat(BT?[['bus','🚌 باص/جدول ناقص'],['busok','✓ تم التسكين والجدول'],['all','الكل'],['off','لا يعمل اليوم']]
+      :(ROLES&&(ROLES.me==='bus'||ROLES.me==='both')?[['bus','🚌 باص/جدول ناقص']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']])).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
     const info=[];
     info.push(`<div class="bnote">📅 الجدول${META.__prev?' <b style="color:#b7791f">(السابق — هذا اليوم قبل بداية الجدول الجديد)</b>':''}: ${esc(META.valid||'—')}${META.by?' · رفعه '+esc(META.by)+' ('+esc(META.at)+')':''} · 📋 روستر ${esc($('bDate').value)}: ${ROSTER&&ROSTER.__n?ROSTER.__n+' رحلة'+(ROSTER.__by?' · رفعه '+esc(ROSTER.__by)+' ('+esc(ROSTER.__at)+')':''):'<b style="color:#dc2626">غير مرفوع</b>'}</div>`);
     const SO=SUP_OPEN.filter(x=>gOk({garage:String(x.garage||'').replace(/كراج/g,'').trim()},g));   // بلاغات الإسناد المفتوحة: للكراج اللي طلعت منه حافلة الإسناد بس
@@ -2089,10 +2093,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const oh=otherDayHint(CS); if(oh) info.unshift(oh); }
     const rb=roleBar(); if(rb) info.unshift(rb);
     $('bInfo').innerHTML=info.join('');
-    let L=(FILTER==='sup'?dayItems():all).filter(it=> FILTER==='sup'?supOf(it).length>0 : FILTER==='bus'?busNeed(it) : FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
+    let L=(FILTER==='sup'?dayItems():all).filter(it=> FILTER==='sup'?supOf(it).length>0 : FILTER==='bus'?busNeed(it) : FILTER==='busok'?(!it.off&&!busNeed(it)) : FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
     if(FILTER==='miss'||FILTER==='over'||FILTER==='bus') L.sort((a,b)=>dlTs(a)-dlTs(b)||depTs(a)-depTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q)||busHit(it,q));
-    $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
+    $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
   }
   const subOf=(it,iq)=>{ const L=SUBS.filter(x=>x.rep===iq&&it.trips.some(t=>nk(t.trip)===nk(x.trip))); return L[L.length-1]||null; };
   function openSwap(duty,iq){
