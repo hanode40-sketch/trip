@@ -2581,27 +2581,21 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const msg=supMsg(x), nm=(DRV[iq]||[])[1]||x.d1Name||iq, show=window.waShow?waShow(num):num;
     let c=null; try{ c=supCanvas(x,await supLogo()); c.toDataURL(); }catch(_){ try{ c=supCanvas(x,null); }catch(__){ c=null; } }
     const blob=c?await new Promise(r=>c.toBlob(r,'image/png')):null;
-    const file=blob?new File([blob],'حافلة-إسناد_'+x.duty+'_'+x.date+'.png',{type:'image/png'}):null;
-    const canFile=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
-    if(!file){ waGo(num,msg,isMobile?'wa':undefined); return; }
+    if(!blob){ waGo(num,msg,isMobile?'wa':undefined); return; }
     const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0">📤 إرسال البلاغ للكابتن</h3><button class="bbtn sm" data-close>✕</button></div>
       <div class="bnote" style="margin-top:0">👨‍✈️ <b>${esc(nm)}</b> · <b dir="ltr">${esc(show)}</b></div>
-      <img src="${URL.createObjectURL(blob)}" alt="" style="width:100%;max-height:38vh;object-fit:contain;border-radius:10px;border:1px solid var(--nw-line);background:#fff;margin:8px 0">
-      <div style="display:grid;gap:8px">
-        <button class="bbtn p" id="swImg" style="padding:12px">📷 الصورة + الرسالة${canFile?'':' (تحميل الصورة + فتح المحادثة)'}</button>
-        <button class="bbtn wa" id="swTxt" style="padding:12px">💬 الرسالة فقط (يفتح محادثة الكابتن مباشرة)</button>
-      </div>
-      <div class="s" style="margin-top:8px;line-height:1.7">${canFile?'بعد ما تضغط «الصورة + الرسالة» اختر <b>واتساب</b> ثم ابحث عن الكابتن — رقمه ينسخ تلقائياً عشان تلصقه في البحث.':'الصورة تنحمّل على جهازك، وتنفتح محادثة الكابتن بالرسالة — أرفق الصورة من 📎.'}</div>`);
+      <div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#78350f;font-size:14px;line-height:1.9">
+        <b>عشان ترسل الصورة مع البلاغ:</b><br>
+        1️⃣ اضغط على الصورة <b>ضغطة مطوّلة</b> واختر <b>«نسخ الصورة»</b><br>
+        2️⃣ اضغط <b>«إرسال الرسالة»</b> — تنفتح محادثة الكابتن والرسالة جاهزة، أرسلها<br>
+        3️⃣ في نفس المحادثة اضغط مطوّلاً على خانة الكتابة ← <b>«لصق»</b> وأرسل الصورة</div>
+      <img id="swPic" src="${URL.createObjectURL(blob)}" alt="نموذج حافلة إسناد" style="width:100%;max-height:40vh;object-fit:contain;border-radius:10px;border:2px dashed #f59e0b;background:#fff;-webkit-touch-callout:default;user-select:auto">
+      <div id="swOk" class="s" style="display:none;text-align:center;color:#15803d;font-weight:700;margin-top:4px">✓ تم نسخ الصورة</div>
+      <button class="bbtn wa" id="swTxt" style="padding:12px;width:100%;margin-top:10px">💬 إرسال الرسالة</button>`);
     m.firstElementChild.style.maxWidth='520px';
+    // ضغطة عادية على الصورة تنسخها مباشرة إذا المتصفح يدعم — والضغطة المطوّلة تشتغل دايماً
+    m.querySelector('#swPic').onclick=async()=>{ try{ await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); m.querySelector('#swOk').style.display=''; }catch(_){} };
     m.querySelector('#swTxt').onclick=()=>{ m.remove(); waGo(num,msg,isMobile?'wa':undefined); };
-    m.querySelector('#swImg').onclick=async()=>{
-      try{ navigator.clipboard&&navigator.clipboard.writeText(num.replace(/^966/,'0')); }catch(_){}
-      if(canFile){
-        try{ await navigator.share({files:[file],text:msg}); m.remove(); }
-        catch(e){ if(e&&e.name==='AbortError') return; alert('تعذّرت المشاركة — جرّب «الرسالة فقط» وأرفق الصورة يدوياً.'); }
-        return; }
-      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=file.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
-      m.remove(); waGo(num,msg,isMobile?'wa':undefined); };
   }
   /* نموذج بلاغ الإسناد: صفحة كاملة (#supf) + مسودة محفوظة على الجهاز — لو طلع الموظف من البرنامج (واتساب/الخرائط) ورجع، يلقى البلاغ مثل ما تركه */
   const SUPF_K='nwSupForm', SUPF_IDS=['sBroken','sTrip','sLoc','sMap','sReason','sBreak','sReasonNote','sSup','sGar','sOut','sArr'];
