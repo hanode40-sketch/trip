@@ -1621,6 +1621,9 @@ applyUILang();
   .bshf button .n.z{background:rgba(22,163,74,.12);color:#15803d}
   .bwrap.rl-route [data-card],.bwrap.rl-route [data-busedit],.bwrap.rl-route [data-bussave],.bwrap.rl-route [data-busin]{opacity:.38}
   .bwrap.rl-bus [data-send]{opacity:.38}
+  .bbsh{margin-top:8px;font-size:12.5px;color:#64748b}
+  .bbsh.me{display:inline-block;padding:3px 10px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+  html[data-theme="dark"] .bbsh.me{background:#3a2a10;color:#fcd34d;border-color:#92400e}
   .brole{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f0f9ff;border:1px solid #bae6fd;color:#075985;font-size:14px;line-height:1.7}
   .brole b.me{background:#075985;color:#fff;border-radius:8px;padding:1px 8px}
   html[data-theme="dark"] .brole{background:#0c2a3d;border-color:#155e75;color:#bae6fd}
@@ -1973,8 +1976,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const nextOf=c=>instAt(c.w[1]);
   // مهمتين في «ورديتي»: 📤 المسارات = رحلات الوردية اللي بعدك · 🚌 الباصات وجداول الرحلات = رحلات ورديتك نفسها
   let TASK='route'; try{ TASK=localStorage.getItem('nwTripTask')||'route'; }catch(_){}
-  const tgtWin=c=>{ if(TASK==='bus') return c; return nextOf(c); };
-  const inMine=(it,c)=>{ if(TASK==='bus'){ const d=depTs(it); return d>=c.w[0]&&d<c.w[1]; } const p=prepWin(it); return p?p[0]===c.w[0]:false; };
+  // 🚌 التسكين وجدول الرحلة: حسب وقت الخروج من الكراج — وأول ساعة من كل وردية تكون على الوردية اللي قبلها (عشان الباص يتجهّز قبل الخروج)
+  const BUS_PRE_H=1;
+  const exitTs=it=>{ const dt=it.disp.dt||it.disp.t0, t=tsOf(it.date+' '+(dt||'00:00')), a=mins(it.disp.dt), b=mins(it.disp.t0); return a!=null&&b!=null&&a>b?t-864e5:t; };
+  const busShift=it=>{ const t=exitTs(it); return isNaN(t)?null:instAt(t-BUS_PRE_H*3600e3); };
+  const tgtWin=c=>{ if(TASK==='bus') return {s:c.s,w:[c.w[0]+BUS_PRE_H*3600e3,c.w[1]+BUS_PRE_H*3600e3]}; return nextOf(c); };
+  const inMine=(it,c)=>{ if(TASK==='bus'){ const b=busShift(it); return !!b&&b.w[0]===c.w[0]; } const p=prepWin(it); return p?p[0]===c.w[0]:false; };
   const carried=(it,c)=>{ if(TASK==='bus') return false; const d=dlTs(it); return d<c.w[0]&&d>=c.w[0]-864e5&&!it.off&&!dutyDone(it); };
   function shiftView(L,key){ key=key===undefined?SHF:key; if(!key) return L;
     if(key==='mine'){ const c=curShift(); return c?L.filter(it=>inMine(it,c)||carried(it,c)):L; }
@@ -2062,10 +2069,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(miss.length) info.push(`<div class="bnote">ℹ️ ${miss.length} واجب رحلة خروجه مو موجودة في الروستر: <span style="direction:ltr;unicode-bidi:isolate">${esc(miss.slice(0,20).join(', '))}${miss.length>20?' …':''}</span></div>`);
     }
     if(SHF==='mine'&&CS){ const cr=all.filter(it=>carried(it,CS)).length, nx=nextOf(CS);
-      if(TASK==='bus') info.unshift(`<div class="bnote">🚌 وردية <b>${esc(CS.s.name)}</b> — تسكين الباصات وإرسال جداول الرحلات للرحلات اللي <b>تطلع في ورديتك</b> (من ${esc(CS.s.start)} إلى ${esc(CS.s.end)}).</div>`);
+      if(TASK==='bus'){ const f=t=>new Date(t).toTimeString().slice(0,5), W=tgtWin(CS).w; info.unshift(`<div class="bnote">🚌 وردية <b>${esc(CS.s.name)}</b> — تسكين الباصات وإرسال جداول الرحلات للرحلات اللي <b>تخرج من الكراج من ${f(W[0])} إلى ${f(W[1]-60e3)}</b> (أول ساعة من الوردية اللي بعدك عليك، عشان زميلك يستلم وباصاته جاهزة).</div>`); }
       else if(nx) info.unshift(`<div class="bnote">📤 وردية <b>${esc(CS.s.name)}</b> — إرسال المسارات لرحلات وردية <b>${esc(nx.s.name)}</b> (المغادرة من ${esc(nx.s.start)} إلى ${esc(nx.s.end)}).</div>`);
       const ug=TASK==='bus'?0:all.filter(it=>!it.off&&!dutyDone(it)&&depTs(it)>Date.now()&&depTs(it)-Date.now()<URG_H*3600e3).length;
-      const bn=TASK==='bus'?all.filter(it=>busNeed(it)&&depTs(it)>Date.now()).length:0;
+      const bn=TASK==='bus'?all.filter(it=>busNeed(it)&&exitTs(it)>Date.now()).length:0;
       if(bn) info.unshift(`<div class="bwarn" style="border-color:#d97706">🚌 <b>${bn} واجب</b> يطلع في ورديتك وناقصه تسكين باص أو جدول رحلة.</div>`);
       if(ug) info.unshift(`<div class="bwarn" style="border-color:#dc2626;background:#fef2f2;color:#991b1b">🔴 <b>${ug} واجب باقي على مغادرته أقل من ${URG_H} ساعات</b> وما انرسل مساره — لازم يترسل الحين.</div>`);
       if(cr) info.unshift(`<div class="bwarn" style="border-color:#dc2626">🔴 <b>${cr} واجب متأخر من الوردية السابقة</b> ما انرسل مساره — طالع أول القائمة، كمّله الحين.</div>`);
@@ -2142,7 +2149,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function busRow(it){
     const b=BUSES[it.duty], no=b&&b[0], info=no&&BUSL.find(x=>x[0]===no);
     const mism=info&&TYPEMAP[info[2]]&&TYPEMAP[info[2]]!==busKey(it.bus);
-    return `<div class="bdrv" style="justify-content:flex-start"><span class="s" style="font-weight:700">🚌 رقم الحافلة:</span>
+    const bs=busShift(it), cs=curShift(), mine=bs&&cs&&bs.w[0]===cs.w[0];
+    const own=bs?`<div class="bbsh${mine?' me':''}">🚌 التسكين وجدول الرحلة: ${mine?'<b>مهمة ورديتك ('+esc(bs.s.name)+')</b>':'وردية <b>'+esc(bs.s.name)+'</b>'+(bs.w[0]<(cs?cs.w[0]:0)?' (السابقة)':'')}</div>`:'';
+    return own+`<div class="bdrv" style="justify-content:flex-start"><span class="s" style="font-weight:700">🚌 رقم الحافلة:</span>
       ${no?`<b style="direction:ltr">${esc(no)}</b>${info?` <span class="s">(لوحة ${esc(info[1])} · ${esc(info[2])})</span>`:''}${mism?` <span class="btag" style="background:#fee2e2;color:#b91c1c">نوعها مختلف عن الجدول</span>`:''} <span class="s">— ${esc(b[1])} ${esc(b[2])}</span>
         <button class="bbtn sm" data-busedit="${esc(it.duty)}">تغيير</button>`
       :`<input class="bbus" list="bBusList" inputmode="numeric" placeholder="مثال: 4012" data-busin="${esc(it.duty)}" style="width:120px;font:inherit;padding:6px 9px;border-radius:9px;border:1px solid var(--nw-line);background:var(--nw-card);color:var(--nw-ink)">
