@@ -2574,9 +2574,34 @@ html.nw-ro [data-fnok]{pointer-events:none}
       `الموقع / Location: ${x.location||'-'}\n${x.mapUrl?'📍 '+x.mapUrl+'\n':''}السبب / Reason: ${x.reason||''}${x.reasonNote?' — '+x.reasonNote:''}\n`+
       `وقت الخروج / Departure: ${fmtDT(x.outAt)}\n${cap?'\nكابتن الحافلة المتعطلة / Broken bus captain:\n'+cap+'\n':''}\nأرسلها: ${x.by||auth.name||''}`;
   }
-  function supSendWa(x,iq){
+  /* إرسال البلاغ لسائق الإسناد: الرسالة + صورة النموذج.
+     واتساب ما يسمح نرفق صورة برابط محادثة مباشر — فالصورة تنرسل من «مشاركة» الجوال (نختار واتساب ثم الكابتن)، والرسالة تنكتب تحتها تلقائياً */
+  async function supSendWa(x,iq){
     const num=String(waNum(iq)).replace(/\D/g,''); if(!num){ alert('ما فيه رقم جوال للكابتن '+((DRV[iq]||[])[1]||iq)); return; }
-    waGo(num,supMsg(x),isMobile?'wa':undefined);
+    const msg=supMsg(x), nm=(DRV[iq]||[])[1]||x.d1Name||iq, show=window.waShow?waShow(num):num;
+    let c=null; try{ c=supCanvas(x,await supLogo()); c.toDataURL(); }catch(_){ try{ c=supCanvas(x,null); }catch(__){ c=null; } }
+    const blob=c?await new Promise(r=>c.toBlob(r,'image/png')):null;
+    const file=blob?new File([blob],'حافلة-إسناد_'+x.duty+'_'+x.date+'.png',{type:'image/png'}):null;
+    const canFile=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+    if(!file){ waGo(num,msg,isMobile?'wa':undefined); return; }
+    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0">📤 إرسال البلاغ للكابتن</h3><button class="bbtn sm" data-close>✕</button></div>
+      <div class="bnote" style="margin-top:0">👨‍✈️ <b>${esc(nm)}</b> · <b dir="ltr">${esc(show)}</b></div>
+      <img src="${URL.createObjectURL(blob)}" alt="" style="width:100%;max-height:38vh;object-fit:contain;border-radius:10px;border:1px solid var(--nw-line);background:#fff;margin:8px 0">
+      <div style="display:grid;gap:8px">
+        <button class="bbtn p" id="swImg" style="padding:12px">📷 الصورة + الرسالة${canFile?'':' (تحميل الصورة + فتح المحادثة)'}</button>
+        <button class="bbtn wa" id="swTxt" style="padding:12px">💬 الرسالة فقط (يفتح محادثة الكابتن مباشرة)</button>
+      </div>
+      <div class="s" style="margin-top:8px;line-height:1.7">${canFile?'بعد ما تضغط «الصورة + الرسالة» اختر <b>واتساب</b> ثم ابحث عن الكابتن — رقمه ينسخ تلقائياً عشان تلصقه في البحث.':'الصورة تنحمّل على جهازك، وتنفتح محادثة الكابتن بالرسالة — أرفق الصورة من 📎.'}</div>`);
+    m.firstElementChild.style.maxWidth='520px';
+    m.querySelector('#swTxt').onclick=()=>{ m.remove(); waGo(num,msg,isMobile?'wa':undefined); };
+    m.querySelector('#swImg').onclick=async()=>{
+      try{ navigator.clipboard&&navigator.clipboard.writeText(num.replace(/^966/,'0')); }catch(_){}
+      if(canFile){
+        try{ await navigator.share({files:[file],text:msg}); m.remove(); }
+        catch(e){ if(e&&e.name==='AbortError') return; alert('تعذّرت المشاركة — جرّب «الرسالة فقط» وأرفق الصورة يدوياً.'); }
+        return; }
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=file.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+      m.remove(); waGo(num,msg,isMobile?'wa':undefined); };
   }
   /* نموذج بلاغ الإسناد: صفحة كاملة (#supf) + مسودة محفوظة على الجهاز — لو طلع الموظف من البرنامج (واتساب/الخرائط) ورجع، يلقى البلاغ مثل ما تركه */
   const SUPF_K='nwSupForm', SUPF_IDS=['sBroken','sTrip','sLoc','sMap','sReason','sBreak','sReasonNote','sSup','sGar','sOut','sArr'];
