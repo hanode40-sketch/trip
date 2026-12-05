@@ -2681,7 +2681,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
      البلاغ يبقى «مهمة مفتوحة» حتى يُسجّل مصير الحافلة المتعطلة (أُصلحت / سُحبت / رجعت / تم التبديل). */
   let SUPS=[], SUP_OPEN=[], SUP_OK=true;
   const SUP_REASONS=['عطل ميكانيكي','عطل كهربائي','كفر / إطارات','تكييف','حرارة المحرك','حادث','أخرى'];
-  const SUP_FATES={fixed:'أُصلحت في الموقع',towed:'سُحبت (سطحة)',returned:'رجعت للكراج',swapped:'تم التبديل بحافلة الإسناد',other:'أخرى'};
+  const SUP_FATES={swapped:'تم التبديل بحافلة الإسناد',notswapped:'لم يتم التبديل',fixed:'أُصلحت في الموقع',towed:'سُحبت (سطحة)',returned:'رجعت للكراج',other:'أخرى'};   // الإغلاق الحين: تم التبديل / لم يتم — والباقي للبلاغات القديمة
+  const SUP_CLOSE=['swapped','notswapped'];
   const nowLocal=()=>{ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
   const fmtDT=v=>{ if(!v) return ''; const m=String(v).match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); return m?`${m[3]}/${m[2]} ${m[4]}:${m[5]}`:String(v); };
   const minsBetween=(a,b)=>{ const x=Date.parse(a), y=Date.parse(b); return isNaN(x)||isNaN(y)?null:Math.round((y-x)/60000); };
@@ -2874,7 +2875,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const m=modal(`<h3 style="margin:0 0 10px">✅ إغلاق بلاغ حافلة الإسناد — ${esc(x.duty)}</h3>
       <div class="bnote" style="margin-top:0">الحافلة المتعطلة <b>${esc(x.brokenBus)}</b> · الإسناد <b>${esc(x.supBus)}</b></div>
       <div class="xform">
-        <label class="full">مصير الحافلة المتعطلة <select id="cFate">${Object.entries(SUP_FATES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+        <label class="full">مصير الحافلة المتعطلة <select id="cFate">${SUP_CLOSE.map(k=>`<option value="${k}">${k==='swapped'?'🔁 ':'✋ '}${SUP_FATES[k]}</option>`).join('')}</select></label>
         <label>وقت وصول حافلة الإسناد للموقع <input id="cArr" type="datetime-local" value="${esc(x.arriveAt||nowLocal())}"></label>
         <label class="full">ملاحظة <input id="cNote" placeholder="مثلاً: الركاب انتقلوا لحافلة الإسناد، الحافلة المتعطلة في ورشة الشميسي"></label>
       </div><div id="cSw" class="bnote" style="display:none">🔁 عند الإغلاق يتغيّر <b>رقم الحافلة</b> في بطاقة الواجب تلقائياً من <b>${esc(x.brokenBus||'—')}</b> إلى حافلة الإسناد <b>${esc(x.supBus||'—')}</b>.</div><div id="cErr" class="bwarn" style="display:none"></div>
@@ -2883,7 +2884,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const sw=()=>{ q('#cSw').style.display=q('#cFate').value==='swapped'&&x.supBus?'':'none'; }; q('#cFate').onchange=sw; sw();
     q('#cOk').onclick=async()=>{ const f=q('#cFate').value, n=q('#cNote').value.trim(); if(f==='other'&&n.length<3){ q('#cErr').textContent='اكتب ملاحظة توضّح المصير'; q('#cErr').style.display=''; return; }
       q('#cOk').disabled=true;
-      try{ const j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,fateNote:n,arriveAt:q('#cArr').value,status:'closed'}});
+      try{ let j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,fateNote:n,arriveAt:q('#cArr').value,status:'closed'}});
+        if(j&&!j.ok&&j.error==='NEED_FATE'&&f==='notswapped') j=await auth.call('supportUpdate',{id:x.id,patch:{fate:'other',fateNote:'لم يتم التبديل'+(n?' — '+n:''),arriveAt:q('#cArr').value,status:'closed'}});   // سيرفر قديم
         // CLOSED = البلاغ انغلق قبل (غالباً من أول ضغطة والنت قطع قبل ما يوصل الرد، أو أغلقه موظف ثاني) — نعتبره تم
         const already=j&&!j.ok&&j.error==='CLOSED';
         if(!already&&(!j||!j.ok)) throw new Error((j&&j.error)||''); m.remove();
