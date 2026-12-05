@@ -1752,6 +1752,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <label>الكراج <select id="bGar"><option value="">كل الكراجات</option></select></label>
         <label class="bgrow" style="position:relative">بحث برقم الواجب أو الرحلة أو الحافلة <input type="search" id="bQ" autocomplete="off" placeholder="مثال: NW04 أو NW28-1-1 أو اسم الكابتن أو رقم الحافلة..."><div id="bSug" class="bsug" style="display:none"></div></label>
         <button class="bbtn" id="bRefresh">🔄 تحديث</button>
+ <button class="bbtn" id="bMon" style="display:none;border-color:#7c3aed" title="لوحة متابعة الورديات — للمشرف والمدير">👁 متابعة الورديات</button>
         <button class="bbtn" id="bDayXls" title="تقرير Excel لإرسال المسارات في التاريخ والكراج المختار">📊 تقرير اليوم</button>
         <details class="bmenu" id="bAdm"><summary class="bbtn">⚙️ إدارة ▾</summary><div class="bmenu-p">
           <button class="bbtn" id="bUpSched" style="display:none">📤 رفع الجدول</button>
@@ -2665,7 +2666,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     waGo(num,txt,isMobile?'wa':undefined);
   });
   $('bList').onclick=e=>{ const s=e.target.closest('[data-send]'), c=e.target.closest('[data-card]'); if(s) openSend(s.dataset.send,s.dataset.iq,'msg'); else if(c) openSend(c.dataset.card,c.dataset.iq,'card'); };
-  if(canUp){ $('bUpSched').style.display=''; $('bUpRoster').style.display=''; $('bXNew').style.display=''; }
+  if(canUp){ $('bMon').style.display=''; $('bUpSched').style.display=''; $('bUpRoster').style.display=''; $('bXNew').style.display=''; }
   /* ================= الرحلات الإضافية (المدير والمشرف) =================
      على رحلة مجدولة: نفس الخط والمحطات والأوقات — أو مسار خاص. تنحفظ في الشيت وتدخل الروستر، فتطلع هنا كواجب
      وتنحسب في إدارة السائقين وملف التحضير الشهري (الحافز حسب الخط) */
@@ -3153,6 +3154,51 @@ html.nw-ro [data-fnok]{pointer-events:none}
     loadDay();
   }
   $('bXNew').onclick=()=>openExtra(null,null);
+  /* ---- 👁 لوحة متابعة الورديات (المشرف/المدير): لكل وردية (السابقة · الحالية · الجاية)
+     📤 المسارات اللي عليها (رحلات الوردية اللي بعدها) · 🚌 التسكين والجداول (حسب الخروج من الكراج) · المداومين وأدوارهم · مين أرسل ---- */
+  async function monOpen(){
+    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">👁 متابعة الورديات</h3><span style="display:flex;gap:6px"><button class="bbtn sm" data-mref>🔄</button><button class="bbtn sm" data-close>✕</button></span></div><div id="monBody" class="bnote">جاري التحميل…</div>`);
+    m.firstElementChild.style.maxWidth='980px';
+    const run=async()=>{ const B=m.querySelector('#monBody'); B.innerHTML='جاري التحميل…';
+      try{
+        const cs=curShift(); if(!cs){ B.textContent='ما فيه ورديات معرّفة'; return; }
+        const pv=instAt(cs.w[0]-1), nx=instAt(cs.w[1]), SH=[pv,cs,nx].filter(Boolean);
+        const g=$('bGar').value, D0=iso(new Date(cs.w[0])), dates=[addDays(D0,-1),D0,addDays(D0,1),addDays(D0,2)];
+        const L=(await Promise.all(dates.map(d=>itemsFor(d).catch(()=>[])))).flat().filter(it=>!it.off&&gOk(it,g));
+        const sOf=(it,iq)=>(it.snt&&it.snt[it.duty+'|'+iq])||[];
+        const now=Date.now(), pct=(a,b)=>b?Math.round(a*100/b):100;
+        const bar=(a,b,late)=>`<div style="height:9px;border-radius:9px;background:rgba(100,116,139,.18);overflow:hidden;margin:4px 0"><i style="display:block;height:100%;width:${pct(a,b)}%;background:${a>=b?'#16a34a':late?'#dc2626':'#f59e0b'}"></i></div>`;
+        const card=X=>{
+          const R=L.filter(it=>{ const p=prepWin(it); return p&&p[0]===X.w[0]; }), Bs=L.filter(it=>{ const b=busShift(it); return b&&b.w[0]===X.w[0]; });
+          let dT=0,dS=0; const by={}; const miss=[];
+          R.forEach(it=>{ let ok=true; it.drivers.forEach(iq=>{ dT++; const m2=sOf(it,iq).filter(x=>x.kind==='مسار'); if(m2.length){ dS++; by[m2[0].by]=(by[m2[0].by]||0)+1; } else ok=false; }); if(!ok) miss.push(it); });
+          const bNeed=Bs.filter(it=>!it.bus0||it.drivers.some(iq=>!sOf(it,iq).some(x=>x.kind==='بطاقة')));
+          const ended=now>=X.w[1], isCur=X.w[0]===cs.w[0], nxt=instAt(X.w[1]);
+          const urg=miss.filter(it=>{ const d=depTs(it); return d>now&&d-now<URG_H*3600e3; }).length;
+          const lateR=ended&&miss.length, lateB=bNeed.filter(it=>exitTs(it)<=now).length;
+          const tag=isCur?'<span class="btag" style="background:#13274f;color:#fff">الحالية</span>':X.w[0]<cs.w[0]?'<span class="btag" style="background:#e2e8f0;color:#334155">السابقة</span>':'<span class="btag" style="background:#ede9fe;color:#5b21b6">الجاية</span>';
+          const f=t=>new Date(t).toTimeString().slice(0,5), dd=t=>{ const d=new Date(t); return pad(d.getDate())+'/'+pad(d.getMonth()+1); };
+          const staff=isCur&&ROLES&&ROLES.members&&ROLES.members.length?ROLES.members.map(x=>'<b>'+esc(x.n.split(' ')[0])+'</b> '+({route:'📤',bus:'🚌',both:'📤🚌'}[x.role]||'')).join(' · '):isCur?'<span class="s">ما فيه أحد مثبت دوامه</span>':'';
+          return `<div style="flex:1 1 280px;min-width:260px;border:1.5px solid ${lateR||lateB?'#dc2626':'var(--nw-line)'};border-radius:14px;padding:12px;background:var(--nw-card)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:18px">وردية ${esc(X.s.name)}</b>${tag}</div>
+            <div class="s">${dd(X.w[0])} · <bdi dir="ltr">${f(X.w[0])} – ${f(X.w[1])}</bdi></div>
+            ${staff?`<div style="margin-top:6px;font-size:13px">👥 ${staff}</div>`:''}
+            <div style="margin-top:10px;font-weight:700">📤 المسارات <span class="s">(رحلات ${esc(nxt?nxt.s.name:'')})</span></div>
+            ${bar(dS,dT,lateR)}<div style="display:flex;justify-content:space-between;font-size:13px"><span>${dS} من ${dT} كابتن</span><b style="color:${dS>=dT?'#16a34a':lateR?'#dc2626':'#b45309'}">${pct(dS,dT)}%</b></div>
+            ${lateR?`<div class="bno" style="margin-top:4px">🔴 ${miss.length} واجب ما انرسل والوردية انتهت</div>`:urg?`<div class="bno" style="margin-top:4px">🔴 ${urg} واجب باقي أقل من ${URG_H} ساعات على مغادرته</div>`:miss.length?`<div class="s" style="margin-top:4px">⏳ باقي ${miss.length} واجب</div>`:''}
+            ${Object.keys(by).length?`<div class="s" style="margin-top:4px">أرسل: ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([n,c])=>esc(String(n).split(' ')[0])+' ('+c+')').join('، ')}</div>`:''}
+            <div style="margin-top:10px;font-weight:700">🚌 التسكين والجداول <span class="s">(الخروج <bdi dir="ltr">${f(X.w[0]+BUS_PRE_H*3600e3)} – ${f(X.w[1]+BUS_PRE_H*3600e3-60e3)}</bdi>)</span></div>
+            ${bar(Bs.length-bNeed.length,Bs.length,lateB)}<div style="display:flex;justify-content:space-between;font-size:13px"><span>${Bs.length-bNeed.length} من ${Bs.length} واجب</span><b style="color:${!bNeed.length?'#16a34a':lateB?'#dc2626':'#b45309'}">${pct(Bs.length-bNeed.length,Bs.length)}%</b></div>
+            ${lateB?`<div class="bno" style="margin-top:4px">🔴 ${lateB} واجب خرج من الكراج وناقصه باص أو جدول</div>`:bNeed.length?`<div class="s" style="margin-top:4px">⏳ ناقص ${bNeed.length} واجب</div>`:''}
+            <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="bbtn sm" data-mgo="${esc(X.s.id)}" data-mt="route" data-md="${iso(new Date(nxt?nxt.w[0]:X.w[1]))}">📤 فتح المسارات</button><button class="bbtn sm" data-mgo="${esc(X.s.id)}" data-mt="bus" data-md="${iso(new Date(X.w[0]+BUS_PRE_H*3600e3))}">🚌 فتح الباصات</button></div></div>`; };
+        B.className=''; B.innerHTML=`<div class="bnote" style="margin:8px 0">${g?'كراج <b>'+esc(g)+'</b>':(GLIM()?'كراجاتك':'كل الكراجات')} · يتحدّث من السيرفر وقت الفتح — اضغط 🔄 للتحديث.</div><div style="display:flex;gap:10px;flex-wrap:wrap">${SH.map(card).join('')}</div>`;
+      }catch(e){ B.className='bwarn'; B.textContent='تعذّر التحميل: '+(e.message||e); } };
+    m.addEventListener('click',e=>{ if(e.target.closest('[data-mref]')) run();
+      const b=e.target.closest('[data-mgo]'); if(!b) return; m.remove(); SHF=b.dataset.mgo; TASK=b.dataset.mt; try{ localStorage.setItem('nwTripShf',SHF); localStorage.setItem('nwTripTask',TASK); }catch(_){}
+      if($('bDate').value!==b.dataset.md){ $('bDate').value=b.dataset.md; loadDay(); } else draw(); });
+    run();
+  }
+  $('bMon').onclick=monOpen;
   /* ---- 📊 تقرير اليوم: الإرسال لكل كابتن + ملخص الكراجات + الواجبات اللي ما تشتغل ---- */
   $('bDayXls').onclick=async()=>{
     if(!SCHED||!SCHED.length) return alert(L('ما فيه جدول رحلات مرفوع','No schedule uploaded'));
@@ -3210,8 +3256,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
       SUBS=(r&&r.subs)||[]; EXTRAS=(r&&r.extras)||[]; buildExtras();
       const T2D={}; (SCHED||[]).forEach(t=>T2D[nk(t.trip)]=t.duty);
       SUBS.forEach(x=>{ const du=DUTIES.find(d=>d.duty===T2D[nk(x.trip)]); if(!du) return; const e=ROSTER[nk(du.disp.trip)]; if(e){ const k=e.indexOf(x.orig); if(k>-1) e[k]=x.rep; } });
-      const B=(s2&&s2.ok&&s2.buses)||{};
-      return dayItems().map(it=>Object.assign(it,{bus0:(B[it.duty]||[])[0]||''}));
+      const B=(s2&&s2.ok&&s2.buses)||{}, SN={};
+      ((s2&&s2.ok&&s2.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SN[k]=SN[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
+      return dayItems().map(it=>Object.assign(it,{bus0:(B[it.duty]||[])[0]||'',snt:SN}));
     }finally{ $('bDate').value=SV.d; ({SCHED,META,DUTIES,ROSTER,SUBS,EXTRAS,EXD,BUSES}=SV); if(CUR){ pickSched(); buildDuties(); DUTIES=SV.DUTIES; } $('bGar').value=SV.gv; }
   }
   // صفحة كاملة لاختيار الواجب (كل الكراجات) — اليوم + أمس (رحلات أمس ممكن لسه في الطريق) — مهما كان تاريخ اللوحة
