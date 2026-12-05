@@ -1619,6 +1619,11 @@ applyUILang();
   .bshf button .n{display:inline-block;min-width:20px;margin-inline-start:5px;padding:0 6px;border-radius:999px;background:rgba(220,38,38,.12);color:#b91c1c;font-size:12px}
   .bshf button.on .n{background:rgba(255,255,255,.2);color:#fff}
   .bshf button .n.z{background:rgba(22,163,74,.12);color:#15803d}
+  .bwrap.rl-route [data-card],.bwrap.rl-route [data-busedit],.bwrap.rl-route [data-bussave],.bwrap.rl-route [data-busin]{opacity:.38}
+  .bwrap.rl-bus [data-send]{opacity:.38}
+  .brole{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f0f9ff;border:1px solid #bae6fd;color:#075985;font-size:14px;line-height:1.7}
+  .brole b.me{background:#075985;color:#fff;border-radius:8px;padding:1px 8px}
+  html[data-theme="dark"] .brole{background:#0c2a3d;border-color:#155e75;color:#bae6fd}
   @media(max-width:640px){ .bshf small{display:none} .bshf button{flex:1 1 auto;padding:8px 6px} }
   html[data-theme="dark"] .bshf{background:rgba(255,255,255,.06)} html[data-theme="dark"] .bshf button{color:#cbd5e1}
   .bchip{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--nw-line);background:var(--nw-card);color:var(--nw-ink);border-radius:999px;padding:6px 12px;cursor:pointer}
@@ -1952,6 +1957,35 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(key==='mine'){ const c=curShift(); return c?L.filter(it=>inMine(it,c)||carried(it,c)):L; }
     const x=SHIFTS_T.find(z=>z.id===key); return x?L.filter(it=>!!shInst(x,dlTs(it))):L; }
   async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_T=j.shifts.filter(x=>x.on!==0); try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} }
+  /* ---- أدوار الموظفين في الوردية (من إثبات الدوام): 📤 المسارات · 🚌 الباصات وجداول الرحلات — تناوب يومي ---- */
+  let ROLES=null, ROLE_OK=0;
+  const RL={route:'📤 إرسال المسارات',bus:'🚌 تسكين الباصات وجداول الرحلات',both:'📤 المسارات + 🚌 الباصات والجداول'};
+  async function loadRoles(first){ try{ const j=await auth.call('tripRoles',{garage:$('bGar').value||''}); if(!j||!j.ok) return;
+      const was=ROLES&&ROLES.me; ROLES=j; $('bWrap').classList.toggle('rl-route',j.me==='route'); $('bWrap').classList.toggle('rl-bus',j.me==='bus');
+      if((first||was!==j.me)&&j.me==='bus'&&FILTER==='miss') FILTER='bus'; draw(); }catch(_){} }
+  function roleBar(){
+    const R=ROLES; if(!R||!R.members||!R.members.length) return '';
+    const mate=R.members.filter(m=>m.role&&m.u!==String(auth.user&&auth.user.u||'').toLowerCase());
+    let t;
+    if(R.me==='both'&&R.members.length===1) t='👤 لحالك في وردية '+esc(R.shift||'')+' — عليك <b>المسارات</b> و<b>الباصات والجداول</b>';
+    else if(R.me&&R.me!=='both') t='👥 دورك اليوم: <b class="me">'+RL[R.me]+'</b>'+(mate.length?' · زميلك <b>'+mate.map(m=>esc(m.n.split(' ')[0])).join('، ')+'</b>: '+RL[mate[0].role]:'');
+    else t='👥 أدوار وردية '+esc(R.shift||'')+': '+R.members.map(m=>'<b>'+esc(m.n.split(' ')[0])+'</b> '+(RL[m.role]||'')).join(' · ');
+    return `<div class="brole"><span>${t}</span>${R.canSet&&R.members.length>=2?'<button class="bbtn sm" data-roles>⚙️ الأدوار</button>':''}</div>`;
+  }
+  function rolesModal(){
+    const R=ROLES; if(!R) return;
+    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0">👥 أدوار مسار الرحلة — وردية ${esc(R.shift||'')}</h3><button class="bbtn sm" data-close>✕</button></div>
+      <div class="bnote" style="margin-top:0">التوزيع تلقائي ويتناوب كل يوم بين الموظفين المداومين. تقدر تبدّل أدوار اليوم، أو تثبّت دور لموظف (مثلاً موظف جديد على المسارات دائماً).</div>
+      <div style="margin:10px 0">${R.members.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--nw-line)"><b dir="auto">${esc(x.n)}</b><span>${RL[x.role]||'—'}</span>
+        <select data-pf="${esc(x.u)}" style="font:inherit;padding:5px;border-radius:8px;border:1px solid var(--nw-line)"><option value="">تلقائي (تناوب)</option><option value="route" ${x.fixed==='route'?'selected':''}>📤 المسارات دائماً</option><option value="bus" ${x.fixed==='bus'?'selected':''}>🚌 الباصات دائماً</option></select></div>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bbtn" data-rswap>🔁 تبديل أدوار اليوم</button><button class="bbtn p" data-rsave>💾 حفظ الأدوار الثابتة</button></div>`);
+    m.firstElementChild.style.maxWidth='560px';
+    const go=async body=>{ m.querySelectorAll('button').forEach(b=>b.disabled=true); const j=await auth.call('tripRolesSet',Object.assign({garage:R.garage,date:R.date,shift:R.shift},body)).catch(()=>null);
+      if(j&&j.ok){ m.remove(); ROLES=null; loadRoles(); } else { alert('تعذّر الحفظ: '+((j&&j.error)||'')); m.querySelectorAll('button').forEach(b=>b.disabled=false); } };
+    m.querySelector('[data-rswap]').onclick=()=>go({swap:true});
+    m.querySelector('[data-rsave]').onclick=()=>{ const pref={}; m.querySelectorAll('[data-pf]').forEach(sl=>pref[sl.dataset.pf]=sl.value); go({pref}); };
+  }
+  const busNeed=it=>!it.off&&(!busOf(it)||it.drivers.some(iq=>!sentOf(it,iq).some(x=>x.kind==='بطاقة')));
   // ورديتي تشمل رحلات تاريخ ثاني (مثل وردية الليل: رحلات بكرة الفجر) — نعدّها ونعرض زر الانتقال
   const OTHER={}; 
   function otherDayHint(c){
@@ -1980,10 +2014,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const pct=drvN?Math.round(sentN/drvN*100):0;
     $('bPct').textContent=drvN?pct+'%':'—'; $('bBar').style.width=pct+'%'; $('bBar').style.background=pct>=95?'#16a34a':pct>=60?'#f59e0b':'#dc2626';
     const staleN=all.filter(staleOpen).length, supN=dayItems().filter(it=>supOf(it).some(x=>x.status!=='closed')).length;
-    const n={sup:supN,stale:staleN,miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
+    const n={bus:act.filter(busNeed).length,sup:supN,stale:staleN,miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
     const lateN=act.reduce((a,it)=>a+it.drivers.filter(iq=>timing(it,iq)==='late').length,0);
     $('bCnt').textContent=`${act.length} واجب · ${sentN} من ${drvN} كابتن وصلهم المسار`+(lateN?` · ${lateN} انرسل متأخر (أقل من ${LEAD_H} ساعات)`:'')+(all.length-act.length?` · ${all.length-act.length} واجب ما يشتغل/مو في الروستر`:'');
-    $('bChips').innerHTML=(supN?[['sup','🛠 إسناد مفتوح']]:[]).concat(staleN?[['stale','⚠️ تغيّر بعد الإرسال']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']]).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
+    $('bChips').innerHTML=(supN?[['sup','🛠 إسناد مفتوح']]:[]).concat(staleN?[['stale','⚠️ تغيّر بعد الإرسال']]:[]).concat(ROLES&&(ROLES.me==='bus'||ROLES.me==='both')?[['bus','🚌 باص/جدول ناقص']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']]).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
     const info=[];
     info.push(`<div class="bnote">📅 الجدول${META.__prev?' <b style="color:#b7791f">(السابق — هذا اليوم قبل بداية الجدول الجديد)</b>':''}: ${esc(META.valid||'—')}${META.by?' · رفعه '+esc(META.by)+' ('+esc(META.at)+')':''} · 📋 روستر ${esc($('bDate').value)}: ${ROSTER&&ROSTER.__n?ROSTER.__n+' رحلة'+(ROSTER.__by?' · رفعه '+esc(ROSTER.__by)+' ('+esc(ROSTER.__at)+')':''):'<b style="color:#dc2626">غير مرفوع</b>'}</div>`);
     if(SUP_OPEN.length){ const byD={}; SUP_OPEN.forEach(x=>{ (byD[x.date]=byD[x.date]||[]).push(x); });
@@ -2001,9 +2035,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(SHF==='mine'&&CS){ const cr=all.filter(it=>carried(it,CS)).length;
       if(cr) info.unshift(`<div class="bwarn" style="border-color:#dc2626">🔴 <b>${cr} واجب متأخر من الوردية السابقة</b> ما انرسل مساره — طالع أول القائمة، كمّله الحين.</div>`);
       const oh=otherDayHint(CS); if(oh) info.unshift(oh); }
+    const rb=roleBar(); if(rb) info.unshift(rb);
     $('bInfo').innerHTML=info.join('');
-    let L=(FILTER==='sup'?dayItems():all).filter(it=> FILTER==='sup'?supOf(it).length>0 : FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
-    if(FILTER==='miss'||FILTER==='over') L.sort((a,b)=>dlTs(a)-dlTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
+    let L=(FILTER==='sup'?dayItems():all).filter(it=> FILTER==='sup'?supOf(it).length>0 : FILTER==='bus'?busNeed(it) : FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
+    if(FILTER==='miss'||FILTER==='over'||FILTER==='bus') L.sort((a,b)=>dlTs(a)-dlTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q)||busHit(it,q));
     $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
   }
@@ -2477,10 +2512,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const now=new Date(); $('bDate').value=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
   // «ورديتي»: نفتح على تاريخ رحلات الوردية الجارية (غالباً اليوم) بدل بكرة
   if(SHF==='mine'){ const c=curShift(); if(c) $('bDate').value=iso(new Date(c.w[0]+LEAD_H*3600e3)); }
-  loadShiftsT();
+  loadShiftsT(); setTimeout(()=>loadRoles(true),1200);
   $('bDate').onchange=loadDay;
   document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{ $('bDate').value=addDays(iso(new Date()),+b.dataset.bd); loadDay(); });
-  $('bGar').onchange=draw;
+  $('bGar').onchange=()=>{ draw(); loadRoles(); };
   /* ---- بحث بقائمة منسدلة: رقم الواجب / رقم الرحلة / الكابتن ---- */
   let tm, SUG=[], SI=-1;
   function sugs(){
@@ -2514,6 +2549,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bQ').addEventListener('search',()=>{ if(!$('bQ').value){ $('bSug').style.display='none'; draw(); } });
   $('bRefresh').onclick=()=>{ loadSched(true).then(loadDay); };
   $('bChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
+  // مهمة الزميل: الأزرار باهتة — نسأل قبل ما يكمّل (للطوارئ)
+  $('bList').addEventListener('click',e=>{
+    const R=ROLES; if(!R||!R.me||R.me==='both'||Date.now()-ROLE_OK<10*60e3) return;
+    const t=R.me==='route'?e.target.closest('[data-card],[data-busedit],[data-bussave]'):e.target.closest('[data-send]'); if(!t) return;
+    const mate=(R.members||[]).find(m=>m.role&&m.role!==R.me), nm=mate?mate.n.split(' ')[0]:'زميلك';
+    if(confirm('هذي مهمة '+nm+' اليوم ('+RL[R.me==='route'?'bus':'route']+').\nتبي تكمّلها أنت؟')) ROLE_OK=Date.now(); else { e.stopImmediatePropagation(); e.preventDefault(); }
+  },true);
+  $('bInfo').addEventListener('click',e=>{ if(e.target.closest('[data-roles]')) rolesModal(); });
+  setInterval(()=>{ if(document.visibilityState==='visible') loadRoles(); },5*60e3);
   $('bShf').onclick=e=>{ const b=e.target.closest('[data-shf]'); if(!b) return; SHF=b.dataset.shf; try{ localStorage.setItem('nwTripShf',SHF); }catch(_){} draw(); };
   $('bInfo').addEventListener('click',e=>{ const b=e.target.closest('[data-shdate]'); if(!b) return; $('bDate').value=b.dataset.shdate; loadDay(); });
   $('bList').addEventListener('change',e=>{ const c=e.target.closest('[data-fnok]'); if(!c) return; c.disabled=true; if(c.checked) finesNote(c.dataset.fnok,c.dataset.duty); else finesUnnote(c.dataset.fnok,c.dataset.duty); });
