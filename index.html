@@ -1787,7 +1787,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // كراجات المرحّل: نقبل «كراج الشميسي» أو «الشميسي» أو بالإنجليزي — و«all» أو كراج غير معروف = كل الكراجات
   const GKNOWN=['الشميسي','الرياض','المدينة','تبوك','جازان','خميس مشيط','حائل','البشائر','بريدة'];
   let MYG=null; const myG=()=>MYG||(MYG=(auth.garages||(auth.user&&auth.user.g)||[]).map(g=>{ const x=String(g).replace(/كراج/g,'').trim(); return GKNOWN.includes(x)?x:(garOf(x)||''); }).filter(Boolean));
-  const isDisp=String(auth.role||'').replace(/\u0651/g,'').trim()==='مرحل';   // الدور مكتوب «مرحّل» بالشدة
+  const isDisp=String(auth.role||'').replace(/\u0651/g,'').trim()==='مرحل';
+  const gOk=(it,g)=>{ if(g) return it.garage===g; const l=GLIM(); return !l||l.includes(it.garage); };
+  const GLIM=()=>{ const r=String(auth.role||'').replace(/\u0651/g,'').trim(); if(r==='مدير'||r==='مدير تنفيذي') return null; const g=myG(); return g.length?g:null; };   // الدور مكتوب «مرحّل» بالشدة
   const canSwap=it=>canUp||(isDisp&&(!myG().length||myG().includes(it.garage)));   // المرحّل يبدّل في واجبات كراجه
   const BUS={ 'VIP':['#d4a017','#fef3c7','#92400e','VIP'], 'WHEELCHAIR':['#0ea5e9','#e0f2fe','#075985','كراسي متحركة'], 'STANDARD':['#94a3b8','#f1f5f9','#334155','عادي'] };
   const GAR=[[/shumays|shumais|yanbu|jeddah|makkah|mecca|الشميسي|جدة|مكة|ينبع/i,'الشميسي'],[/riyadh/i,'الرياض'],[/madinah|medina|rafha/i,'المدينة'],[/tabuk|haql/i,'تبوك'],[/jazan|jizan/i,'جازان'],[/khamis/i,'خميس مشيط'],[/hail/i,'حائل'],[/bashayer/i,'البشائر'],[/buraydah|qassim/i,'بريدة']];
@@ -1878,9 +1880,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const disp=(early&&dm!=null)?Object.assign({},d0,{dt:hhmm(dm-early[1]),dtOrig:d0.dt}):d0;   // خروج أبكر من وقت الجدول
       return { duty:k, disp, trips, garage:garOf(d0.disp)||garOf(d0.fr), bus:d0.bus, days:d0.days };
     }).sort((a,b)=>dispSort(a)-dispSort(b));
-    const gs=[...new Set(DUTIES.map(d=>d.garage).filter(Boolean))], sel=$('bGar'), v=sel.value;
-    sel.innerHTML='<option value="">كل الكراجات</option>'+gs.map(g=>`<option value="${g}"${g===v?' selected':''}>${g}</option>`).join('');
-    if(!v && !sel.dataset.init){ sel.dataset.init=1; const mine=(auth.garages||[]).map(gN).filter(g=>gs.includes(g)); if(mine.length===1) sel.value=mine[0]; }
+    let gs=[...new Set(DUTIES.map(d=>d.garage).filter(Boolean))], sel=$('bGar'), v=sel.value;
+    // الموظف المحدد له كراج (أو كراجات) يشوف كراجه بس — «كل الكراجات» للمدير ومن ما له كراج محدد
+    const lim=GLIM();
+    if(lim){ gs=lim; if(v&&!lim.includes(v)) v=''; }
+    sel.innerHTML=(lim&&lim.length===1?'':'<option value="">'+(lim?'كل كراجاتي':'كل الكراجات')+'</option>')+gs.map(g=>`<option value="${g}"${g===v?' selected':''}>${g}</option>`).join('');
+    if(lim&&lim.length===1){ sel.value=lim[0]; sel.disabled=true; }
+    else if(!v && !sel.dataset.init){ sel.dataset.init=1; const mine=(auth.garages||[]).map(gN).filter(g=>gs.includes(g)); if(mine.length===1) sel.value=mine[0]; }
   }
   // ترتيب الواجبات بوقت الخروج من الكراج (الخروج قبل منتصف الليل لرحلة بعده = أول اليوم)
   function dispSort(d){ const dt=mins(d.disp.dt), t0=mins(d.disp.t0); if(dt==null) return t0||0; return dt>t0? dt-1440 : dt; }
@@ -2035,7 +2041,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       $('bInfo').innerHTML=''; $('bChips').innerHTML=''; $('bPct').textContent='—'; $('bBar').style.width='0'; $('bCnt').textContent=''; return;
     }
     const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase();
-    const all0=dayItems().filter(it=>!g||it.garage===g), CS=curShift();
+    const all0=dayItems().filter(it=>gOk(it,g)), CS=curShift();
     const all=shiftView(all0);
     // أزرار الورديات
     const nLeft=L0=>L0.filter(it=>!it.off&&!dutyDone(it)).length;
@@ -2566,7 +2572,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function sugs(){
     const q=$('bQ').value.trim().toLowerCase(), box=$('bSug'); SI=-1;
     if(!q||!DUTIES.length){ box.style.display='none'; return; }
-    const g=$('bGar').value, items=dayItems().filter(it=>!g||it.garage===g);
+    const g=$('bGar').value, items=dayItems().filter(it=>gOk(it,g));
     SUG=[];
     items.forEach(it=>{
       const dm=it.duty.toLowerCase().includes(q), tm_=it.trips.filter(t=>t.trip.toLowerCase().includes(q));
@@ -3125,7 +3131,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bDayXls').onclick=async()=>{
     if(!SCHED||!SCHED.length) return alert(L('ما فيه جدول رحلات مرفوع','No schedule uploaded'));
     const b=$('bDayXls'), o=b.textContent; b.disabled=true; b.textContent='⏳';
-    try{ await exceljs(); const D=$('bDate').value, g=$('bGar').value, all=dayItems().filter(it=>!g||it.garage===g);
+    try{ await exceljs(); const D=$('bDate').value, g=$('bGar').value, all=dayItems().filter(it=>gOk(it,g));
       const wb=new ExcelJS.Workbook();
       const head=(ws,cols)=>{ ws.views=[{rightToLeft:UI_LANG!=='en',state:'frozen',ySplit:1}]; ws.columns=cols.map(c=>({header:c[0],key:c[1],width:c[2]||14}));
         ws.getRow(1).eachCell(c=>{ c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F3F7A'}}; c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; }); };
@@ -3212,7 +3218,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const show=()=>{ const v=q.value.trim().toLowerCase(), g=gs.value;
       box.innerHTML=DAYS.filter(d=>!DF||d.date===DF).map(d=>{
         if(!d.items) return `<div class="sp-sec"><h3>📅 ${dd(d.date)} <span class="s">· ${d.tag}</span></h3><div class="bmsg">${d.err?esc(d.err):L('جاري التحميل...','Loading...')}</div></div>`;
-        const R=d.items.filter(it=>(!g||it.garage===g)&&(!v||txt(it).includes(v)));
+        const R=d.items.filter(it=>gOk(it,g)&&(!v||txt(it).includes(v)));
         return `<div class="sp-sec"><h3>📅 ${dd(d.date)} <span class="s">· ${d.tag} · ${R.length} ${L('واجب','duties')}</span></h3>${R.length?`<div class="sp-g">${R.map(it=>card(it,d.date)).join('')}</div>`:`<div class="bmsg">ما فيه واجب بهذا البحث</div>`}</div>`; }).join(''); };
     q.oninput=show; gs.onchange=show;
     m.querySelector('#spD').onclick=e=>{ const b=e.target.closest('[data-d]'); if(!b) return; DF=b.dataset.d; m.querySelectorAll('#spD button').forEach(x=>x.classList.toggle('on',x===b)); show(); };
