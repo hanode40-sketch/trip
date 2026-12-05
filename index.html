@@ -2993,28 +2993,27 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return dayItems().map(it=>Object.assign(it,{bus0:(B[it.duty]||[])[0]||''}));
     }finally{ $('bDate').value=SV.d; ({SCHED,META,DUTIES,ROSTER,SUBS,EXTRAS,EXD,BUSES}=SV); if(CUR){ pickSched(); buildDuties(); DUTIES=SV.DUTIES; } $('bGar').value=SV.gv; }
   }
-  // صفحة كاملة لاختيار الواجب (كل الكراجات) — يوم اللوحة + 3 أيام قبله (رحلات ممكن لسه في الطريق)
+  // صفحة كاملة لاختيار الواجب (كل الكراجات) — اليوم + أمس (رحلات أمس ممكن لسه في الطريق) — مهما كان تاريخ اللوحة
   function supPicker(){
     const gN=g=>UI_LANG==='en'&&GAR_EN[g]?GAR_EN[g]:g;
-    const D0=$('bDate').value, PREV=[1,2,3].map(k=>addDays(D0,-k)), D1=PREV[0], dd=d=>d.split('-').reverse().join('/');   // يوم اللوحة + 3 أيام قبله
+    const BD=$('bDate').value, D0=iso(new Date()), D1=addDays(D0,-1), dd=d=>d.split('-').reverse().join('/');   // اليوم (مو تاريخ اللوحة) + أمس
     const B=it=>it.bus0!=null?it.bus0:busOf(it);
-    const PTAG=[L('اليوم اللي قبله','Previous day'),L('قبل يومين','2 days before'),L('قبل 3 أيام','3 days before')];
-    const DAYS=[{date:D0,items:dayItems().filter(it=>!it.off||busOf(it)),tag:L('يوم اللوحة','Board day')}].concat(PREV.map((d,k)=>({date:d,items:null,tag:PTAG[k]})));
+    const DAYS=[{date:D0,tag:L('اليوم','Today')},{date:D1,tag:L('أمس','Yesterday')}].map(d=>Object.assign(d,{items:d.date===BD?dayItems().filter(it=>!it.off||busOf(it)):null}));
     const m=$('supPage'); $('bWrap').classList.add('rep'); SUP_AFTER=null; window.scrollTo(0,0);
     m.innerHTML=`<div class="rp sp">
-      <div class="sp-top"><div><h2>🛠 حافلة إسناد — اختر الواجب</h2><div class="s">اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم <b>${dd(D0)}</b> و3 أيام قبله (من <b>${dd(PREV[2])}</b>)</div></div>
+      <div class="sp-top"><div><h2>🛠 حافلة إسناد — اختر الواجب</h2><div class="s">اختر الواجب اللي تعطّلت حافلته — كل الكراجات، لليوم <b>${dd(D0)}</b> وأمس <b>${dd(D1)}</b></div></div>
         <button class="bbtn" id="spBack">→ رجوع للوحة الإرسال</button></div>
       <div class="sp-bar">
         <div class="sp-q"><span>🔍</span><input id="spQ" type="search" placeholder="رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن" autocomplete="off"></div>
         <select id="spG"><option value="">${L('كل الكراجات','All depots')}</option></select>
-        <div class="sp-seg" id="spD"><button data-d="" class="on">${L('الكل','All')}</button>${DAYS.map(d=>`<button data-d="${d.date}">${dd(d.date).slice(0,5)}</button>`).join('')}</div>
+        <div class="sp-seg" id="spD"><button data-d="" class="on">${L('اليومين','Both days')}</button>${DAYS.map(d=>`<button data-d="${d.date}">${d.tag} ${dd(d.date).slice(0,5)}</button>`).join('')}</div>
       </div>
       <div id="spL"></div></div>`;
     const q=m.querySelector('#spQ'), gs=m.querySelector('#spG'), box=m.querySelector('#spL'); let DF='';
     const txt=it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),B(it),(it.drivers||[]).map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase();
     const fillG=()=>{ const v=gs.value, G=[...new Set(DAYS.flatMap(d=>(d.items||[]).map(it=>it.garage)).filter(Boolean))].sort();
       gs.innerHTML=`<option value="">${L('كل الكراجات','All depots')}</option>`+G.map(g=>`<option value="${esc(g)}"${g===v?' selected':''}>${esc(gN(g))}</option>`).join(''); };
-    const card=(it,date)=>{ const op=(date===D0?supOf(it):SUP_OPEN.filter(x=>x.duty===it.duty&&x.date===date)).some(x=>x.status!=='closed'), b=B(it), f=it.trips[0], l=it.trips[it.trips.length-1];
+    const card=(it,date)=>{ const op=(date===BD?supOf(it):SUP_OPEN.filter(x=>x.duty===it.duty&&x.date===date)).some(x=>x.status!=='closed'), b=B(it), f=it.trips[0], l=it.trips[it.trips.length-1];
       return `<button type="button" class="sp-c${op?' op':''}" data-spick="${esc(it.duty)}" data-sdate="${esc(date)}">
         <div class="sp-h"><b class="sp-d">${esc(it.duty)}</b>${b?`<span class="sp-b">🚌 ${esc(b)}</span>`:`<span class="sp-b none">${L('بدون رقم حافلة','No bus no.')}</span>`}</div>
         <div class="sp-r">${esc(f.fr)} <span class="s">←</span> ${esc(l.to)}</div>
@@ -3029,7 +3028,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     q.oninput=show; gs.onchange=show;
     m.querySelector('#spD').onclick=e=>{ const b=e.target.closest('[data-d]'); if(!b) return; DF=b.dataset.d; m.querySelectorAll('#spD button').forEach(x=>x.classList.toggle('on',x===b)); show(); };
     fillG(); show(); setTimeout(()=>q.focus(),50);
-    DAYS.slice(1).forEach(D=>itemsFor(D.date).then(L1=>{ D.items=L1.filter(it=>!it.off||it.bus0); }).catch(e=>{ D.items=null; D.err=L('تعذّر تحميل اليوم: ','Could not load the day: ')+(e.message||''); })
+    DAYS.filter(D=>!D.items).forEach(D=>itemsFor(D.date).then(L1=>{ D.items=L1.filter(it=>!it.off||it.bus0); }).catch(e=>{ D.items=null; D.err=L('تعذّر تحميل اليوم: ','Could not load the day: ')+(e.message||''); })
       .then(()=>{ if(m.contains(box)){ fillG(); show(); } }));
     const back=()=>{ history.replaceState(null,'',location.pathname+location.search); repHash(); };
     m.querySelector('#spBack').onclick=back;
