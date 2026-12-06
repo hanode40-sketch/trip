@@ -1888,6 +1888,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     sel.innerHTML=(lim&&lim.length===1?'':'<option value="">'+(lim?'كل كراجاتي':'كل الكراجات')+'</option>')+gs.map(g=>`<option value="${g}"${g===v?' selected':''}>${g}</option>`).join('');
     if(lim&&lim.length===1){ sel.value=lim[0]; sel.disabled=true; }
     else if(!v && !sel.dataset.init){ sel.dataset.init=1; const mine=(auth.garages||[]).map(gN).filter(g=>gs.includes(g)); if(mine.length===1) sel.value=mine[0]; }
+    applyShifts();
   }
   // ترتيب الواجبات بوقت الخروج من الكراج (الخروج قبل منتصف الليل لرحلة بعده = أول اليوم)
   function dispSort(d){ const dt=mins(d.disp.dt), t0=mins(d.disp.t0); if(dt==null) return t0||0; return dt>t0? dt-1440 : dt; }
@@ -1969,7 +1970,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* ---- تقسيم الإرسال على الورديات: كل وردية تجهّز رحلات الوردية اللي بعدها (A ← رحلات B · B ← C · C ← A بكرة)
      الورديات من النظام (صفحة إثبات الدوام) — «ورديتي» = الوردية الجارية + المتأخر من الورديات السابقة (آخر 24 ساعة) ---- */
   let SHIFTS_T=[{id:'s1',name:'A',start:'00:00',end:'08:00'},{id:'s2',name:'B',start:'08:00',end:'16:00'},{id:'s3',name:'C',start:'16:00',end:'00:00'}];
-  try{ const c=JSON.parse(localStorage.getItem('sh_shifts1')||'null'); if(Array.isArray(c)&&c.length) SHIFTS_T=c.filter(x=>x.on!==0); }catch(_){}
+  let SHIFTS_ALL=SHIFTS_T.slice();
+  try{ const c=JSON.parse(localStorage.getItem('sh_shifts1')||'null'); if(Array.isArray(c)&&c.length) SHIFTS_ALL=c.filter(x=>x.on!==0); }catch(_){}
+  // الوردية المحددة لكراجات معيّنة (مثل D لخميس مشيط) تنحسب بس في لوحة ذاك الكراج
+  function applyShifts(){
+    const sel=$('bGar')&&$('bGar').value, keys=(sel?[sel]:(GLIM()||[])).map(gN);
+    const L=SHIFTS_ALL.filter(x=>x.on!==0&&(!x.g||!x.g.length||x.g.map(gN).some(g=>keys.includes(g))));
+    SHIFTS_T=L.length?L:SHIFTS_ALL.filter(x=>!x.g||!x.g.length);
+    for(const k in PREP) delete PREP[k];
+  }
   let SHF='mine'; try{ SHF=localStorage.getItem('nwTripShf')??'mine'; }catch(_){}
   const hmM=x=>{ const p=String(x).split(':'); return (+p[0]||0)*60+(+p[1]||0); };
   function shInst(sh,t){ const d=new Date(t), base=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(), a=hmM(sh.start), dur=((hmM(sh.end)-a+1440)%1440||1440)*60e3;
@@ -1978,7 +1987,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // الوردية اللي فيها وقت t (أحدث بداية) — و«وردية التجهيز» للرحلة = الوردية اللي قبل وردية مغادرتها
   function instAt(t){ let best=null; SHIFTS_T.forEach(x=>{ const w=shInst(x,t); if(w&&(!best||w[0]>best.w[0])) best={s:x,w}; }); return best; }
   const PREP={};
-  function prepWin(it){ const d=depTs(it); if(isNaN(d)) return null; const k=d+'|'+SHIFTS_T.length; if(k in PREP) return PREP[k];
+  function prepWin(it){ const d=depTs(it); if(isNaN(d)) return null; const k=d+'|'+SHIFTS_T.map(x=>x.id).join(','); if(k in PREP) return PREP[k];
     const dep=instAt(d), pr=dep?instAt(dep.w[0]-1):null; return PREP[k]=pr?[pr.w[0],pr.w[1],pr.s.id]:null; }
   const nextOf=c=>instAt(c.w[1]);
   // مهمتين في «ورديتي»: 📤 المسارات = رحلات الوردية اللي بعدك · 🚌 الباصات وجداول الرحلات = رحلات ورديتك نفسها
@@ -1993,7 +2002,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function shiftView(L,key){ key=key===undefined?SHF:key; if(!key) return L;
     if(key==='mine'){ const c=curShift(); return c?L.filter(it=>inMine(it,c)||carried(it,c)):L; }
     const x=SHIFTS_T.find(z=>z.id===key); return x?L.filter(it=>{ if(TASK==='bus'){ const b=busShift(it); return !!b&&b.s.id===x.id; } const p=prepWin(it); return p&&p[2]===x.id; }):L; }
-  async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_T=j.shifts.filter(x=>x.on!==0); for(const k in PREP) delete PREP[k]; try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} }
+  async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_ALL=j.shifts.filter(x=>x.on!==0); applyShifts(); try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} }
   /* ---- أدوار الموظفين في الوردية (من إثبات الدوام): 📤 المسارات · 🚌 الباصات وجداول الرحلات — تناوب يومي ---- */
   let ROLES=null, ROLE_OK=0;
   const RL={route:'📤 إرسال المسارات',bus:'🚌 تسكين الباصات وجداول الرحلات',both:'📤 المسارات + 🚌 الباصات والجداول'};
@@ -2575,7 +2584,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   loadShiftsT(); setTimeout(()=>loadRoles(true),1200);
   $('bDate').onchange=loadDay;
   document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{ $('bDate').value=addDays(iso(new Date()),+b.dataset.bd); loadDay(); });
-  $('bGar').onchange=()=>{ draw(); loadRoles(); };
+  $('bGar').onchange=()=>{ applyShifts(); draw(); loadRoles(); };
   /* ---- بحث بقائمة منسدلة: رقم الواجب / رقم الرحلة / الكابتن ---- */
   let tm, SUG=[], SI=-1;
   function sugs(){
