@@ -1973,10 +1973,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   let SHIFTS_ALL=SHIFTS_T.slice();
   try{ const c=JSON.parse(localStorage.getItem('sh_shifts1')||'null'); if(Array.isArray(c)&&c.length) SHIFTS_ALL=c.filter(x=>x.on!==0); }catch(_){}
   // الوردية المحددة لكراجات معيّنة (مثل D لخميس مشيط) تنحسب بس في لوحة ذاك الكراج
+  // ورديات الكراج (الخاصة لو موجودة وإلا العامة) — ومسؤولية مسار الرحلة على الأساسية بس، وكل أساسية تمتد لين تبدأ الأساسية اللي بعدها
   function applyShifts(){
-    const sel=$('bGar')&&$('bGar').value, keys=(sel?[sel]:(GLIM()||[])).map(gN);
-    const L=SHIFTS_ALL.filter(x=>x.on!==0&&(!x.g||!x.g.length||x.g.map(gN).some(g=>keys.includes(g))));
-    SHIFTS_T=L.length?L:SHIFTS_ALL.filter(x=>!x.g||!x.g.length);
+    const sel=$('bGar')&&$('bGar').value, keys=(sel?[sel]:(GLIM()||[])).map(gN), on=SHIFTS_ALL.filter(x=>x.on!==0);
+    const gen=on.filter(x=>!x.g||!x.g.length), own=keys.length===1?on.filter(x=>x.g&&x.g.length&&x.g.map(gN).includes(keys[0])):[];
+    let L=own.length?own:gen; const main=L.filter(x=>!x.sup); if(main.length) L=main;
+    L=L.slice().sort((a,b)=>hmM(a.start)-hmM(b.start));
+    SHIFTS_T=L.map((x,i)=>Object.assign({},x,{end:L.length>1?L[(i+1)%L.length].start:x.end}));
     for(const k in PREP) delete PREP[k];
   }
   let SHF='mine'; try{ SHF=localStorage.getItem('nwTripShf')??'mine'; }catch(_){}
