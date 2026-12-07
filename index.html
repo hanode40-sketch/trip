@@ -1798,7 +1798,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const gN=g=>String(g||'').replace(/كراج/g,'').trim();
   const NODISP=s=>/no dispatch/i.test(s||'');
 
-  let SCHED=null, META={}, DUTIES=[], ROSTER=null, SENT={}, BUSES={}, SUBS=[], FILTER='miss', LOADING=0, EXTRAS=[], EXD=[];
+  let SCHED=null, META={}, DUTIES=[], ROSTER=null, SENT={}, BUSES={}, MATES={}, SUBS=[], FILTER='miss', LOADING=0, EXTRAS=[], EXD=[];
   const REASONS=['رفض الرحلة','مريض','غياب','ظرف طارئ','تأخر','أخرى'];
   const LEAD_H=6;    // احتياطي: لو ما فيه وردية تغطي وقت المغادرة — الموعد = المغادرة − 6 ساعات
   const URG_H=5;     // 🔴 تنبيه: باقي أقل من 5 ساعات على المغادرة وما انرسل المسار
@@ -1911,7 +1911,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         if(e){ const i=e.indexOf(x.orig); if(i>-1) e[i]=x.rep; } });
       ROSTER.__n=((r&&r.rows)||[]).length; ROSTER.__by=r&&r.by; ROSTER.__at=r&&r.at;
       SENT={}; ((s&&s.ok&&s.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SENT[k]=SENT[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
-      BUSES=(s&&s.ok&&s.buses)||{};
+      BUSES=(s&&s.ok&&s.buses)||{}; MATES=(s&&s.ok&&s.mates)||{};
       await loadSupports(date); if(my!==LOADING) return;
       $('bSupNew').style.display=SUP_OK?'':'none'; if(!REP_DONE){ REP_DONE=1; repHash(); }
     }catch(e){ if(my===LOADING) $('bList').innerHTML='<div class="bmsg">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
@@ -2149,7 +2149,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return {trip:x.trip,duty:x.duty,disp:x.disp||'',dt:x.dt||'',fr:x.fr,t0:x.t0,to:x.to,t1:x.t1||'',reason:x.reason||'',stops:(x.stops||[]).map(s=>[s[0],s[1]||'',s[2]||''])}; };
   async function viewCard(duty){
     const it=dayItems().find(x=>x.duty===duty); if(!it) return;
-    const P=it.drivers.map(x=>{ const d=DRV[x]||[]; return d.length?{name:d[1],iqama:d[0],mobile:d[3]}:{name:'',iqama:x,mobile:''}; });
+    const P=cardPeople(it);
     const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🖼️ ${esc(it.duty)} · ${esc(it.date)}</h3><button class="bbtn sm" data-close>✕</button></div>
       ${busOf(it)?'':'<div class="bwarn" style="margin:0 0 10px">⚠️ رقم الحافلة ما تعيّن بعد — جدول الرحلة يطلع بدون رقم حافلة</div>'}
       <div id="cvBox" class="bmsg">جاري تجهيز جدول الرحلة...</div>
@@ -2170,6 +2170,40 @@ html.nw-ro [data-fnok]{pointer-events:none}
     catch(e){ alert(L('ما انلغى: ','Not cancelled: ')+(e.message||e)); }
   }
   const busOf=it=>{ const b=BUSES[it.duty]; return b&&b[0]?b[0]:''; };
+  // 👥 سائق ثاني (تدريب / نقل) لواجب بسائق واحد — يظهر في جدول الرحلة بس (ما ينرسل له مسار ولا ينحسب في الروستر)
+  const mateOf=it=>it.drivers.length===1?MATES[it.duty]||null:null;
+  const MATE_EN={'تدريب':'TRAINING','نقل':'TRANSFER'};
+  function cardPeople(it){ const P=it.drivers.map(x=>{ const d=DRV[x]||[]; return d.length?{name:d[1],iqama:d[0],mobile:d[3]}:{name:'',iqama:x,mobile:''}; });
+    const m=mateOf(it); if(m&&!P[1]){ const d=DRV[m[0]]||[]; P[1]={name:(d[1]||m[1]||'')+' ('+(MATE_EN[m[2]]||'TRAINING')+')',iqama:m[0],mobile:d[3]||''}; }
+    return P; }
+  function mateRow(it){ if(it.drivers.length!==1||it.off) return ''; const m=mateOf(it);
+    return `<div class="bdrv" style="justify-content:flex-start;margin-top:6px"><span class="s" style="font-weight:700">👥 سائق ثاني:</span>`+(m
+      ?`<b dir="auto">${esc((DRV[m[0]]||[])[1]||m[1])}</b> <span class="btag" style="background:${m[2]==='نقل'?'#e0f2fe;color:#075985':'#fef3c7;color:#92400e'}">${m[2]==='نقل'?'🔄 نقل':'🎓 تدريب'}</span> <span class="s">${esc(m[0])} · يظهر في جدول الرحلة</span> <button class="bbtn sm" data-mate="${esc(it.duty)}">تغيير</button>`
+      :`<button class="bbtn sm" data-mate="${esc(it.duty)}">➕ إضافة سائق ثاني (تدريب / نقل)</button>`)+`</div>`; }
+  function mateModal(duty){
+    const it=dayItems().find(x=>x.duty===duty); if(!it) return; const m=mateOf(it);
+    const md=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0">👥 سائق ثاني — ${esc(it.duty)}</h3><button class="bbtn sm" data-close>✕</button></div>
+      <div class="bnote" style="margin-top:0">للواجب اللي ينفّذه سائق واحد: سائق مرافق <b>للتدريب</b> أو <b>للنقل</b>. يظهر اسمه في <b>جدول الرحلة</b> بس — ما ينرسل له مسار ولا ينحسب في الروستر.</div>
+      <label class="bnote" style="display:block;margin:10px 0 4px;font-weight:700">السائق</label>
+      <input id="mtQ" list="mtDl" autocomplete="off" placeholder="اسم السائق أو رقم الإقامة" style="width:100%;box-sizing:border-box" value="${m?esc(((DRV[m[0]]||[])[1]||m[1])+' — '+m[0]):''}"><datalist id="mtDl"></datalist>
+      <label class="bnote" style="display:block;margin:10px 0 4px;font-weight:700">النوع</label>
+      <div style="display:flex;gap:8px"><label class="bbtn" style="flex:1;justify-content:center"><input type="radio" name="mtK" value="تدريب" ${!m||m[2]!=='نقل'?'checked':''}> 🎓 تدريب</label><label class="bbtn" style="flex:1;justify-content:center"><input type="radio" name="mtK" value="نقل" ${m&&m[2]==='نقل'?'checked':''}> 🔄 نقل</label></div>
+      <div id="mtErr" class="bno" style="display:none;margin-top:8px"></div>
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px">${m?'<button class="bbtn" id="mtDel" style="color:#b91c1c">🗑 إزالة</button>':'<span></span>'}<span style="display:flex;gap:8px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn p" id="mtOk">💾 حفظ</button></span></div>`);
+    md.firstElementChild.style.maxWidth='520px';
+    const q=md.querySelector('#mtQ');
+    q.addEventListener('input',()=>{ const v=q.value.trim().toLowerCase(); if(v.length<2){ md.querySelector('#mtDl').innerHTML=''; return; }
+      md.querySelector('#mtDl').innerHTML=Object.values(DRV).filter(r=>(r[1]+' '+r[0]).toLowerCase().includes(v)).slice(0,30).map(r=>`<option value="${esc(r[1]+' — '+r[0])}">`).join(''); });
+    const go=async(iq,name,kind)=>{ md.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{ const j=await auth.call('routeMate',{date:it.date,duty:it.duty,iqama:iq,name,kind}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR');
+        if(j.mate) MATES[it.duty]=j.mate; else delete MATES[it.duty]; md.remove(); draw(); }
+      catch(e){ const er=md.querySelector('#mtErr'); er.textContent='ما انحفظ: '+(e.message||e); er.style.display=''; md.querySelectorAll('button').forEach(b=>b.disabled=false); } };
+    md.querySelector('#mtOk').onclick=()=>{ const v=q.value.trim(), iq=(v.match(/(\d{6,})\s*$/)||[])[1], er=md.querySelector('#mtErr');
+      if(!iq){ er.textContent='اختر السائق من القائمة (الاسم — رقم الإقامة)'; er.style.display=''; return; }
+      if(it.drivers.includes(iq)){ er.textContent='هذا هو سائق الواجب نفسه'; er.style.display=''; return; }
+      go(iq,(DRV[iq]||[])[1]||v.replace(/\s*—\s*\d+\s*$/,''),md.querySelector('[name=mtK]:checked').value); };
+    const del=md.querySelector('#mtDel'); if(del) del.onclick=()=>{ if(confirm('إزالة السائق الثاني من جدول الرحلة؟')) go('','',''); };
+  }
   // البحث برقم الحافلة المسجّلة على الواجب (أو رقم لوحتها)
   const busHit=(it,q)=>{ const b=busOf(it); if(!b||!q) return false; const P=(BUS_DATA.find(x=>x[0]===b)||[])[1]||''; return b.toLowerCase().includes(q)||(!!P&&P.toLowerCase().includes(q)); };
   const busFull=it=>{ const no=busOf(it), x=no&&BUSL.find(r=>r[0]===no); return x&&x[1]?no+' / '+x[1]:no; };   // "4012 / 3893" = رقم الحافلة / رقم اللوحة
@@ -2229,7 +2263,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
     return `<div class="bduty${dutyDone(it)?' done':''}${it.off?' off':''}" style="--bc:${B[0]}"><div class="bdh"><div><span class="t">${esc(it.duty)}</span><span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span>${it.trips.length>1?`<span class="btag" style="background:#ede9fe;color:#5b21b6">${it.trips.length} رحلات</span>`:''}</div>
-      <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':`<br>⏰ إرسال المسار قبل ${fmtTs(dlTs(it))}`}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
+      <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':`<br>⏰ إرسال المسار قبل ${fmtTs(dlTs(it))}`}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${mateRow(it)}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
   }
 
   /* ---------- الرسالة ---------- */
@@ -2371,7 +2405,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const it=dayItems().find(x=>x.duty===duty); if(!it) return;
     const r=DRV[iq]||[];
     let lang=langPref[iq]||langOf(iq);
-    const mk=l=>{ if(kind==='card'){ const P=it.drivers.map(x=>{ const d=DRV[x]||[]; return d.length?{name:d[1],iqama:d[0],mobile:d[3]}:null; });
+    const mk=l=>{ if(kind==='card'){ const P=cardPeople(it);
         const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it)}))||'';
         return (ML[l]||ML.en).card(r[1]||'',it.duty,dateTxt(it.date,l),link); } return compose(it,iq,l); };
     let text;
@@ -2622,6 +2656,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bQ').addEventListener('search',()=>{ if(!$('bQ').value){ $('bSug').style.display='none'; draw(); } });
   $('bRefresh').onclick=()=>{ loadSched(true).then(loadDay); };
   $('bChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
+  $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-mate]'); if(b) mateModal(b.dataset.mate); });
   // مهمة وردية جاية (مو ورديتك): تنبيه قبل الإرسال/التسكين — المتأخر من الورديات السابقة ما يسأل (هو من مهامك الحين)
   let SHF_OK={};
   $('bList').addEventListener('click',e=>{
