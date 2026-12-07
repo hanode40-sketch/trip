@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>My Trips · رحلاتي · میرے سفر — Northwest Bus</title>
+<style>
+  :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--nv:#13274f;--or:#f97316}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Tahoma,"Noto Nastaliq Urdu",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6}
+  header{background:linear-gradient(120deg,#13274f,#1e3a8a);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;justify-content:space-between}
+  header img{height:42px;background:#fff;border-radius:10px;padding:4px}
+  header h1{margin:0;font-size:20px}
+  .lang{display:flex;gap:4px}.lang button{font:inherit;font-size:13px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:8px;padding:3px 9px;cursor:pointer}
+  .lang button.on{background:#fff;color:var(--nv)}
+  main{max-width:640px;margin:0 auto;padding:14px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  label{display:block;font-weight:700;margin:10px 0 4px}
+  input{width:100%;font:inherit;font-size:18px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;direction:ltr;text-align:center;letter-spacing:1px}
+  .btn{width:100%;font:inherit;font-weight:700;font-size:17px;border:0;border-radius:12px;padding:12px;margin-top:14px;background:#16a34a;color:#fff;cursor:pointer}
+  .btn.lt{background:#e2e8f0;color:var(--ink);font-size:14px;padding:8px;margin-top:8px}
+  .err{color:#b91c1c;font-weight:700;margin-top:10px}
+  .note{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+  .day h2{margin:0 0 8px;font-size:17px;color:var(--nv);display:flex;justify-content:space-between;align-items:center}
+  .day h2 small{font-size:13px;color:var(--mut);direction:ltr}
+  .tag{display:inline-block;font-size:12px;border-radius:8px;padding:1px 8px;background:var(--nv);color:#fff}
+  .trip{border:1px solid var(--line);border-inline-start:5px solid var(--or);border-radius:12px;padding:10px 12px;margin-top:8px}
+  .trip .h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .trip .duty{font-weight:800;font-size:18px;direction:ltr}
+  .exit{background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:2px 10px;font-weight:800;color:#9a3412}
+  .leg{direction:ltr;text-align:left;margin-top:6px;font-size:14.5px}
+  .leg b{font-size:16px}
+  .mut{color:var(--mut);font-size:13.5px}
+  .none{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:10px"><img src="logo.png?v=1" alt=""><h1 data-t="title"></h1></div>
+  <div class="lang"><button data-l="ur">اردو</button><button data-l="ar">عربي</button><button data-l="en">EN</button></div>
+</header>
+<main>
+  <div class="box" id="login">
+    <label data-t="iq"></label><input id="iq" inputmode="numeric" maxlength="12" autocomplete="off">
+    <label data-t="m4"></label><input id="m4" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+    <button class="btn" id="go" data-t="show"></button>
+    <div class="err" id="err"></div>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+(function(){
+  const T={
+    ur:{title:'میرے سفر',iq:'اقامہ نمبر',m4:'موبائل نمبر کے آخری 4 ہندسے',show:'میرے سفر دکھائیں',wait:'انتظار کریں...',hi:'السلام علیکم',
+      note:'روسٹر روزانہ شام 5 بجے کے بعد اپڈیٹ ہوتا ہے — تبدیلی ہو سکتی ہے، روانگی سے پہلے دوبارہ چیک کریں۔ حتمی روٹ واٹس ایپ پر آئے گا۔',
+      today:'آج',tom:'کل',noTrips:'اس دن کوئی سفر نہیں',noRoster:'روسٹر ابھی اپلوڈ نہیں ہوا',exit:'ڈپو سے روانگی',prev:'(پچھلی رات)',bus:'بس',mate:'ساتھی کیپٹن',extra:'اضافی سفر',
+      refresh:'🔄 تازہ کریں',logout:'دوسرا اقامہ',upd:'آخری اپڈیٹ',NO_MATCH:'اقامہ یا موبائل نمبر درست نہیں',TOO_MANY:'بہت زیادہ کوششیں — 15 منٹ بعد دوبارہ کوشش کریں',BAD_DATA:'اقامہ اور موبائل کے آخری 4 ہندسے لکھیں',NET:'انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں'},
+    ar:{title:'رحلاتي',iq:'رقم الإقامة',m4:'آخر 4 أرقام من رقم جوالك',show:'عرض رحلاتي',wait:'لحظة...',hi:'هلا',
+      note:'الروستر يتحدّث كل يوم بعد الساعة 5 العصر — ممكن يتغيّر، راجع قبل رحلتك. المسار النهائي يوصلك واتساب.',
+      today:'اليوم',tom:'بكرة',noTrips:'ما عندك رحلات هاليوم',noRoster:'الروستر لسا ما ارتفع',exit:'الخروج من الكراج',prev:'(الليلة اللي قبل)',bus:'الحافلة',mate:'زميلك',extra:'رحلة إضافية',
+      refresh:'🔄 تحديث',logout:'إقامة ثانية',upd:'آخر تحديث',NO_MATCH:'رقم الإقامة أو الجوال غير صحيح',TOO_MANY:'محاولات كثيرة — حاول بعد 15 دقيقة',BAD_DATA:'اكتب رقم الإقامة وآخر 4 أرقام من الجوال',NET:'تأكد من الإنترنت وحاول مرة ثانية'},
+    en:{title:'My Trips',iq:'Iqama number',m4:'Last 4 digits of your mobile',show:'Show my trips',wait:'Please wait...',hi:'Hello',
+      note:'The roster is updated daily after 5 PM — it may change, check again before your trip. The final route will reach you on WhatsApp.',
+      today:'Today',tom:'Tomorrow',noTrips:'No trips this day',noRoster:'Roster not uploaded yet',exit:'Depot exit',prev:'(previous night)',bus:'Bus',mate:'Co-captain',extra:'Extra trip',
+      refresh:'🔄 Refresh',logout:'Another iqama',upd:'Last update',NO_MATCH:'Iqama or mobile number is incorrect',TOO_MANY:'Too many attempts — try again in 15 minutes',BAD_DATA:'Enter your iqama and the last 4 digits of your mobile',NET:'Check your internet and try again'}};
+  const $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let LANG='ur', LAST=null; try{ LANG=localStorage.getItem('myTripsLang')||'ur'; }catch(_){}
+  const t=k=>(T[LANG]||T.ur)[k]||k;
+  function paint(){
+    document.documentElement.lang=LANG; document.documentElement.dir=LANG==='en'?'ltr':'rtl';
+    document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+    document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));
+    if(LAST) render(LAST);
+  }
+  document.querySelector('.lang').onclick=e=>{ const b=e.target.closest('[data-l]'); if(!b) return; LANG=b.dataset.l; try{ localStorage.setItem('myTripsLang',LANG); }catch(_){} paint(); };
+  let API=null;
+  const api=()=>API||(API=fetch('https://hanode40-sketch.github.io/all-op/login.html').then(r=>r.text()).then(x=>(x.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1]||''));
+  const dayName=(d,i)=>{ if(i===0) return t('today'); if(i===1) return t('tom');
+    try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
+  const mins=v=>{ const m=/^(\d{1,2}):(\d{2})/.exec(v||''); return m?+m[1]*60+ +m[2]:null; };
+  function render(j){
+    LAST=j;
+    let h=`<div class="box"><b>${esc(t('hi'))} ${esc(j.name)}</b><div class="mut">${esc(t('upd'))}: <span dir="ltr">${esc(j.updated||'—')}</span></div></div><div class="note">⚠️ ${esc(t('note'))}</div>`;
+    j.days.forEach((d,i)=>{
+      h+=`<div class="box day"><h2><span>${esc(dayName(d.date,i))}</span><small>${esc(d.date.split('-').reverse().join('/'))}</small></h2>`;
+      if(!d.trips.length) h+=`<div class="none">${esc(d.has?t('noTrips'):t('noRoster'))}</div>`;
+      d.trips.forEach(x=>{
+        const l0=(x.legs||[])[0]||{}, prev=x.dt&&l0.t0&&mins(x.dt)>mins(l0.t0);
+        h+=`<div class="trip"><div class="h"><span class="duty">${esc(x.duty||x.trip)}</span>${x.extra?`<span class="tag">${esc(t('extra'))}</span>`:''}
+          ${x.dt?`<span class="exit">🏁 ${esc(t('exit'))}: <span dir="ltr">${esc(x.dt)}</span> ${prev?esc(t('prev')):''}</span>`:''}</div>
+          ${(x.legs||[]).map(l=>`<div class="leg"><b>${esc(l.t0)}</b> ${esc(l.fr)} → <b>${esc(l.t1)}</b> ${esc(l.to)} <span class="mut">(${esc(l.trip)})</span></div>`).join('')}
+          <div class="mut" style="margin-top:6px">${x.disp?'📍 '+esc(x.disp)+' · ':''}${x.bus?'🚌 '+esc(t('bus'))+': <b dir="ltr">'+esc(x.bus)+'</b> · ':''}${x.mate?'👥 '+esc(t('mate'))+': '+esc(x.mate):''}</div></div>`;
+      });
+      h+='</div>';
+    });
+    h+=`<button class="btn lt" id="rf">${esc(t('refresh'))}</button><button class="btn lt" id="lo">${esc(t('logout'))}</button>`;
+    $('out').innerHTML=h; $('login').style.display='none';
+    $('rf').onclick=()=>load(true); $('lo').onclick=()=>{ try{ localStorage.removeItem('myTripsId'); }catch(_){} LAST=null; $('out').innerHTML=''; $('login').style.display=''; $('iq').value=''; $('m4').value=''; };
+  }
+  async function load(silent){
+    const iq=$('iq').value.replace(/\D/g,''), m4=$('m4').value.replace(/\D/g,'');
+    $('err').textContent=''; if(iq.length<6||m4.length!==4){ $('err').textContent=t('BAD_DATA'); return; }
+    const b=$('go'); b.disabled=true; b.textContent=t('wait');
+    try{ const u=await api(); const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'myTrips',iqama:iq,m4})}); const j=await r.json();
+      if(!j||!j.ok){ $('err').textContent=t((j&&j.error)||'NET'); if(silent){ $('login').style.display=''; } return; }
+      try{ localStorage.setItem('myTripsId',JSON.stringify({iq,m4})); }catch(_){}
+      render(j);
+    }catch(e){ $('err').textContent=t('NET'); $('login').style.display=''; }
+    finally{ b.disabled=false; b.textContent=t('show'); }
+  }
+  $('go').onclick=()=>load(); $('m4').addEventListener('keydown',e=>{ if(e.key==='Enter') load(); });
+  paint();
+  try{ const s=JSON.parse(localStorage.getItem('myTripsId')||'null'); if(s&&s.iq){ $('iq').value=s.iq; $('m4').value=s.m4; load(true); } }catch(_){}
+})();
+</script>
+</body>
+</html>

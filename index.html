@@ -2055,6 +2055,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       $('bInfo').innerHTML=''; $('bChips').innerHTML=''; $('bPct').textContent='—'; $('bBar').style.width='0'; $('bCnt').textContent=''; return;
     }
     const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase();
+    // المرحّل: شاشة مبسّطة — «المطلوب منك الحين» بدون أزرار الورديات (القاعدة يحسبها النظام من وراه)
+    const SIMPLE=isDisp&&!canUp; if(SIMPLE&&SHF!=='mine') SHF='mine';
     const all0=dayItems().filter(it=>gOk(it,g)), CS=curShift();
     const all=shiftView(all0);
     // أزرار الورديات
@@ -2066,7 +2068,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const SX=SHF==='mine'?CS:(SHIFTS_T.find(z=>z.id===SHF)?{s:SHIFTS_T.find(z=>z.id===SHF),w:(x=>{ const d=new Date(); return shInst(x,new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()+hmM(x.start)*60e3)||[0,0]; })(SHIFTS_T.find(z=>z.id===SHF))}:null);
     const SN=SX&&SX.w[1]?instAt(SX.w[1]):null;
     tk.style.display=SX?'':'none';
-    tk.innerHTML=SX?[['route','📤 المسارات'+(SN?' · رحلات '+esc(SN.s.name):'')],['bus','🚌 الباصات والجداول · رحلات '+esc(SX.s.name)]].map(([k,t])=>`<button class="${TASK===k?'on':''}" data-task="${k}">${t}</button>`).join(''):'';
+    let cR=null,cB=null; if(SIMPLE&&CS){ const t0=TASK; TASK='route'; cR=shiftView(all0).filter(it=>!it.off&&!dutyDone(it)).length; TASK='bus'; cB=shiftView(all0).filter(busNeed).length; TASK=t0; }
+    const cnt=n=>n==null?'':` <span class="n ${n?'':'z'}">${n||'✓'}</span>`;
+    tk.innerHTML=SX?(SIMPLE?[['route','📤 إرسال المسارات'+cnt(cR)],['bus','🚌 الباصات والجداول'+cnt(cB)]]:[['route','📤 المسارات'+(SN?' · رحلات '+esc(SN.s.name):'')],['bus','🚌 الباصات والجداول · رحلات '+esc(SX.s.name)]]).map(([k,t])=>`<button class="${TASK===k?'on':''}" data-task="${k}">${t}</button>`).join(''):'';
+    $('bShf').style.display=SIMPLE?'none':'';
     $('bShf').innerHTML=[['mine','🕐 ورديتي'+(CS?' ('+esc(CS.s.name)+')':'')]].concat(SHIFTS_T.map(x=>{ const w=shInst(x,Date.now())||[0,0], n=w[1]?instAt(w[1]):null; return [x.id,esc(x.name)+(n?' <small style="opacity:.7">← رحلات '+esc(n.s.name)+'</small>':'')]; })).concat([['','الكل']])
       .map(([k,t])=>{ const n=nLeft(shiftView(all0,k)); return `<button data-shf="${k}" class="${SHF===k?'on':''}">${t}<span class="n ${n?'':'z'}">${n||'✓'}</span></button>`; }).join('');
     const act=all.filter(it=>!it.off), drvN=act.reduce((a,it)=>a+it.drivers.length,0), sentN=act.reduce((a,it)=>a+it.drivers.filter(iq=>isSent(it,iq)).length,0);
@@ -2097,7 +2102,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(miss.length) info.push(`<div class="bnote">ℹ️ ${miss.length} واجب رحلة خروجه مو موجودة في الروستر: <span style="direction:ltr;unicode-bidi:isolate">${esc(miss.slice(0,20).join(', '))}${miss.length>20?' …':''}</span></div>`);
     }
     if(SHF==='mine'&&CS){ const cr=all.filter(it=>carried(it,CS)).length, nx=nextOf(CS);
-      if(TASK==='bus'){ const f=t=>new Date(t).toTimeString().slice(0,5), W=tgtWin(CS).w; info.unshift(`<div class="bnote">🚌 وردية <b>${esc(CS.s.name)}</b> — تسكين الباصات وإرسال جداول الرحلات للرحلات اللي <b>تخرج من الكراج من ${f(W[0])} إلى ${f(W[1]-60e3)}</b> (أول ساعة من الوردية اللي بعدك عليك، عشان زميلك يستلم وباصاته جاهزة).</div>`); }
+      const fT=t=>new Date(t).toTimeString().slice(0,5), endT=fT(CS.w[0]+(((hmM(CS.s.end0||CS.s.end)-hmM(CS.s.start)+1440)%1440)||1440)*60e3);
+      if(SIMPLE){ const nR=all.filter(it=>!it.off&&!dutyDone(it)).length, nB=all.filter(busNeed).length;
+        info.unshift(TASK==='bus'
+          ?`<div class="bnote" style="font-size:15px;border-color:#d97706">🚌 <b>المطلوب منك الحين:</b> ${nB?`سكّن الباص وأرسل جدول الرحلة لـ <b>${nB} واجب</b> — الأقرب خروجاً من الكراج أول.`:'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت.'}</div>`
+          :`<div class="bnote" style="font-size:15px;border-color:#16a34a">📤 <b>المطلوب منك الحين:</b> ${nR?`أرسل المسار لـ <b>${nR} واجب</b> قبل نهاية ورديتك <b dir="ltr">${endT}</b> — ابدأ بالأحمر، والقائمة مرتّبة.`:'✅ خلّصت كل المسارات المطلوبة منك.'}</div>`); }
+      else if(TASK==='bus'){ const f=t=>new Date(t).toTimeString().slice(0,5), W=tgtWin(CS).w; info.unshift(`<div class="bnote">🚌 وردية <b>${esc(CS.s.name)}</b> — تسكين الباصات وإرسال جداول الرحلات للرحلات اللي <b>تخرج من الكراج من ${f(W[0])} إلى ${f(W[1]-60e3)}</b> (أول ساعة من الوردية اللي بعدك عليك، عشان زميلك يستلم وباصاته جاهزة).</div>`); }
       else if(nx) info.unshift(`<div class="bnote">📤 وردية <b>${esc(CS.s.name)}</b> — إرسال المسارات لرحلات وردية <b>${esc(nx.s.name)}</b> (المغادرة من ${esc(nx.s.start)} إلى ${esc(nx.s.end)}).</div>`);
       const ug=TASK==='bus'?0:all.filter(it=>!it.off&&!dutyDone(it)&&depTs(it)>Date.now()&&depTs(it)-Date.now()<URG_H*3600e3).length;
       const bn=TASK==='bus'?all.filter(it=>busNeed(it)&&exitTs(it)>Date.now()).length:0;
