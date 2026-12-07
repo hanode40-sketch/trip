@@ -52,15 +52,15 @@
 <script>
 (function(){
   const T={
-    ur:{title:'میرے سفر',iq:'اقامہ نمبر',m4:'موبائل نمبر کے آخری 4 ہندسے',show:'میرے سفر دکھائیں',wait:'انتظار کریں...',hi:'السلام علیکم',
+    ur:{house:'رہائش',room:'کمرہ',bed:'بستر',transit:'ٹرانزٹ',noHouse:'رہائش درج نہیں',title:'میرے سفر',iq:'اقامہ نمبر',m4:'موبائل نمبر کے آخری 4 ہندسے',show:'میرے سفر دکھائیں',wait:'انتظار کریں...',hi:'السلام علیکم',
       note:'روسٹر روزانہ شام 5 بجے کے بعد اپڈیٹ ہوتا ہے — تبدیلی ہو سکتی ہے، روانگی سے پہلے دوبارہ چیک کریں۔ حتمی روٹ واٹس ایپ پر آئے گا۔',
       today:'آج',tom:'کل',noTrips:'اس دن کوئی سفر نہیں',noRoster:'روسٹر ابھی اپلوڈ نہیں ہوا',exit:'ڈپو سے روانگی',prev:'(پچھلی رات)',bus:'بس',mate:'ساتھی کیپٹن',extra:'اضافی سفر',
       refresh:'🔄 تازہ کریں',logout:'دوسرا اقامہ',upd:'آخری اپڈیٹ',NO_MATCH:'اقامہ یا موبائل نمبر درست نہیں',TOO_MANY:'بہت زیادہ کوششیں — 15 منٹ بعد دوبارہ کوشش کریں',BAD_DATA:'اقامہ اور موبائل کے آخری 4 ہندسے لکھیں',NET:'انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں'},
-    ar:{title:'رحلاتي',iq:'رقم الإقامة',m4:'آخر 4 أرقام من رقم جوالك',show:'عرض رحلاتي',wait:'لحظة...',hi:'هلا',
+    ar:{house:'السكن',room:'غرفة',bed:'سرير',transit:'ترانزيت',noHouse:'ما فيه سكن مسجّل لك',title:'رحلاتي',iq:'رقم الإقامة',m4:'آخر 4 أرقام من رقم جوالك',show:'عرض رحلاتي',wait:'لحظة...',hi:'هلا',
       note:'الروستر يتحدّث كل يوم بعد الساعة 5 العصر — ممكن يتغيّر، راجع قبل رحلتك. المسار النهائي يوصلك واتساب.',
       today:'اليوم',tom:'بكرة',noTrips:'ما عندك رحلات هاليوم',noRoster:'الروستر لسا ما ارتفع',exit:'الخروج من الكراج',prev:'(الليلة اللي قبل)',bus:'الحافلة',mate:'زميلك',extra:'رحلة إضافية',
       refresh:'🔄 تحديث',logout:'إقامة ثانية',upd:'آخر تحديث',NO_MATCH:'رقم الإقامة أو الجوال غير صحيح',TOO_MANY:'محاولات كثيرة — حاول بعد 15 دقيقة',BAD_DATA:'اكتب رقم الإقامة وآخر 4 أرقام من الجوال',NET:'تأكد من الإنترنت وحاول مرة ثانية'},
-    en:{title:'My Trips',iq:'Iqama number',m4:'Last 4 digits of your mobile',show:'Show my trips',wait:'Please wait...',hi:'Hello',
+    en:{house:'Housing',room:'Room',bed:'Bed',transit:'Transit',noHouse:'No housing registered',title:'My Trips',iq:'Iqama number',m4:'Last 4 digits of your mobile',show:'Show my trips',wait:'Please wait...',hi:'Hello',
       note:'The roster is updated daily after 5 PM — it may change, check again before your trip. The final route will reach you on WhatsApp.',
       today:'Today',tom:'Tomorrow',noTrips:'No trips this day',noRoster:'Roster not uploaded yet',exit:'Depot exit',prev:'(previous night)',bus:'Bus',mate:'Co-captain',extra:'Extra trip',
       refresh:'🔄 Refresh',logout:'Another iqama',upd:'Last update',NO_MATCH:'Iqama or mobile number is incorrect',TOO_MANY:'Too many attempts — try again in 15 minutes',BAD_DATA:'Enter your iqama and the last 4 digits of your mobile',NET:'Check your internet and try again'}};
@@ -81,7 +81,8 @@
   const mins=v=>{ const m=/^(\d{1,2}):(\d{2})/.exec(v||''); return m?+m[1]*60+ +m[2]:null; };
   function render(j){
     LAST=j;
-    let h=`<div class="box"><b>${esc(t('hi'))} ${esc(j.name)}</b><div class="mut">${esc(t('upd'))}: <span dir="ltr">${esc(j.updated||'—')}</span></div></div><div class="note">⚠️ ${esc(t('note'))}</div>`;
+    let h=`<div class="box"><b>${esc(t('hi'))} ${esc(j.name)}</b><div class="mut">${esc(t('upd'))}: <span dir="ltr">${esc(j.updated||'—')}</span></div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">🏠 <b>${esc(t('house'))}:</b> ${j.house?`<span dir="ltr">${esc(j.house.garage)}</span>${j.house.building?' · '+esc(j.house.building):''} · ${esc(t('room'))} <b dir="ltr">${esc(j.house.room)}</b>${j.house.bed?' · '+esc(t('bed'))+' <b dir="ltr">'+esc(j.house.bed)+'</b>':''}${j.house.transit?' <span class="tag">'+esc(t('transit'))+'</span>':''}`:`<span class="mut">${esc(t('noHouse'))}</span>`}</div></div><div class="note">⚠️ ${esc(t('note'))}</div>`;
     j.days.forEach((d,i)=>{
       h+=`<div class="box day"><h2><span>${esc(dayName(d.date,i))}</span><small>${esc(d.date.split('-').reverse().join('/'))}</small></h2>`;
       if(!d.trips.length) h+=`<div class="none">${esc(d.has?t('noTrips'):t('noRoster'))}</div>`;
