@@ -2104,7 +2104,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
     }
     if(SHF==='mine'&&CS){ const cr=all.filter(it=>carried(it,CS)).length, nx=nextOf(CS);
       const fT=t=>new Date(t).toTimeString().slice(0,5), endT=fT(CS.w[0]+(((hmM(CS.s.end0||CS.s.end)-hmM(CS.s.start)+1440)%1440)||1440)*60e3);
-      if(SIMPLE){ const nR=all.filter(it=>!it.off&&!dutyDone(it)).length, nB=all.filter(busNeed).length;
+      const noR=ROSTER&&!ROSTER.__n, dd=$('bDate').value.split('-').reverse().slice(0,2).join('/');
+      if(SIMPLE&&noR) info.unshift(`<div class="bwarn" style="font-size:15px;border-color:#dc2626;background:#fef2f2;color:#991b1b">⚠️ <b>روستر ${dd} لسا ما ارتفع</b> — الرحلات ما تظهر لين يرفعه المشرف. بلّغ المشرف.</div>`);
+      else if(SIMPLE){ const nR=all.filter(it=>!it.off&&!dutyDone(it)).length, nB=all.filter(busNeed).length;
         info.unshift(TASK==='bus'
           ?`<div class="bnote" style="font-size:15px;border-color:#d97706">🚌 <b>المطلوب منك الحين:</b> ${nB?`سكّن الباص وأرسل جدول الرحلة لـ <b>${nB} واجب</b> — الأقرب خروجاً من الكراج أول.`:'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت.'}</div>`
           :`<div class="bnote" style="font-size:15px;border-color:#16a34a">📤 <b>المطلوب منك الحين:</b> ${nR?`أرسل المسار لـ <b>${nR} واجب</b> قبل نهاية ورديتك <b dir="ltr">${endT}</b> — ابدأ بالأحمر، والقائمة مرتّبة.`:'✅ خلّصت كل المسارات المطلوبة منك.'}</div>`); }
