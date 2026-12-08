@@ -1605,6 +1605,7 @@ applyUILang();
   .bbtn.p{background:var(--nw-navy,#13274f);color:#fff;border-color:transparent}
   html[data-theme="dark"] .bbtn.p{background:#2c5cc5}
   .bbtn.wa{background:#1fa855;color:#fff;border-color:transparent}
+  .bbtn.cd{background:#f59e0b;color:#1f1300;border-color:transparent;font-weight:800}   /* جدول الرحلة ما انرسل (والباص متسكّن) */
   .bbtn.sm{padding:6px 10px;font-size:13px}
   .bbtn:disabled{opacity:.45;cursor:default}
   .bgrow{flex:1}
@@ -2282,7 +2283,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
             const dp=depTs(it)-Date.now(); if(dp>0&&dp<URG_H*3600e3) return `<div class="bno">🔴 لم يُرسل — باقي ${left(dp)} على المغادرة · أرسله الحين</div>`;
             return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — آخر موعد ${fmtTs(dl)} (باقي ${left(dl-Date.now())})</div>`; })()}
           ${c.length?`<div class="s">🪪 جدول الرحلة انرسل ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-send="${esc(it.duty)}" data-iq="${esc(iq)}">${m.length?'↻ إعادة':'📤 إرسال المسار'}</button><button class="bbtn sm" data-card="${esc(it.duty)}" data-iq="${esc(iq)}" ${busOf(it)?'':'disabled title="حدد رقم الحافلة أول"'}>🪪 جدول الرحلة</button>${canSwap(it)?`<button class="bbtn sm" data-swap="${esc(it.duty)}" data-iq="${esc(iq)}" title="الكابتن متعذر؟ بدّله">🔁 تبديل</button>`:''}</div></div>`; }).join('');
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-send="${esc(it.duty)}" data-iq="${esc(iq)}">${m.length?'↻ إعادة':'📤 إرسال المسار'}</button><button class="bbtn sm ${!busOf(it)?'':c.length?'wa':'cd'}" data-card="${esc(it.duty)}" data-iq="${esc(iq)}" ${busOf(it)?(c.length?'title="انرسل — اضغط لإعادة الإرسال"':'title="ما انرسل جدول الرحلة"'):'disabled title="حدد رقم الحافلة أول"'}>${c.length?'✓ جدول الرحلة':'🪪 جدول الرحلة'}</button>${canSwap(it)?`<button class="bbtn sm" data-swap="${esc(it.duty)}" data-iq="${esc(iq)}" title="الكابتن متعذر؟ بدّله">🔁 تبديل</button>`:''}</div></div>`; }).join('');
     const viewBtn=(it.off?'':`<button class="bbtn sm" data-view="${esc(it.duty)}" style="margin-top:6px">🖼️ عرض جدول الرحلة</button>${SUP_OK?` <button class="bbtn sm" data-sadd="${esc(it.duty)}" style="margin-top:6px">🛠 حافلة إسناد</button>`:''}`)
       +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
