@@ -79,8 +79,8 @@
   const dayName=(d,i)=>{ if(i===0) return t('today'); if(i===1) return t('tom');
     try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
   // مكان الراحة حسب الروستر = كراج مدينة وصول آخر رحلة (نفس قاعدة إدارة السائقين: مكة/جدة/ينبع = الشميسي)
-  const DEP=[[/jeddah|makkah|mecca|jarwal|yanbu|جدة|مكة|ينبع/i,{ar:'الشميسي',en:'Shumaysi',ur:'شمیسی'}],[/madinah|medina|rafha|المدينة|رفحاء/i,{ar:'المدينة',en:'Madinah',ur:'مدینہ'}],[/tabuk|haql|تبوك|حقل/i,{ar:'تبوك',en:'Tabuk',ur:'تبوک'}],
-    [/riyadh|dawadmi|الرياض|الدوادمي/i,{ar:'الرياض',en:'Riyadh',ur:'ریاض'}],[/jazan|jizan|جازان/i,{ar:'جازان',en:'Jazan',ur:'جازان'}],[/khamis|خميس/i,{ar:'خميس مشيط',en:'Khamis Mushait',ur:'خمیس مشیط'}],[/bashayer|البشائر/i,{ar:'البشائر',en:'Al Bashayer',ur:'البشائر'}],
+  const DEP=[[/shumaysi|shumaisi|الشميسي|jeddah|makkah|mecca|jarwal|yanbu|جدة|مكة|ينبع/i,{ar:'الشميسي',en:'Shumaysi',ur:'شمیسی'}],[/madinah|medina|rafha|المدينة|رفحاء/i,{ar:'المدينة',en:'Madinah',ur:'مدینہ'}],[/tabuk|haql|تبوك|حقل/i,{ar:'تبوك',en:'Tabuk',ur:'تبوک'}],
+    [/riyadh|dawadmi|الرياض|الدوادمي/i,{ar:'الرياض',en:'Riyadh',ur:'ریاض'}],[/jazan|jizan|جازان/i,{ar:'جازان',en:'Jazan',ur:'جازان'}],[/khamis|mushait|خميس/i,{ar:'خميس مشيط',en:'Khamis Mushait',ur:'خمیس مشیط'}],[/bashayer|البشائر/i,{ar:'البشائر',en:'Al Bashayer',ur:'البشائر'}],
     [/buraydah|qassim|بريدة|القصيم/i,{ar:'بريدة',en:'Buraydah',ur:'بریدہ'}],[/hail|حائل/i,{ar:'حائل',en:'Hail',ur:'حائل'}]];
   const depKey=st=>{ for(const [re,n] of DEP) if(re.test(st||'')) return n.en; return ''; };
   const depOf=st=>{ for(const [re,n] of DEP) if(re.test(st||'')) return n[LANG]||n.ar; return st||''; };
@@ -88,7 +88,7 @@
   function render(j){
     LAST=j;
     let h=`<div class="box"><b>${esc(t('hi'))} ${esc(j.name)}</b><div class="mut">${esc(t('upd'))}: <span dir="ltr">${esc(j.updated||'—')}</span></div>
-      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">🏠 <b>${esc(t('house'))}:</b> ${j.house?`<span dir="ltr">${esc(j.house.garage)}</span>${j.house.building?' · '+esc(j.house.building):''} · ${esc(t('room'))} <b dir="ltr">${esc(j.house.room)}</b>${j.house.bed?' · '+esc(t('bed'))+' <b dir="ltr">'+esc(j.house.bed)+'</b>':''}${j.house.transit?' <span class="tag">'+esc(t('transit'))+'</span>':''}`:`<span class="mut">${esc(t('noHouse'))}</span>`}</div></div><div class="note">⚠️ ${esc(t('note'))}</div>`;
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">🏠 <b>${esc(t('house'))}:</b> ${j.house?`<b>${esc(depOf(j.house.garage))}</b>${j.house.transit?' <span class="tag">'+esc(t('transit'))+'</span>':''}`:`<span class="mut">${esc(t('noHouse'))}</span>`}</div></div><div class="note">⚠️ ${esc(t('note'))}</div>`;
     let loc=j.lastEnd||'';   // مكان الراحة: من آخر رحلة قبل اليوم، ويتحدّث بعد كل يوم فيه رحلات
     j.days.forEach((d,i)=>{
       const lastT=d.trips.filter(x=>x.legs&&x.legs.length).slice(-1)[0], lastL=lastT?lastT.legs[lastT.legs.length-1]:null, keep=!lastL&&loc&&d.has;
