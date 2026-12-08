@@ -2128,8 +2128,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const rb=roleBar(); if(rb) info.unshift(rb);
     $('bInfo').innerHTML=info.join('');
     let L=(FILTER==='sup'?dayItems():all).filter(it=> FILTER==='sup'?supOf(it).length>0 : FILTER==='bus'?busNeed(it) : FILTER==='busok'?(!it.off&&!busNeed(it)) : FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
-    if(FILTER==='miss'||FILTER==='over'||FILTER==='bus') L.sort((a,b)=>dlTs(a)-dlTs(b)||depTs(a)-depTs(b));
-    if(SHF==='mine'&&CS){ const mk=it=>isMineT(it,CS)?0:1; L=L.map((it,i)=>[it,i]).sort((a,b)=>mk(a[0])-mk(b[0])||a[1]-b[1]).map(x=>x[0]); }   // مهام ورديتك أول   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
+    // الترتيب حسب وقت الخروج من الكراج (اللي يخرج الليلة اللي قبل يجي أول) — و«لم يُرسل/فات موعده» حسب الموعد ثم الخروج
+    if(FILTER==='miss'||FILTER==='over') L.sort((a,b)=>dlTs(a)-dlTs(b)||exitTs(a)-exitTs(b));
+    else L.sort((a,b)=>(exitTs(a)||0)-(exitTs(b)||0)||depTs(a)-depTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q)||busHit(it,q));
     $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
   }
