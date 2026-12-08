@@ -1971,6 +1971,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* ---- تقسيم الإرسال على الورديات: كل وردية تجهّز رحلات الوردية اللي بعدها (A ← رحلات B · B ← C · C ← A بكرة)
      الورديات من النظام (صفحة إثبات الدوام) — «ورديتي» = الوردية الجارية + المتأخر من الورديات السابقة (آخر 24 ساعة) ---- */
   let SHIFTS_T=[{id:'s1',name:'A',start:'00:00',end:'08:00'},{id:'s2',name:'B',start:'08:00',end:'16:00'},{id:'s3',name:'C',start:'16:00',end:'00:00'}];
+  const SHIFTS_DEF=SHIFTS_T.slice();
   let SHIFTS_ALL=SHIFTS_T.slice(), MINE_ALL=false;
   const isMineT=(it,c,task)=>{ const t0=TASK; TASK=task||TASK; try{ return !!c&&(inMine(it,c)||carried(it,c)); } finally{ TASK=t0; } };
   const mineList=(L,task)=>{ const c=curShift(); return c?L.filter(it=>isMineT(it,c,task)):[]; };
@@ -1980,7 +1981,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function applyShifts(){
     const sel=$('bGar')&&$('bGar').value, keys=(sel?[sel]:(GLIM()||[])).map(gN), on=SHIFTS_ALL.filter(x=>x.on!==0);
     const gen=on.filter(x=>!x.g||!x.g.length), own=keys.length===1?on.filter(x=>x.g&&x.g.length&&x.g.map(gN).includes(keys[0])):[];
-    let L=own.length?own:gen; const main=L.filter(x=>!x.sup); if(main.length) L=main;
+    let L=own.length?own:gen; if(!L.length) L=on.filter(x=>!x.g||!x.g.length).length?on.filter(x=>!x.g||!x.g.length):SHIFTS_DEF.slice();   // احتياط: ما نخلي اللوحة بدون ورديات
+    const main=L.filter(x=>!x.sup); if(main.length) L=main;
     L=L.slice().sort((a,b)=>hmM(a.start)-hmM(b.start));
     SHIFTS_T=L.map((x,i)=>Object.assign({},x,{end0:x.end,end:L.length>1?L[(i+1)%L.length].start:x.end}));
     for(const k in PREP) delete PREP[k];
@@ -2079,7 +2081,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const cnt=n=>n==null?'':` <span class="n ${n?'':'z'}">${n||'✓'}</span>`;
     tk.innerHTML=SX?(SIMPLE?[['route','📤 إرسال المسارات'+cnt(cR)],['bus','🚌 الباصات والجداول'+cnt(cB)]]:[['route','📤 المسارات · رحلات '+esc(SX.s.name)+' بكرة'],['bus','🚌 الباصات والجداول · رحلات '+esc(SX.s.name)]]).map(([k,t])=>`<button class="${TASK===k?'on':''}" data-task="${k}">${t}</button>`).join(''):'';
     $('bShf').style.display=SIMPLE?'none':'';
-    $('bShf').innerHTML=[['mine','🕐 ورديتي'+(CS?' ('+esc(CS.s.name)+')':'')]].concat(SHIFTS_T.map(x=>{ const w=shInst(x,Date.now())||[0,0], n=w[1]?instAt(w[1]):null; return [x.id,esc(x.name)+(n?' <small style="opacity:.7">← رحلات '+esc(n.s.name)+'</small>':'')]; })).concat([['','الكل']])
+    $('bShf').innerHTML=[['mine','🕐 ورديتي'+(CS?' ('+esc(CS.s.name)+')':'')]].concat(SHIFTS_T.map(x=>[x.id,esc(x.name)])).concat([['','الكل']])
       .map(([k,t])=>{ const n=nLeft(shiftView(all0,k)); return `<button data-shf="${k}" class="${SHF===k?'on':''}">${t}<span class="n ${n?'':'z'}">${n||'✓'}</span></button>`; }).join('');
     const act=all.filter(it=>!it.off), drvN=act.reduce((a,it)=>a+it.drivers.length,0), sentN=act.reduce((a,it)=>a+it.drivers.filter(iq=>isSent(it,iq)).length,0);
     const pct=drvN?Math.round(sentN/drvN*100):0;
