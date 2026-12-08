@@ -1972,6 +1972,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
      الورديات من النظام (صفحة إثبات الدوام) — «ورديتي» = الوردية الجارية + المتأخر من الورديات السابقة (آخر 24 ساعة) ---- */
   let SHIFTS_T=[{id:'s1',name:'A',start:'00:00',end:'08:00'},{id:'s2',name:'B',start:'08:00',end:'16:00'},{id:'s3',name:'C',start:'16:00',end:'00:00'}];
   let SHIFTS_ALL=SHIFTS_T.slice(), MINE_ALL=false;
+  const isMineT=(it,c,task)=>{ const t0=TASK; TASK=task||TASK; try{ return !!c&&(inMine(it,c)||carried(it,c)); } finally{ TASK=t0; } };
+  const mineList=(L,task)=>{ const c=curShift(); return c?L.filter(it=>isMineT(it,c,task)):[]; };
   try{ const c=JSON.parse(localStorage.getItem('sh_shifts1')||'null'); if(Array.isArray(c)&&c.length) SHIFTS_ALL=c.filter(x=>x.on!==0); }catch(_){}
   // الوردية المحددة لكراجات معيّنة (مثل D لخميس مشيط) تنحسب بس في لوحة ذاك الكراج
   // ورديات الكراج (الخاصة لو موجودة وإلا العامة) — ومسؤولية مسار الرحلة على الأساسية بس، وكل أساسية تمتد لين تبدأ الأساسية اللي بعدها
@@ -2009,7 +2011,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(key==='mine'){ const c=curShift(); if(!c) return L;
       // لو اختار تاريخ مو تاريخ مهمته (مثلاً اليوم وهو على المسارات = بكرة) نعرض كل رحلات التاريخ بدل قائمة فاضية
       const w=tgtWin(c).w, D=$('bDate').value; MINE_ALL=!(D===iso(new Date(w[0]))||D===iso(new Date(w[1]-60e3)));
-      return MINE_ALL?L:L.filter(it=>inMine(it,c)||carried(it,c)); }
+      return L; }   // «ورديتي»: كل الرحلات تظهر، وكل بطاقة مكتوب عليها الوردية المسؤولة — ومهام ورديتك أول القائمة
     const x=SHIFTS_T.find(z=>z.id===key); return x?L.filter(it=>{ if(TASK==='bus'){ const b=busShift(it); return !!b&&b.s.id===x.id; } const p=prepWin(it); return p&&p[2]===x.id; }):L; }
   async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_ALL=j.shifts.filter(x=>x.on!==0); applyShifts(); try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} }
   /* ---- أدوار الموظفين في الوردية (من إثبات الدوام): 📤 المسارات · 🚌 الباصات وجداول الرحلات — تناوب يومي ---- */
@@ -2073,7 +2075,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const SX=SHF==='mine'?CS:(SHIFTS_T.find(z=>z.id===SHF)?{s:SHIFTS_T.find(z=>z.id===SHF),w:(x=>{ const d=new Date(); return shInst(x,new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()+hmM(x.start)*60e3)||[0,0]; })(SHIFTS_T.find(z=>z.id===SHF))}:null);
     const SN=SX&&SX.w[1]?instAt(SX.w[1]):null;
     tk.style.display=SX?'':'none';
-    let cR=null,cB=null; if(SIMPLE&&CS){ const t0=TASK, m0=MINE_ALL; TASK='route'; cR=shiftView(all0).filter(it=>!it.off&&!dutyDone(it)).length; TASK='bus'; cB=shiftView(all0).filter(busNeed).length; TASK=t0; MINE_ALL=m0; }
+    let cR=null,cB=null; if(SIMPLE&&CS){ const t0=TASK, m0=MINE_ALL; TASK='route'; cR=mineList(all0,'route').filter(it=>!it.off&&!dutyDone(it)).length; TASK='bus'; cB=mineList(all0,'bus').filter(busNeed).length; TASK=t0; MINE_ALL=m0; }
     const cnt=n=>n==null?'':` <span class="n ${n?'':'z'}">${n||'✓'}</span>`;
     tk.innerHTML=SX?(SIMPLE?[['route','📤 إرسال المسارات'+cnt(cR)],['bus','🚌 الباصات والجداول'+cnt(cB)]]:[['route','📤 المسارات · رحلات '+esc(SX.s.name)+' بكرة'],['bus','🚌 الباصات والجداول · رحلات '+esc(SX.s.name)]]).map(([k,t])=>`<button class="${TASK===k?'on':''}" data-task="${k}">${t}</button>`).join(''):'';
     $('bShf').style.display=SIMPLE?'none':'';
@@ -2111,14 +2113,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const noR=ROSTER&&!ROSTER.__n, dd=$('bDate').value.split('-').reverse().slice(0,2).join('/');
       if(MINE_ALL){ const tw=tgtWin(CS).w, td=iso(new Date(tw[0])); info.unshift(`<div class="bwarn" style="border-color:#2563eb;background:#eff6ff;color:#1e3a8a">📅 تعرض <b>كل رحلات ${dd}</b> — مهمتك الحين (${TASK==='bus'?'🚌 الباصات والجداول':'📤 المسارات'}) على تاريخ <b>${td.split('-').reverse().slice(0,2).join('/')}</b>. <button class="bbtn sm" data-shdate="${td}">ارجع لمهمتي</button></div>`); }
       if(MINE_ALL){} else if(SIMPLE&&noR) info.unshift(`<div class="bwarn" style="font-size:15px;border-color:#dc2626;background:#fef2f2;color:#991b1b">⚠️ <b>روستر ${dd} لسا ما ارتفع</b> — الرحلات ما تظهر لين يرفعه المشرف. بلّغ المشرف.</div>`);
-      else if(SIMPLE){ const nR=all.filter(it=>!it.off&&!dutyDone(it)).length, nB=all.filter(busNeed).length;
+      else if(SIMPLE){ const nR=mineList(all).filter(it=>!it.off&&!dutyDone(it)).length, nB=mineList(all).filter(busNeed).length;
         info.unshift(TASK==='bus'
           ?`<div class="bnote" style="font-size:15px;border-color:#d97706">🚌 <b>المطلوب منك الحين:</b> ${nB?`سكّن الباص وأرسل جدول الرحلة لـ <b>${nB} واجب</b> — الأقرب خروجاً من الكراج أول.`:'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت.'}</div>`
           :`<div class="bnote" style="font-size:15px;border-color:#16a34a">📤 <b>المطلوب منك الحين:</b> ${nR?`أرسل المسار لـ <b>${nR} واجب</b> قبل نهاية ورديتك <b dir="ltr">${endT}</b> — ابدأ بالأحمر، والقائمة مرتّبة.`:'✅ خلّصت كل المسارات المطلوبة منك.'}</div>`); }
       else if(TASK==='bus'){ const f=t=>new Date(t).toTimeString().slice(0,5), W=tgtWin(CS).w; info.unshift(`<div class="bnote">🚌 وردية <b>${esc(CS.s.name)}</b> — تسكين الباصات وإرسال جداول الرحلات للرحلات اللي <b>تخرج من الكراج من ${f(W[0])} إلى ${f(W[1]-60e3)}</b> (أول ساعة من الوردية اللي بعدك عليك، عشان زميلك يستلم وباصاته جاهزة).</div>`); }
       else if(nx) info.unshift(`<div class="bnote">📤 وردية <b>${esc(CS.s.name)}</b> — إرسال المسارات لرحلات وردية <b>${esc(nx.s.name)} حق بكرة</b> (المغادرة من ${esc(nx.s.start)} إلى ${esc(nx.s.end0||nx.s.end)}).</div>`);
       const ug=TASK==='bus'?0:all.filter(it=>!it.off&&!dutyDone(it)&&depTs(it)>Date.now()&&depTs(it)-Date.now()<URG_H*3600e3).length;
-      const bn=TASK==='bus'?all.filter(it=>busNeed(it)&&exitTs(it)>Date.now()).length:0;
+      const bn=TASK==='bus'?mineList(all).filter(it=>busNeed(it)&&exitTs(it)>Date.now()).length:0;
       if(bn) info.unshift(`<div class="bwarn" style="border-color:#d97706">🚌 <b>${bn} واجب</b> يطلع في ورديتك وناقصه تسكين باص أو جدول رحلة.</div>`);
       if(ug) info.unshift(`<div class="bwarn" style="border-color:#dc2626;background:#fef2f2;color:#991b1b">🔴 <b>${ug} واجب باقي على مغادرته أقل من ${URG_H} ساعات</b> وما انرسل مساره — لازم يترسل الحين.</div>`);
       if(cr) info.unshift(`<div class="bwarn" style="border-color:#dc2626">🔴 <b>${cr} واجب متأخر من الوردية السابقة</b> ما انرسل مساره — طالع أول القائمة، كمّله الحين.</div>`);
@@ -2126,7 +2128,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const rb=roleBar(); if(rb) info.unshift(rb);
     $('bInfo').innerHTML=info.join('');
     let L=(FILTER==='sup'?dayItems():all).filter(it=> FILTER==='sup'?supOf(it).length>0 : FILTER==='bus'?busNeed(it) : FILTER==='busok'?(!it.off&&!busNeed(it)) : FILTER==='stale'?staleOpen(it) : FILTER==='off'?it.off : !it.off && (FILTER==='all' || (FILTER==='over'?dutyOver(it):FILTER==='done'?dutyDone(it):!dutyDone(it))));
-    if(FILTER==='miss'||FILTER==='over'||FILTER==='bus') L.sort((a,b)=>dlTs(a)-dlTs(b)||depTs(a)-depTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
+    if(FILTER==='miss'||FILTER==='over'||FILTER==='bus') L.sort((a,b)=>dlTs(a)-dlTs(b)||depTs(a)-depTs(b));
+    if(SHF==='mine'&&CS){ const mk=it=>isMineT(it,CS)?0:1; L=L.map((it,i)=>[it,i]).sort((a,b)=>mk(a[0])-mk(b[0])||a[1]-b[1]).map(x=>x[0]); }   // مهام ورديتك أول   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q)||busHit(it,q));
     $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
   }
@@ -2281,7 +2284,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
     return `<div class="bduty${dutyDone(it)?' done':''}${it.off?' off':''}" style="--bc:${B[0]}"><div class="bdh"><div><span class="t">${esc(it.duty)}</span><span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span>${it.trips.length>1?`<span class="btag" style="background:#ede9fe;color:#5b21b6">${it.trips.length} رحلات</span>`:''}</div>
-      <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':`<br>⏰ إرسال المسار قبل ${fmtTs(dlTs(it))}`}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${mateRow(it)}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
+      <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':(()=>{ const p=prepWin(it), cs=curShift(), mine=p&&cs&&p[0]===cs.w[0], nm=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
+        return `<br><span class="bbsh${mine?' me':''}" style="margin-top:4px">📤 المسار: ${mine?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}</span>`; })()}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${mateRow(it)}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
   }
 
   /* ---------- الرسالة ---------- */
