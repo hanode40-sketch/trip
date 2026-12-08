@@ -1623,6 +1623,11 @@ applyUILang();
   .bwrap.rl-route [data-card],.bwrap.rl-route [data-busedit],.bwrap.rl-route [data-bussave],.bwrap.rl-route [data-busin]{opacity:.38}
   .bwrap.rl-bus [data-send]{opacity:.38}
   .bbsh{margin-top:8px;font-size:12.5px;color:#64748b}
+  .bbusbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:9px 11px;border-radius:12px;border:1.5px solid var(--nw-line)}
+  .bbusbox .bbl{font-weight:800}
+  .bbusbox.ok{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.45)}.bbusbox.ok .bbl{color:#16a34a}
+  .bbusbox.need{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.55)}.bbusbox.need .bbl{color:#b45309}
+  .bbusbox.need.me{background:rgba(220,38,38,.07);border:2px solid #dc2626}.bbusbox.need.me .bbl{color:#dc2626}
   .bbsh.me{display:inline-block;padding:3px 10px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
   html[data-theme="dark"] .bbsh.me{background:#3a2a10;color:#fcd34d;border-color:#92400e}
   .brole{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f0f9ff;border:1px solid #bae6fd;color:#075985;font-size:14px;line-height:1.7}
@@ -2238,11 +2243,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const mism=info&&TYPEMAP[info[2]]&&TYPEMAP[info[2]]!==busKey(it.bus);
     const bs=busShift(it), cs=curShift(), mine=bs&&cs&&bs.w[0]===cs.w[0];
     const own=bs?`<div class="bbsh${mine?' me':''}">🚌 التسكين وجدول الرحلة: ${mine?'<b>مهمة ورديتك ('+esc(bs.s.name)+')</b>':'وردية <b>'+esc(bs.s.name)+'</b>'+(bs.w[0]<(cs?cs.w[0]:0)?' (السابقة)':'')}</div>`:'';
-    return own+`<div class="bdrv" style="justify-content:flex-start"><span class="s" style="font-weight:700">🚌 رقم الحافلة:</span>
-      ${no?`<b style="direction:ltr">${esc(no)}</b>${info?` <span class="s">(لوحة ${esc(info[1])} · ${esc(info[2])})</span>`:''}${mism?` <span class="btag" style="background:#fee2e2;color:#b91c1c">نوعها مختلف عن الجدول</span>`:''} <span class="s">— ${esc(b[1])} ${esc(b[2])}</span>
+    // صندوق التسكين: أحمر/برتقالي لو ما تسكّن (أبرز لو على ورديتك) · أخضر لو تسكّن
+    return own+`<div class="bbusbox ${no?'ok':mine?'need me':'need'}"><span class="bbl">${no?'✅ تم تسكين الحافلة':'🚌 تسكين الحافلة'}</span>
+      ${no?`<b style="direction:ltr;font-size:18px">${esc(no)}</b>${info?` <span class="s">(لوحة ${esc(info[1])} · ${esc(info[2])})</span>`:''}${mism?` <span class="btag" style="background:#fee2e2;color:#b91c1c">نوعها مختلف عن الجدول</span>`:''} <span class="s">— ${esc(b[1])} ${esc(b[2])}</span>
         <button class="bbtn sm" data-busedit="${esc(it.duty)}">تغيير</button>`
-      :`<input class="bbus" list="bBusList" inputmode="numeric" placeholder="مثال: 4012" data-busin="${esc(it.duty)}" style="width:120px;font:inherit;padding:6px 9px;border-radius:9px;border:1px solid var(--nw-line);background:var(--nw-card);color:var(--nw-ink)">
-        <button class="bbtn sm p" data-bussave="${esc(it.duty)}">حفظ</button><span class="s">مطلوب قبل إرسال جدول الرحلة</span>`}</div>`;
+      :`<input class="bbus" list="bBusList" inputmode="numeric" placeholder="رقم الحافلة" data-busin="${esc(it.duty)}" style="width:190px;font:inherit;font-size:16px;font-weight:700;padding:8px 10px;border-radius:10px;border:2px solid #f59e0b;background:var(--nw-card);color:var(--nw-ink)">
+        <button class="bbtn p" data-bussave="${esc(it.duty)}" style="font-weight:800">💾 حفظ</button><span class="s" style="font-weight:700">⚠️ ما تسكّنت — مطلوب قبل إرسال جدول الرحلة</span>`}</div>`;
   }
   async function saveBus(duty,val){
     const it=dayItems().find(x=>x.duty===duty); if(!it) return;
