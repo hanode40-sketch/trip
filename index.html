@@ -1659,7 +1659,7 @@ applyUILang();
   .tqc.mine{border-color:#f59e0b;border-inline-start-color:var(--bc,#94a3b8);box-shadow:0 0 0 1px #f59e0b}
   .tqc.done{opacity:.75}
   .tqh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-  .tqhr{display:flex;align-items:baseline;gap:8px}.tqx{font-size:13px;font-weight:700;color:var(--nw-muted)}
+  .tqhr{display:flex;align-items:center;gap:8px}.tqx{font-size:13px;font-weight:700;color:var(--nw-muted)}
   .tqhd{flex:1;display:flex;align-items:center;gap:6px;font-size:16px}
   .tqb .bdh{display:none}
   .tqt{font-size:24px;font-weight:800;direction:ltr;unicode-bidi:isolate}
@@ -2324,7 +2324,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     else if(nx==='card'&&one&&bOk) go=`<button class="bbtn p tqgo" data-card="${esc(it.duty)}" data-iq="${esc(one)}">🪪 أرسل جدول الرحلة</button>`;
     else if(nx) go=`<button class="bbtn p tqgo" data-nwt="${esc(it.duty)}">${{route:'📤 أرسل المسار',bus:'🚌 سكّن الحافلة',card:'🪪 أرسل جدول الرحلة'}[nx]} ▾</button>`;
     return `<div class="tqc${all3?' done':''}${mine&&!all3?' mine':''}" style="--bc:${B[0]}">
-      <div class="tqh"><div class="tqhr"><span class="tqt">${esc(it.disp.dt||it.disp.t0)}</span><span class="tqx">🏁 الخروج${dt!=null&&dt>mins(it.disp.t0)?' (الليلة اللي قبل)':''} · ${esc(it.garage)}</span></div>
+      <div class="tqh"><div class="tqhr"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${dt!=null&&dt>mins(it.disp.t0)?'<small>(الليلة اللي قبل)</small>':''}</span><span class="tqx">· ${esc(it.garage)}</span></div>
         <div class="tqhd"><b dir="ltr" style="unicode-bidi:isolate">${esc(it.duty)}</b> <span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span></div>${tag}</div>
       ${rline}
       <div class="tqs"><span dir="rtl" style="unicode-bidi:isolate"><bdi>${esc(f.fr)}</bdi> ← <bdi>${esc(l.to)}</bdi></span>${it.trips.length>1?' ('+it.trips.length+' رحلات)':''} · <span dir="rtl" style="unicode-bidi:isolate">${it.drivers.map(iq=>'<bdi>'+esc((DRV[iq]||[])[1]||iq)+'</bdi>').join(' + ')}</span>${flags}</div>
