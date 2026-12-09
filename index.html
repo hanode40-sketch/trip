@@ -1658,7 +1658,10 @@ applyUILang();
   .tqc{background:var(--nw-card,#fff);border:1px solid var(--nw-line);border-radius:14px;padding:12px 14px;border-inline-start:5px solid var(--bc,#94a3b8);color:var(--nw-ink)}
   .tqc.mine{border-color:#f59e0b;border-inline-start-color:var(--bc,#94a3b8);box-shadow:0 0 0 1px #f59e0b}
   .tqc.done{opacity:.75}
-  .tqh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .tqh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .tqhr{display:flex;align-items:baseline;gap:8px}.tqx{font-size:13px;font-weight:700;color:var(--nw-muted)}
+  .tqhd{flex:1;display:flex;align-items:center;gap:6px;font-size:16px}
+  .tqb .bdh{display:none}
   .tqt{font-size:24px;font-weight:800;direction:ltr;unicode-bidi:isolate}
   .tqtag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--nw-soft);color:var(--nw-muted)}
   .tqtag.r{background:#fee2e2;color:#991b1b}.tqtag.y{background:#fef3c7;color:#92400e}
@@ -2312,15 +2315,19 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const order=TASK==='bus'?['bus','card','route']:['route','bus','card'], nx=order.find(k=>st[k]!=='dn');
     const f=it.trips[0], l=it.trips[it.trips.length-1], rem=exitTs(it)-Date.now(), all3=!nx;
     const tag=all3?'<span class="tqtag" style="background:#dcfce7;color:#166534">✓ مكتمل</span>':rem>0?`<span class="tqtag ${rem<URG_H*3600e3?'r':'y'}">باقي ${left(rem)}</span>`:'';
-    const cs=curShift(), mine=cs&&isMineT(it,cs);
+    const cs=curShift(), mine=cs&&isMineT(it,cs), dt=mins(it.disp.dt);
+    const rline=(()=>{ const p=prepWin(it), me=p&&cs&&p[0]===cs.w[0], nm=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
+      return `<div class="bbsh${me?' me':''}" style="margin:6px 0 4px">📤 المسار: ${me?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}</div>`; })();
     const flags=(staleOpen(it)?' · <b style="color:#b45309">⚠️ تغيّر بعد الإرسال</b>':'')+(supOf(it).some(x=>x.status!=='closed')?' · <b style="color:#b91c1c">🛠 إسناد</b>':'')+(mine?' · <b style="color:#b45309">ورديتك</b>':'');
     let go='';
     if(nx==='route'&&one) go=`<button class="bbtn p tqgo" data-send="${esc(it.duty)}" data-iq="${esc(one)}">📤 أرسل المسار</button>`;
     else if(nx==='card'&&one&&bOk) go=`<button class="bbtn p tqgo" data-card="${esc(it.duty)}" data-iq="${esc(one)}">🪪 أرسل جدول الرحلة</button>`;
     else if(nx) go=`<button class="bbtn p tqgo" data-nwt="${esc(it.duty)}">${{route:'📤 أرسل المسار',bus:'🚌 سكّن الحافلة',card:'🪪 أرسل جدول الرحلة'}[nx]} ▾</button>`;
     return `<div class="tqc${all3?' done':''}${mine&&!all3?' mine':''}" style="--bc:${B[0]}">
-      <div class="tqh"><span class="tqt">${esc(it.disp.dt||it.disp.t0)}</span>${tag}</div>
-      <div class="tqs"><b dir="ltr" style="unicode-bidi:isolate">${esc(it.duty)}</b> · <span dir="rtl" style="unicode-bidi:isolate"><bdi>${esc(f.fr)}</bdi> ← <bdi>${esc(l.to)}</bdi></span>${it.trips.length>1?' ('+it.trips.length+' رحلات)':''} · <span dir="rtl" style="unicode-bidi:isolate">${it.drivers.map(iq=>'<bdi>'+esc((DRV[iq]||[])[1]||iq)+'</bdi>').join(' + ')}</span>${flags}</div>
+      <div class="tqh"><div class="tqhr"><span class="tqt">${esc(it.disp.dt||it.disp.t0)}</span><span class="tqx">🏁 الخروج${dt!=null&&dt>mins(it.disp.t0)?' (الليلة اللي قبل)':''} · ${esc(it.garage)}</span></div>
+        <div class="tqhd"><b dir="ltr" style="unicode-bidi:isolate">${esc(it.duty)}</b> <span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span></div>${tag}</div>
+      ${rline}
+      <div class="tqs"><span dir="rtl" style="unicode-bidi:isolate"><bdi>${esc(f.fr)}</bdi> ← <bdi>${esc(l.to)}</bdi></span>${it.trips.length>1?' ('+it.trips.length+' رحلات)':''} · <span dir="rtl" style="unicode-bidi:isolate">${it.drivers.map(iq=>'<bdi>'+esc((DRV[iq]||[])[1]||iq)+'</bdi>').join(' + ')}</span>${flags}</div>
       <div class="tqst">${order.map(k=>`<span class="${st[k]}">${st[k]==='dn'?'✓ ':''}${nm[k]}</span>`).join('')}</div>
       <div class="tqa">${go}<button class="bbtn${go?'':' tqgo'}" data-nwt="${esc(it.duty)}">${op?'إخفاء التفاصيل ▴':'التفاصيل ▾'}</button></div>
       ${op?'<div class="tqb">'+card(it)+'</div>':''}</div>`;
