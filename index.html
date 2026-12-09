@@ -1645,6 +1645,31 @@ applyUILang();
   @media (max-width:900px){.blist{grid-template-columns:1fr}}
   .bduty{background:var(--nw-card,#fff);border:1px solid var(--nw-line);border-radius:14px;box-shadow:var(--nw-shadow);padding:12px 14px;border-inline-start:5px solid var(--bc,#94a3b8);color:var(--nw-ink)}
   .bduty.done{opacity:.72}
+  /* ✨ الشكل الجديد (اختياري) */
+  .tqui{display:flex;justify-content:flex-end;margin:6px 0 0}
+  .tqk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+  .tqk button{font:inherit;border:0;border-radius:12px;padding:8px 6px;cursor:pointer;font-weight:700;font-size:13px}
+  .tqk b{display:block;font-size:24px;line-height:1.2}
+  .tqk button.on{outline:2px solid currentColor;outline-offset:-2px}
+  .tqk .y,.tqst .td{background:#fef3c7;color:#92400e}.tqk .r,.tqst .lt{background:#fee2e2;color:#991b1b}.tqk .g,.tqst .dn{background:#dcfce7;color:#166534}
+  html[data-theme="dark"] .tqk .y,html[data-theme="dark"] .tqst .td{background:rgba(245,158,11,.16);color:#fbbf24}
+  html[data-theme="dark"] .tqk .r,html[data-theme="dark"] .tqst .lt{background:rgba(239,68,68,.16);color:#f87171}
+  html[data-theme="dark"] .tqk .g,html[data-theme="dark"] .tqst .dn{background:rgba(34,197,94,.16);color:#4ade80}
+  .tqc{background:var(--nw-card,#fff);border:1px solid var(--nw-line);border-radius:14px;padding:12px 14px;border-inline-start:5px solid var(--bc,#94a3b8);color:var(--nw-ink)}
+  .tqc.mine{border-color:#f59e0b;border-inline-start-color:var(--bc,#94a3b8);box-shadow:0 0 0 1px #f59e0b}
+  .tqc.done{opacity:.75}
+  .tqh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .tqt{font-size:24px;font-weight:800;direction:ltr;unicode-bidi:isolate}
+  .tqtag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--nw-soft);color:var(--nw-muted)}
+  .tqtag.r{background:#fee2e2;color:#991b1b}.tqtag.y{background:#fef3c7;color:#92400e}
+  .tqs{color:var(--nw-muted);font-size:13px;margin:2px 0 8px;line-height:1.6}
+  .tqs b{color:var(--nw-ink)}
+  .tqst{display:flex;gap:4px;margin-bottom:8px}
+  .tqst span{flex:1;text-align:center;font-size:12px;font-weight:700;padding:4px 0;border-radius:6px}
+  .tqst .wt{background:var(--nw-soft);color:var(--nw-muted)}
+  .tqa{display:flex;gap:6px}
+  .tqa .tqgo{flex:1;justify-content:center;font-size:15px;padding:10px}
+  .tqb{margin-top:10px}.tqb .bduty{box-shadow:none}
   .bduty.off{opacity:.55}
   .bdh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
   .bdh .t{font-size:17px;font-weight:800;direction:ltr}
@@ -1772,6 +1797,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div class="bshf" id="bShf"></div>
       <div class="bchips" id="bChips"></div>
       <div id="bInfo"></div>
+      <div class="tqui"><button class="bbtn sm" id="bUi"></button></div>
+      <div class="tqk" id="bKpi" style="display:none"></div>
     </div>
     <div id="bList"><div class="bmsg">جاري التحميل...</div></div>
   </div>
@@ -2140,7 +2167,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(FILTER==='miss'||FILTER==='over') L.sort((a,b)=>dlTs(a)-dlTs(b)||exitTs(a)-exitTs(b));
     else L.sort((a,b)=>(exitTs(a)||0)-(exitTs(b)||0)||depTs(a)-depTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q)||busHit(it,q));
-    $('bList').innerHTML=L.length?'<div class="blist">'+L.map(card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
+    nwKpi(BT,n); $('bList').innerHTML=L.length?'<div class="blist">'+L.map(UI_NEW?card2:card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
   }
   const subOf=(it,iq)=>{ const L=SUBS.filter(x=>x.rep===iq&&it.trips.some(t=>nk(t.trip)===nk(x.trip))); return L[L.length-1]||null; };
   function openSwap(duty,iq){
@@ -2269,6 +2296,34 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return `<div class="bstale"><div>⚠️ <b>تغيّر الروستر بعد الإرسال</b></div>
         <div style="margin:4px 0">انرسل ${what} للكابتن <b>${esc(r[1]||x.iq)}</b> <span class="s">(${esc(x.iq)})</span> — ${esc(last.by)} · ${esc(last.at)}<br>وهو الحين <b>مو في هذا الواجب</b> حسب الروستر المرفوع. بلّغه إن الرسالة ملغية ويحذفها.</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-stalewa="${esc(it.duty)}" data-iq="${esc(x.iq)}">📤 إبلاغه بالإلغاء (واتساب)</button><button class="bbtn sm" data-staleok="${esc(it.duty)}" data-iq="${esc(x.iq)}">✓ تم إبلاغه</button></div></div>`; }).join('');
+  }
+  // ✨ الشكل الجديد: بطاقة مختصرة (وقت كبير + خطوات + زر الخطوة الجاية) — التفاصيل الكاملة تنفتح عند الطلب بس
+  let UI_NEW=localStorage.getItem('nwTripUI')==='new'; const NW_OPEN=new Set();
+  function nwUiBtn(){ const b=$('bUi'); if(b) b.textContent=UI_NEW?'↩ الشكل القديم':'✨ جرّب الشكل الجديد'; }
+  function nwKpi(BT,n){ const k=$('bKpi'); if(!k) return; k.style.display=UI_NEW?'':'none'; if(!UI_NEW) return;
+    const T=BT?[['bus','y','باص/جدول ناقص'],['busok','g','مكتمل'],['all','','الكل']]:[['miss','y','لم يُرسل'],['over','r','فات موعده'],['done','g','تم الإرسال']];
+    k.innerHTML=T.map(([f,c,t])=>`<button class="${c}${FILTER===f?' on':''}" data-f="${f}"${c?'':' style="background:var(--nw-soft);color:var(--nw-ink)"'}><b>${n[f]||0}</b>${t}</button>`).join(''); }
+  function card2(it){
+    if(it.off) return card(it);
+    const B=BUS[busKey(it.bus)], op=NW_OPEN.has(it.duty), one=it.drivers.length===1?it.drivers[0]:'';
+    const rOk=dutyDone(it), bOk=!!busOf(it), cOk=it.drivers.every(iq=>sentOf(it,iq).some(x=>x.kind==='بطاقة'));
+    const st={route:rOk?'dn':dutyOver(it)?'lt':'td', bus:bOk?'dn':'td', card:cOk?'dn':bOk?'td':'wt'};
+    const nm={route:'المسار',bus:'الباص',card:'الجدول'};
+    const order=TASK==='bus'?['bus','card','route']:['route','bus','card'], nx=order.find(k=>st[k]!=='dn');
+    const f=it.trips[0], l=it.trips[it.trips.length-1], rem=exitTs(it)-Date.now(), all3=!nx;
+    const tag=all3?'<span class="tqtag" style="background:#dcfce7;color:#166534">✓ مكتمل</span>':rem>0?`<span class="tqtag ${rem<URG_H*3600e3?'r':'y'}">باقي ${left(rem)}</span>`:'';
+    const cs=curShift(), mine=cs&&isMineT(it,cs);
+    const flags=(staleOpen(it)?' · <b style="color:#b45309">⚠️ تغيّر بعد الإرسال</b>':'')+(supOf(it).some(x=>x.status!=='closed')?' · <b style="color:#b91c1c">🛠 إسناد</b>':'')+(mine?' · <b style="color:#b45309">ورديتك</b>':'');
+    let go='';
+    if(nx==='route'&&one) go=`<button class="bbtn p tqgo" data-send="${esc(it.duty)}" data-iq="${esc(one)}">📤 أرسل المسار</button>`;
+    else if(nx==='card'&&one&&bOk) go=`<button class="bbtn p tqgo" data-card="${esc(it.duty)}" data-iq="${esc(one)}">🪪 أرسل جدول الرحلة</button>`;
+    else if(nx) go=`<button class="bbtn p tqgo" data-nwt="${esc(it.duty)}">${{route:'📤 أرسل المسار',bus:'🚌 سكّن الحافلة',card:'🪪 أرسل جدول الرحلة'}[nx]} ▾</button>`;
+    return `<div class="tqc${all3?' done':''}${mine&&!all3?' mine':''}" style="--bc:${B[0]}">
+      <div class="tqh"><span class="tqt">${esc(it.disp.dt||it.disp.t0)}</span>${tag}</div>
+      <div class="tqs"><b>${esc(it.duty)}</b> · <bdi>${esc(f.fr)}</bdi> ← <bdi>${esc(l.to)}</bdi>${it.trips.length>1?' ('+it.trips.length+' رحلات)':''} · ${it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + ')}${flags}</div>
+      <div class="tqst">${order.map(k=>`<span class="${st[k]}">${st[k]==='dn'?'✓ ':''}${nm[k]}</span>`).join('')}</div>
+      <div class="tqa">${go}<button class="bbtn${go?'':' tqgo'}" data-nwt="${esc(it.duty)}">${op?'إخفاء التفاصيل ▴':'التفاصيل ▾'}</button></div>
+      ${op?'<div class="tqb">'+card(it)+'</div>':''}</div>`;
   }
   function card(it){
     const B=BUS[busKey(it.bus)], dt=mins(it.disp.dt), t0=mins(it.disp.t0), prev=dt!=null&&dt>t0;
@@ -2688,6 +2743,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bQ').addEventListener('search',()=>{ if(!$('bQ').value){ $('bSug').style.display='none'; draw(); } });
   $('bRefresh').onclick=()=>{ loadSched(true).then(loadDay); };
   $('bChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
+  $('bKpi').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
+  $('bUi').onclick=()=>{ UI_NEW=!UI_NEW; try{ localStorage.setItem('nwTripUI',UI_NEW?'new':'old'); }catch(e){} nwUiBtn(); draw(); };
+  nwUiBtn();
+  $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-nwt]'); if(!b) return; const d=b.dataset.nwt; if(NW_OPEN.has(d)) NW_OPEN.delete(d); else NW_OPEN.add(d); draw(); });
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-mate]'); if(b) mateModal(b.dataset.mate); });
   // مهمة وردية جاية (مو ورديتك): تنبيه قبل الإرسال/التسكين — المتأخر من الورديات السابقة ما يسأل (هو من مهامك الحين)
   let SHF_OK={};
