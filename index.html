@@ -2845,10 +2845,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
   let SUP_AFTER=null;   // تحديث سجل الإسناد بعد أي إجراء من صفحة السجل
   async function supRefresh(){ await loadSupports($('bDate').value); draw(); if(SUP_AFTER) SUP_AFTER(); }
   const supOf=it=>SUPS.filter(x=>x.duty===it.duty&&x.date===it.date);
-  function supHtml(it){
-    return supOf(it).map(x=>{ const open=x.status!=='closed', resp=minsBetween(x.breakAt,x.arriveAt);
+  function supHtml(it){ return supOf(it).map(supOne).join(''); }
+  function supOne(x){ { const open=x.status!=='closed', resp=minsBetween(x.breakAt,x.arriveAt);
       const drv=[x.d1Name||x.d1,x.d2Name||x.d2].filter(Boolean).join(' + ');
       return `<div class="bsup${open?'':' done'}">
+        ${PG==='support'?`<div class="s" style="font-weight:700">📅 ${esc(String(x.date).split('-').reverse().join('/'))} · الواجب <b dir="ltr">${esc(x.duty)}</b>${x.trip?' · '+esc(x.trip):''}</div>`:''}
         <div><b>🛠 حافلة إسناد</b> — المتعطلة <b>${esc(x.brokenBus||'?')}</b> ← الإسناد <b>${esc(x.supBus||'?')}</b> <span class="s">(${esc(x.garage||'')})</span></div>
         <div class="s">📍 ${esc(x.location||'')}${x.mapUrl?` · <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">الخريطة</a>`:''} · ${esc(x.reason||'')}${x.reasonNote?' — '+esc(x.reasonNote):''}</div>
         <div class="s">⏱ التعطل ${esc(fmtDT(x.breakAt))} · الخروج ${esc(fmtDT(x.outAt))}${x.arriveAt?` · الوصول ${esc(fmtDT(x.arriveAt))} <b>(${durTxt(resp)})</b>`:''} · 👨‍✈️ ${esc(drv)}</div>
@@ -2863,7 +2864,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <button class="bbtn sm" data-sprint="${esc(x.id)}">🖨️ طباعة / PDF</button>
           ${open?`<button class="bbtn sm" data-sedit="${esc(x.id)}">✏️ تعديل</button>`:''}
           ${supCanDel(x)?`<button class="bbtn sm" data-sdel="${esc(x.id)}" style="color:#dc2626;border-color:rgba(220,38,38,.45)">🗑 حذف</button>`:''}
-        </div></div>`; }).join('');
+        </div></div>`; }
   }
   // الحذف: المدير والمشرف أي بلاغ — وصاحب البلاغ بلاغه هو
   // الحذف: مع جدول الصلاحيات = «كامل» أو صاحب البلاغ (لو مو «عرض») · قبله: المدير/المشرف أو صاحب البلاغ
@@ -2918,7 +2919,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const SUPF_K='nwSupForm', SUPF_IDS=['sBroken','sTrip','sLoc','sMap','sReason','sBreak','sReasonNote','sSup','sGar','sOut','sArr'];
   const supfGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(SUPF_K)||'null'); return o&&Date.now()-o.at<24*3600e3?o:null; }catch(_){ return null; } };
   const supfSet=o=>{ try{ localStorage.setItem(SUPF_K,JSON.stringify(Object.assign(o,{at:Date.now()}))); }catch(_){} };
-  function supfClose(){ try{ localStorage.removeItem(SUPF_K); }catch(_){} if(location.hash==='#supf') history.replaceState(null,'',location.pathname+location.search); repHash(); }
+  let SUP_RET=0;   // 1 = جاي من برنامج «حافلات الإسناد» (#support) — بعد البلاغ نرجع له
+  function supfClose(){ try{ localStorage.removeItem(SUPF_K); }catch(_){} if(location.hash==='#supf') history.replaceState(null,'',location.pathname+location.search+(SUP_RET?'#support':'')); repHash(); }
   function supFull(html){
     const w=$('bWrap'), pg=$('supPage'); PG='supf'; w.classList.add('rep'); SUP_AFTER=null;
     pg.innerHTML='<div class="rp sf">'+html+'</div>'; window.scrollTo(0,0);
@@ -3109,35 +3111,42 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
     w.document.close();
   }
-  $('bList').addEventListener('click',e=>{
-    const dl=e.target.closest('[data-sdel]'); if(dl){ const x=SUPS.find(s=>s.id===dl.dataset.sdel); if(x) supDelete(x); return; }
+  let REPD=[];
+  const supFind=id=>SUPS.find(s=>s.id===id)||SUP_OPEN.find(s=>s.id===id)||REPD.find(s=>s.id===id);
+  const supAct=e=>{
+    const dl=e.target.closest('[data-sdel]'); if(dl){ const x=supFind(dl.dataset.sdel); if(x) supDelete(x); return; }
     const a=e.target.closest('[data-sadd]'), ed=e.target.closest('[data-sedit]'), ar=e.target.closest('[data-sarr]'), cl=e.target.closest('[data-sclose]'), wa=e.target.closest('[data-swa]'), pr=e.target.closest('[data-sprint]');
     if(a) return openSupport(a.dataset.sadd);
-    const im=e.target.closest('[data-simg]'); if(im){ const x=SUPS.find(s=>s.id===im.dataset.simg); if(x) supImage(x); return; }
-    const id=(ed||ar||cl||wa||pr||{dataset:{}}).dataset; const x=SUPS.find(s=>s.id===(id.sedit||id.sarr||id.sclose||id.swa||id.sprint)); if(!x) return;
-    if(ed) return openSupport('',x.id);
+    const im=e.target.closest('[data-simg]'); if(im){ const x=supFind(im.dataset.simg); if(x) supImage(x); return; }
+    const id=(ed||ar||cl||wa||pr||{dataset:{}}).dataset; const x=supFind(id.sedit||id.sarr||id.sclose||id.swa||id.sprint); if(!x) return;
+    if(ed){ if(PG==='support'&&x.date!==$('bDate').value){ $('bDate').value=x.date; return Promise.resolve(loadDay()).then(()=>openSupport('',x.id)); } return openSupport('',x.id); }
     if(cl) return supClose(x);
     if(pr) return supPrint(x);
     if(wa){ const L=[x.d1,x.d2].filter(Boolean); if(L.length<2) return supSendWa(x,L[0]); const pick=confirm('إرسال للسائق الأول '+(x.d1Name||x.d1)+'؟\n(إلغاء = للسائق الثاني '+(x.d2Name||x.d2)+')'); return supSendWa(x,pick?x.d1:x.d2); }
     if(ar){ ar.disabled=true; auth.call('supportUpdate',{id:x.id,patch:{arriveAt:nowLocal()}}).then(async j=>{ if(!j||!j.ok) throw new Error((j&&j.error)||''); await supRefresh(); }).catch(err=>{ ar.disabled=false; alert('تعذّر الحفظ: '+(err.message||'')); }); }
-  });
+  };
+  $('bList').addEventListener('click',supAct); $('supPage').addEventListener('click',e=>{ if(PG==='support') supAct(e); });
   // الضغط على تنبيه «بلاغ مفتوح» يفتح سجل الإسناد على البلاغات المفتوحة عشان الموظف يحدّثها
   let REP_OPTS=null;
   document.addEventListener('click',e=>{ const g=e.target.closest('[data-sgo]'); if(!g) return; e.preventDefault(); REP_OPTS={open:1};
     if(location.hash==='#log') supReport(); else location.hash='#log'; });
   /* ======================= 📊 تقارير حافلات الإسناد ======================= */
-  async function supReport(){
+  async function supReport(prog){
     const gN=g=>UI_LANG==='en'&&GAR_EN[g]?GAR_EN[g]:g;
     const d0=new Date(), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
     const O=REP_OPTS||{}; REP_OPTS=null;
     let first=iso(new Date(d0.getFullYear(),d0.getMonth(),1)); const today=iso(d0);
-    if(O.open){ const ds=SUP_OPEN.map(x=>x.date).filter(Boolean).sort(); if(ds[0]&&ds[0]<first) first=ds[0]; }
+    if(O.open||prog){ const ds=SUP_OPEN.map(x=>x.date).filter(Boolean).sort(); if(ds[0]&&ds[0]<first) first=ds[0]; }
     const m=$('supPage'); $('bWrap').classList.add('rep'); window.scrollTo(0,0);
-    m.innerHTML=`<div class="rp"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap"><h2 style="margin:0">🛠️ سجل حافلات الإسناد</h2><button class="bbtn" id="rBack">→ رجوع للوحة الإرسال</button></div>
+    const LIM=GLIM(), me=String(auth.name||'').trim(), GOPT=LIM||GKNOWN;
+    const scope=x=>!LIM||LIM.includes(x.garage)||String(x.by||'').trim()===me;   // كل موظف يشوف بلاغات كراجه (+ اللي فتحها هو)
+    m.innerHTML=`<div class="rp"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap"><div><h2 style="margin:0">🛠️ ${prog?'حافلات الإسناد':'سجل حافلات الإسناد'}</h2>${prog?`<div class="s">افتح بلاغ تعطّل، تابع البلاغات المفتوحة، وراجع السجل${LIM?' — '+esc(LIM.map(gN).join('، ')):''}</div>`:''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${prog?'<button class="bbtn p" id="rNew" style="font-size:15px;padding:10px 18px">➕ بلاغ جديد</button>':''}<button class="bbtn" id="rBack">${prog?'📋 لوحة الإرسال':'→ رجوع للوحة الإرسال'}</button></div></div>
+      ${prog?'<div id="rOpen"></div><h3 style="margin:16px 0 8px">🗂️ السجل</h3>':''}
       <div class="xform" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <label>من تاريخ <input id="rF" type="date" value="${first}"></label>
         <label>إلى تاريخ <input id="rT" type="date" value="${today}"></label>
-        <label>الكراج المرسل <select id="rG"><option value="">كل الكراجات</option>${GKNOWN.map(g=>`<option value="${g}">${gN(g)}</option>`).join('')}</select></label>
+        <label>الكراج المرسل <select id="rG">${LIM&&LIM.length===1?'':'<option value="">'+(LIM?'كل كراجاتي':'كل الكراجات')+'</option>'}${GOPT.map(g=>`<option value="${g}">${gN(g)}</option>`).join('')}</select></label>
         <label>${L('الحالة','Status')} <select id="rS"><option value="">${L('الكل','All')}</option><option value="open"${O.open?' selected':''}>${L('مفتوح','Open')}</option><option value="closed">${L('مغلق','Closed')}</option></select></label>
         <label>سبب التعطل <select id="rR"><option value="">كل الأسباب</option>${SUP_REASONS.map(r=>`<option>${r}</option>`).join('')}</select></label>
         <label>${L('بحث','Search')} <input id="rQ" type="search" placeholder="حافلة / واجب / سائق / موظف"></label>
@@ -3145,16 +3154,19 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0"><button class="bbtn p" id="rGo">🔍 عرض التقرير</button><button class="bbtn" id="rXl" disabled>⬇️ Excel</button></div>
       <div id="rOut"><div class="bmsg">اختر الفترة واضغط «عرض التقرير»</div></div></div>`;
     const q=s2=>m.querySelector(s2); let DATA=[], VIEW=[];
-    q('#rBack').onclick=()=>{ history.replaceState(null,'',location.pathname+location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); };
+    q('#rBack').onclick=()=>{ SUP_RET=0; history.replaceState(null,'',location.pathname+location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); };
+    if(prog) q('#rNew').onclick=()=>{ SUP_RET=1; location.hash='#sup'; };
     const resp=x=>minsBetween(x.breakAt,x.arriveAt);
     const avg=a=>a.length?Math.round(a.reduce((s2,v)=>s2+v,0)/a.length):null;
     const tally=(L,f)=>{ const o={}; L.forEach(x=>{ const k=f(x)||'—'; o[k]=(o[k]||0)+1; }); return Object.entries(o).sort((a,b)=>b[1]-a[1]); };
     const filt=()=>{ const g=q('#rG').value, st=q('#rS').value, rr=q('#rR').value, s2=q('#rQ').value.trim().toLowerCase();
-      return DATA.filter(x=>(!g||x.garage===g)&&(!st||(st==='closed')===(x.status==='closed'))&&(!rr||x.reason===rr)&&
+      return DATA.filter(x=>scope(x)&&(!g||x.garage===g)&&(!st||(st==='closed')===(x.status==='closed'))&&(!rr||x.reason===rr)&&
         (!s2||[x.duty,x.trip,x.brokenBus,x.supBus,x.d1Name,x.d2Name,x.d1,x.d2,x.by,x.location].join(' ').toLowerCase().includes(s2)))
-        .sort((a,b)=>String(b.breakAt).localeCompare(String(a.breakAt))); };
+        .sort((a,b)=>(a.status==='closed')-(b.status==='closed')||String(b.breakAt).localeCompare(String(a.breakAt))); };
     const tbl=(title,rows,h)=>`<div style="flex:1;min-width:220px"><div style="font-weight:800;margin:6px 0">${title}</div><table class="rtb"><tr><th>${h}</th><th>${L('العدد','Count')}</th></tr>${rows.slice(0,10).map(r=>`<tr><td>${esc(r[0])}</td><td><b>${r[1]}</b></td></tr>`).join('')||'<tr><td colspan="2">—</td></tr>'}</table></div>`;
     const render=()=>{ VIEW=filt(); q('#rXl').disabled=!VIEW.length;
+      if(prog){ const OP=DATA.filter(x=>scope(x)&&x.status!=='closed').sort((a,b)=>String(b.breakAt).localeCompare(String(a.breakAt)));
+        q('#rOpen').innerHTML=`<h3 style="margin:4px 0 8px">${OP.length?'🔴 البلاغات المفتوحة ('+OP.length+')':'✅ ما فيه بلاغات مفتوحة'}</h3>`+(OP.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px">${OP.map(supOne).join('')}</div>`:''); }
       const op=VIEW.filter(x=>x.status!=='closed'), R=VIEW.map(resp).filter(v=>v!=null&&v>=0), av=avg(R);
       const tile=(n,l,c)=>`<div style="flex:1;min-width:130px;padding:12px;border:1px solid var(--nw-line);border-radius:12px;text-align:center"><div style="font-size:26px;font-weight:800;color:${c||'inherit'}">${n}</div><div class="s">${l}</div></div>`;
       q('#rOut').innerHTML=!VIEW.length?'<div class="bmsg">'+(q('#rS').value==='open'&&!q('#rQ').value&&!q('#rG').value&&!q('#rR').value?'✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة':'ما فيه بلاغات في هذه الفترة')+'</div>':`
@@ -3171,7 +3183,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       q('#rOut').innerHTML='<div class="bmsg">جاري التحميل...</div>';
       try{ const j=await auth.call('supportRange',{from:f,to:t});
         if(!j||!j.ok) throw new Error(j&&j.error==='UNKNOWN_ACTION'?'التقارير تحتاج تحديث كود Apps Script (supportRange).':j&&j.error==='RANGE_TOO_LONG'?'الفترة طويلة — أقصى شي سنة':((j&&j.error)||''));
-        DATA=j.items||[]; render();
+        DATA=j.items||[]; REPD=DATA; render();
       }catch(e){ q('#rOut').innerHTML='<div class="bwarn">تعذّر التحميل: '+esc(e.message||'')+'</div>'; } };
     ['#rG','#rS','#rR'].forEach(s2=>q(s2).onchange=()=>{ if(DATA.length) render(); }); q('#rQ').oninput=()=>{ if(DATA.length) render(); };
     q('#rXl').onclick=async()=>{ const b=q('#rXl'); b.disabled=true; b.textContent='⏳';
@@ -3385,12 +3397,17 @@ html.nw-ro [data-fnok]{pointer-events:none}
   };
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
-  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':location.hash==='#supf'?'supf':'', w=$('bWrap');
+  function progHead(on){ const h=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!h) return;
+    if(on){ if(!h.dataset.t0){ h.dataset.t0=h.textContent; sm.dataset.t0=sm.textContent; } h.textContent=UI_LANG==='en'?'Support Buses':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'حافلات الإسناد':'Support Buses'); document.title='حافلات الإسناد · أدوات التشغيل'; }
+    else if(h.dataset.t0){ h.textContent=h.dataset.t0; sm.textContent=sm.dataset.t0; } }
+  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':location.hash==='#supf'?'supf':location.hash==='#support'?'support':'', w=$('bWrap');
+    if(h==='support') SUP_RET=1; else if(h==='log'||(!h&&PG!=='supf'&&PG!=='sup')) SUP_RET=0;
+    progHead(h==='support'||(SUP_RET&&(h==='sup'||h==='supf')));
     if(h===PG&&(!h||w.classList.contains('rep'))) return;
     if(PG==='supf'&&h!=='supf') try{ localStorage.removeItem('nwSupForm'); }catch(_){}   // رجوع من البلاغ (زر الرجوع) = إلغاء المسودة
     PG=h; w.classList.remove('rep'); $('supPage').innerHTML=''; SUP_AFTER=null;
-    if(h==='log') supReport(); else if(h==='sup') supPicker(); else if(h==='supf') supfRestore(); }
-  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup|supf)$/.test(location.hash)) repHash(); });
+    if(h==='log') supReport(); else if(h==='support') supReport(true); else if(h==='sup') supPicker(); else if(h==='supf') supfRestore(); }
+  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup|supf|support)$/.test(location.hash)) repHash(); });
   // حافلة إسناد من أعلى اللوحة: أي موظف يختار أي واجب في اليوم (حتى لو من كراج ثاني)
   $('bSupNew').onclick=()=>{ if(!SUP_OK) return openSupport(''); if(location.hash==='#sup') supPicker(); else location.hash='#sup'; };
   // واجبات يوم ثاني (لليوم اللي قبل تاريخ اللوحة) بدون ما نغيّر اللوحة: نجيب الروستر والحافلات ثم نحسبها ونرجّع الحالة
@@ -3446,7 +3463,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     DAYS.filter(D=>!D.items).forEach(D=>itemsFor(D.date).then(L1=>{ D.items=L1.filter(it=>!it.off||it.bus0); }).catch(e=>{ D.items=null; D.err=L('تعذّر تحميل اليوم: ','Could not load the day: ')+(e.message||''); })
       .then(()=>{ if(m.contains(box)){ fillG(); show(); } }));
     const back=()=>{ history.replaceState(null,'',location.pathname+location.search); repHash(); };
-    m.querySelector('#spBack').onclick=back;
+    m.querySelector('#spBack').onclick=()=>{ if(SUP_RET){ history.replaceState(null,'',location.pathname+location.search+'#support'); repHash(); } else back(); };
+    if(SUP_RET) m.querySelector('#spBack').textContent='→ رجوع لحافلات الإسناد';
     box.onclick=async e=>{ const b=e.target.closest('[data-spick]'); if(!b) return; const duty=b.dataset.spick, date=b.dataset.sdate; back();
       if(date!==$('bDate').value){ $('bDate').value=date; await loadDay(); }   // واجب أمس: نفتح اللوحة على تاريخه عشان البلاغ ينحفظ عليه
       openSupport(duty); };
