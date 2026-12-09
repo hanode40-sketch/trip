@@ -1767,6 +1767,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
 </style>
 <div class="bwrap" id="bWrap" style="display:none">
   <div id="supPage"></div>
+<script>/* فتح «حافلات الإسناد» أو السجل مباشرة: نخفي لوحة الإرسال من أول لحظة بدل ما تظهر ثم تتحول */
+(function(){ var h=location.hash; if(!/^#(support|log|sup|supf)$/.test(h)) return;
+  document.getElementById('bWrap').classList.add('rep');
+  document.getElementById('supPage').innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري التحميل...</div>';
+  if(h==='#support'){ document.title='حافلات الإسناد · أدوات التشغيل';
+    var t=function(){ var e=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!e) return false;
+      if(!e.dataset.t0){ e.dataset.t0=e.textContent; sm.dataset.t0=sm.textContent; } var en=(localStorage.getItem('hubLang')==='en'); e.textContent=en?'Support Buses':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(en?'حافلات الإسناد':'Support Buses'); return true; };
+    if(!t()){ var mo=new MutationObserver(function(){ if(t()) mo.disconnect(); }); mo.observe(document.documentElement,{childList:true,subtree:true}); setTimeout(function(){ mo.disconnect(); },15000); } }
+})();</script>
   <div class="btabs"><button data-bt="board" class="on">📋 لوحة الإرسال</button><button data-bt="locs">📍 المواقع</button><button data-bt="manual">✍️ إرسال يدوي</button></div>
   <div id="bLocs" style="display:none">
     <div class="bpanel">
