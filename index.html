@@ -2361,7 +2361,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
             if(tg==='ok') return `<div class="bok">✓ المسار انرسل — ${esc(m[0].by)} · ${esc(m[0].at)}</div>`;
             if(tg==='late') return `<div class="bok" style="color:#d97706">⚠️ انرسل متأخر — ${esc(m[0].by)} · ${esc(m[0].at)} <span class="s">(الموعد ${fmtTs(dl)})</span></div>`;
             if(tg==='over') return `<div class="bno">🔴 لم يُرسل — فات الموعد ${fmtTs(hardTs(it))} (قبل الخروج بـ ${GRACE_H} ساعات)</div>`;
-            if(inGrace(it)){ const h=hardTs(it); return `<div class="bno" style="color:#d97706">⚠️ لم يُرسل — تأخر عن موعد ورديته (${fmtTs(dl)}) · آخر مهلة <b>${fmtTs(h)}</b> (باقي ${left(h-Date.now())})</div>`; }
+            if(inGrace(it)){ const h=hardTs(it), p=prepWin(it), sn=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
+              const dd=new Date(h), td=new Date(), tm=new Date(Date.now()+864e5), hm=pad(dd.getHours())+':'+pad(dd.getMinutes());
+              const day=dd.toDateString()===td.toDateString()?'اليوم':dd.toDateString()===tm.toDateString()?'بكرة':fmtTs(h).split(' ')[0];
+              return `<div class="bno" style="color:#d97706">⚠️ متأخر — أرسله <b>${day} قبل ${hm}</b> (باقي ${left(h-Date.now())})</div><div class="s" style="color:#92400e">كان مطلوب من ${sn?'وردية '+esc(sn):'الوردية المسؤولة'} قبل ${fmtTs(dl)}</div>`; }
             const dp=depTs(it)-Date.now(); if(dp>0&&dp<URG_H*3600e3) return `<div class="bno">🔴 لم يُرسل — باقي ${left(dp)} على المغادرة · أرسله الحين</div>`;
             return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — آخر موعد ${fmtTs(dl)} (باقي ${left(dl-Date.now())})</div>`; })()}
           ${c.length?`<div class="s">🪪 جدول الرحلة انرسل ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
