@@ -2009,9 +2009,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const left=ms=>{ const h=Math.floor(ms/3600e3), m=Math.floor(ms%3600e3/60e3); return h?h+' س '+m+' د':m+' د'; };
   const firstSent=(it,iq)=>{ const L=sentOf(it,iq).filter(x=>x.kind==='مسار').map(x=>tsOf(x.at)).filter(x=>!isNaN(x)); return L.length?Math.min(...L):NaN; };
   /** حالة الكابتن: ok في الوقت · late انرسل متأخر · over ما انرسل والموعد فات · wait باقي وقت */
+  // مهلة: لو فات موعد الوردية المسؤولة، يقدر أي أحد يرسله لين قبل الخروج من الكراج بـ 8 ساعات — بعدها «فات الموعد»
+  const GRACE_H=8;
+  const hardTs=it=>{ const dl=dlTs(it), e=exitTs(it); return isNaN(e)?dl:Math.max(dl,e-GRACE_H*3600e3); };
+  const inGrace=it=>{ const n=Date.now(); return n>dlTs(it)&&n<=hardTs(it); };
   function timing(it,iq){ const dl=dlTs(it), st=firstSent(it,iq);
     if(isSent(it,iq)) return isNaN(st)||st<=dl?'ok':'late';
-    return Date.now()>dl?'over':'wait'; }
+    return Date.now()>hardTs(it)?'over':'wait'; }
   const dutyOver=it=>!it.off&&it.drivers.some(iq=>timing(it,iq)==='over');
   /* ---- تقسيم الإرسال على الورديات: كل وردية تجهّز رحلات الوردية اللي بعدها (A ← رحلات B · B ← C · C ← A بكرة)
      الورديات من النظام (صفحة إثبات الدوام) — «ورديتي» = الوردية الجارية + المتأخر من الورديات السابقة (آخر 24 ساعة) ---- */
@@ -2053,7 +2057,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const busShift=it=>{ const t=exitTs(it); return isNaN(t)?null:instAt(t-BUS_PRE_H*3600e3); };
   const tgtWin=c=>{ if(TASK==='bus') return {s:c.s,w:[c.w[0]+BUS_PRE_H*3600e3,c.w[1]+BUS_PRE_H*3600e3]}; return nextOf(c); };
   const inMine=(it,c)=>{ if(TASK==='bus'){ const b=busShift(it); return !!b&&b.w[0]===c.w[0]; } const p=prepWin(it); return p?p[0]===c.w[0]:false; };
-  const carried=(it,c)=>{ if(TASK==='bus') return false; const d=dlTs(it); return d<c.w[0]&&d>=c.w[0]-864e5&&!it.off&&!dutyDone(it); };
+  const carried=(it,c)=>{ if(TASK==='bus') return false; const d=dlTs(it); return !it.off&&!dutyDone(it)&&((d<c.w[0]&&d>=c.w[0]-864e5)||inGrace(it)); };   // المتأخر + اللي في المهلة يظهر للوردية الحالية
   function shiftView(L,key){ key=key===undefined?SHF:key; if(!key) return L;
     if(key==='mine'){ const c=curShift(); if(!c) return L;
       // لو اختار تاريخ مو تاريخ مهمته (مثلاً اليوم وهو على المسارات = بكرة) نعرض كل رحلات التاريخ بدل قائمة فاضية
@@ -2326,7 +2330,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const tag=all3?'<span class="tqtag" style="background:#dcfce7;color:#166534">✓ مكتمل</span>':rem>0?`<span class="tqtag ${rem<URG_H*3600e3?'r':'y'}">باقي ${left(rem)}</span>`:'';
     const cs=curShift(), mine=cs&&isMineT(it,cs), dt=mins(it.disp.dt);
     const rline=(()=>{ const p=prepWin(it), me=p&&cs&&p[0]===cs.w[0], nm=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
-      return `<div class="bbsh${me?' me':''}" style="margin:6px 0 4px">📤 المسار: ${me?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}</div>`; })();
+      return `<div class="bbsh${me?' me':''}" style="margin:6px 0 4px">📤 المسار: ${me?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}${!dutyDone(it)&&Date.now()>dlTs(it)?' · <b>آخر مهلة '+fmtTs(hardTs(it))+'</b>':''}</div>`; })();
     const flags=(staleOpen(it)?' · <b style="color:#b45309">⚠️ تغيّر بعد الإرسال</b>':'')+(supOf(it).some(x=>x.status!=='closed')?' · <b style="color:#b91c1c">🛠 إسناد</b>':'')+(mine?' · <b style="color:#b45309">ورديتك</b>':'');
     let go='';
     if(nx==='route'&&one) go=`<button class="bbtn p tqgo" data-send="${esc(it.duty)}" data-iq="${esc(one)}">📤 أرسل المسار</button>`;
@@ -2356,7 +2360,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
           ${(()=>{ const tg=timing(it,iq), dl=dlTs(it);
             if(tg==='ok') return `<div class="bok">✓ المسار انرسل — ${esc(m[0].by)} · ${esc(m[0].at)}</div>`;
             if(tg==='late') return `<div class="bok" style="color:#d97706">⚠️ انرسل متأخر — ${esc(m[0].by)} · ${esc(m[0].at)} <span class="s">(الموعد ${fmtTs(dl)})</span></div>`;
-            if(tg==='over') return `<div class="bno">🔴 لم يُرسل — فات الموعد ${fmtTs(dl)}</div>`;
+            if(tg==='over') return `<div class="bno">🔴 لم يُرسل — فات الموعد ${fmtTs(hardTs(it))} (قبل الخروج بـ ${GRACE_H} ساعات)</div>`;
+            if(inGrace(it)){ const h=hardTs(it); return `<div class="bno" style="color:#d97706">⚠️ لم يُرسل — تأخر عن موعد ورديته (${fmtTs(dl)}) · آخر مهلة <b>${fmtTs(h)}</b> (باقي ${left(h-Date.now())})</div>`; }
             const dp=depTs(it)-Date.now(); if(dp>0&&dp<URG_H*3600e3) return `<div class="bno">🔴 لم يُرسل — باقي ${left(dp)} على المغادرة · أرسله الحين</div>`;
             return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — آخر موعد ${fmtTs(dl)} (باقي ${left(dl-Date.now())})</div>`; })()}
           ${c.length?`<div class="s">🪪 جدول الرحلة انرسل ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
@@ -2366,7 +2371,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
     return `<div class="bduty${dutyDone(it)?' done':''}${it.off?' off':''}" style="--bc:${B[0]}"><div class="bdh"><div><span class="t">${esc(it.duty)}</span><span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span>${it.trips.length>1?`<span class="btag" style="background:#ede9fe;color:#5b21b6">${it.trips.length} رحلات</span>`:''}</div>
       <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':(()=>{ const p=prepWin(it), cs=curShift(), mine=p&&cs&&p[0]===cs.w[0], nm=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
-        return `<br><span class="bbsh${mine?' me':''}" style="margin-top:4px">📤 المسار: ${mine?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}</span>`; })()}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${mateRow(it)}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
+        return `<br><span class="bbsh${mine?' me':''}" style="margin-top:4px">📤 المسار: ${mine?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}${!dutyDone(it)&&Date.now()>dlTs(it)?' · <b>آخر مهلة '+fmtTs(hardTs(it))+'</b>':''}</span>`; })()}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${mateRow(it)}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
   }
 
   /* ---------- الرسالة ---------- */
