@@ -2011,10 +2011,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /** حالة الكابتن: ok في الوقت · late انرسل متأخر · over ما انرسل والموعد فات · wait باقي وقت */
   // مهلة: لو فات موعد الوردية المسؤولة، يقدر أي أحد يرسله لين قبل الخروج من الكراج بـ 8 ساعات — بعدها «فات الموعد»
   const GRACE_H=8;
-  const hardTs=it=>{ const dl=dlTs(it), e=exitTs(it); return isNaN(e)?dl:Math.max(dl,e-GRACE_H*3600e3); };
+  // آخر مهلة = قبل نهاية الوردية بساعة — الوردية اللي فيها «الخروج − 8 ساعات»
+  const hardTs=it=>{ const dl=dlTs(it), e=exitTs(it); if(isNaN(e)) return dl; const x=e-GRACE_H*3600e3, w=instAt(x); if(!w) return Math.max(dl,x); const h=w.w[1]-3600e3<=x?w.w[1]-3600e3:w.w[0]-3600e3; return Math.max(dl,h); };   // آخر ساعة من آخر وردية تنتهي قبل «الخروج − 8 ساعات»
   const inGrace=it=>{ const n=Date.now(); return n>dlTs(it)&&n<=hardTs(it); };
   function timing(it,iq){ const dl=dlTs(it), st=firstSent(it,iq);
-    if(isSent(it,iq)) return isNaN(st)||st<=dl?'ok':'late';
+    if(isSent(it,iq)) return isNaN(st)||st<=hardTs(it)?'ok':'late';   // ما يصير «متأخر» إلا بعد آخر مهلة
     return Date.now()>hardTs(it)?'over':'wait'; }
   const dutyOver=it=>!it.off&&it.drivers.some(iq=>timing(it,iq)==='over');
   /* ---- تقسيم الإرسال على الورديات: كل وردية تجهّز رحلات الوردية اللي بعدها (A ← رحلات B · B ← C · C ← A بكرة)
@@ -2360,11 +2361,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
           ${(()=>{ const tg=timing(it,iq), dl=dlTs(it);
             if(tg==='ok') return `<div class="bok">✓ المسار انرسل — ${esc(m[0].by)} · ${esc(m[0].at)}</div>`;
             if(tg==='late') return `<div class="bok" style="color:#d97706">⚠️ انرسل متأخر — ${esc(m[0].by)} · ${esc(m[0].at)} <span class="s">(الموعد ${fmtTs(dl)})</span></div>`;
-            if(tg==='over') return `<div class="bno">🔴 لم يُرسل — فات الموعد ${fmtTs(hardTs(it))} (قبل الخروج بـ ${GRACE_H} ساعات)</div>`;
+            if(tg==='over') return `<div class="bno">🔴 لم يُرسل — فات الموعد ${fmtTs(hardTs(it))}</div>`;
             if(inGrace(it)){ const h=hardTs(it), p=prepWin(it), sn=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
               const dd=new Date(h), td=new Date(), tm=new Date(Date.now()+864e5), hm=pad(dd.getHours())+':'+pad(dd.getMinutes());
               const day=dd.toDateString()===td.toDateString()?'اليوم':dd.toDateString()===tm.toDateString()?'بكرة':fmtTs(h).split(' ')[0];
-              return `<div class="bno" style="color:#d97706">⚠️ متأخر — أرسله <b>${day} قبل ${hm}</b> (باقي ${left(h-Date.now())})</div><div class="s" style="color:#92400e">كان مطلوب من ${sn?'وردية '+esc(sn):'الوردية المسؤولة'} قبل ${fmtTs(dl)}</div>`; }
+              return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — أرسله <b>${day} قبل ${hm}</b> (باقي ${left(h-Date.now())})</div><div class="s">من مهام ${sn?'وردية '+esc(sn):'الوردية المسؤولة'} (انتهت ${fmtTs(dl)}) — انتقل لورديتك</div>`; }
             const dp=depTs(it)-Date.now(); if(dp>0&&dp<URG_H*3600e3) return `<div class="bno">🔴 لم يُرسل — باقي ${left(dp)} على المغادرة · أرسله الحين</div>`;
             return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — آخر موعد ${fmtTs(dl)} (باقي ${left(dl-Date.now())})</div>`; })()}
           ${c.length?`<div class="s">🪪 جدول الرحلة انرسل ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
