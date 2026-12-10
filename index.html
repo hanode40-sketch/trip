@@ -2041,8 +2041,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // الوردية اللي فيها وقت t (أحدث بداية) — و«وردية التجهيز» للرحلة = الوردية اللي قبل وردية مغادرتها
   function instAt(t){ let best=null; SHIFTS_T.forEach(x=>{ const w=shInst(x,t); if(w&&(!best||w[0]>best.w[0])) best={s:x,w}; }); return best; }
   const PREP={};
-  function prepWin(it){ const d=depTs(it); if(isNaN(d)) return null; const k=d+'|'+SHIFTS_T.map(x=>x.id).join(','); if(k in PREP) return PREP[k];
-    // كل وردية ترسل مسارات «نفس ورديتها حق بكرة»: وردية التجهيز = نفس وردية المغادرة قبلها بيوم
+  function prepWin(it){ const d=exitTs(it); if(isNaN(d)) return null; const k=d+'|'+SHIFTS_T.map(x=>x.id).join(','); if(k in PREP) return PREP[k];
+    // كل وردية ترسل مسارات «نفس ورديتها حق بكرة»: وردية التجهيز = نفس وردية **الخروج من الكراج** قبلها بيوم (زي تسكين الباص — مو وقت المغادرة)
     const dep=instAt(d), pr=dep?{s:dep.s,w:[dep.w[0]-864e5,dep.w[1]-864e5]}:null; return PREP[k]=pr?[pr.w[0],pr.w[1],pr.s.id,pr.w[0]+(((hmM(pr.s.end0||pr.s.end)-hmM(pr.s.start)+1440)%1440)||1440)*60e3]:null; }
   const nextOf=c=>({s:c.s,w:[c.w[0]+864e5,c.w[1]+864e5]});   // رحلات المسارات اللي على الوردية = نفس الوردية بكرة
   // مهمتين في «ورديتي»: 📤 المسارات = رحلات الوردية اللي بعدك · 🚌 الباصات وجداول الرحلات = رحلات ورديتك نفسها
