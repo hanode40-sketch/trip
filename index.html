@@ -1652,6 +1652,13 @@ applyUILang();
   .tqk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:8px 0 4px}
   .tqk button{font:inherit;border:0;border-radius:12px;padding:8px 6px;cursor:pointer;font-weight:700;font-size:13px}
   .tqk b{display:block;font-size:24px;line-height:1.2}
+  .tqsl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--nw-line);border-radius:12px;background:var(--nw-card,#fff);font-size:13px}
+  .tqsl-h{font-weight:800;color:var(--nw-muted)}.tqk .tqsl b{display:inline;font-size:13px;line-height:1.4}.tqsl-h small{font-weight:600}
+  .tqsl-s{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:10px;background:var(--nw-soft)}
+  .tqsl-s.me{outline:2px solid #f59e0b}
+  .tqsl-n{font:inherit;font-weight:800;border:0;border-radius:8px;padding:3px 9px;cursor:pointer;background:#fef3c7;color:#92400e}
+  .tqsl-n[data-tk=bus]{background:#ede9fe;color:#5b21b6}.tqsl-n.z{background:#dcfce7;color:#166534}
+  html[data-theme="dark"] .tqsl-n{background:rgba(245,158,11,.18);color:#fbbf24}html[data-theme="dark"] .tqsl-n[data-tk=bus]{background:rgba(139,92,246,.2);color:#c4b5fd}html[data-theme="dark"] .tqsl-n.z{background:rgba(34,197,94,.16);color:#4ade80}
   .tqk .b{background:#ede9fe;color:#5b21b6}html[data-theme="dark"] .tqk .b{background:rgba(139,92,246,.18);color:#c4b5fd}
   .tqk button.on{outline:2px solid currentColor;outline-offset:-2px}
   .tqk .y,.tqst .td{background:#fef3c7;color:#92400e}.tqk .r,.tqst .lt{background:#fee2e2;color:#991b1b}.tqk .g,.tqst .dn{background:#dcfce7;color:#166534}
@@ -2187,7 +2194,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(FILTER==='miss'||FILTER==='over') L.sort((a,b)=>dlTs(a)-dlTs(b)||exitTs(a)-exitTs(b));
     else L.sort((a,b)=>(exitTs(a)||0)-(exitTs(b)||0)||depTs(a)-depTs(b));   // الأقرب موعداً أول (المتأخر من الوردية السابقة يطلع أول تلقائياً)
     if(q) L=L.filter(it=>[it.duty,it.trips.map(t=>t.trip+' '+t.fr+' '+t.to).join(' '),it.drivers.map(iq=>iq+' '+((DRV[iq]||[])[1]||'')).join(' ')].join(' ').toLowerCase().includes(q)||busHit(it,q));
-    nwKpi(BT,n); $('bList').innerHTML=L.length?'<div class="blist">'+L.map(UI_NEW?card2:card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
+    nwKpi(BT,n,all0); $('bList').innerHTML=L.length?'<div class="blist">'+L.map(UI_NEW?card2:card).join('')+'</div>':`<div class="bmsg">${FILTER==='bus'&&act.length?'✅ كل الباصات متسكّنة وجداول الرحلات انرسلت':FILTER==='miss'&&act.length?'✅ كل المسارات انرسلت':FILTER==='over'?'✅ ما فيه مسارات فات موعدها':'لا توجد واجبات'}</div>`;
   }
   const subOf=(it,iq)=>{ const L=SUBS.filter(x=>x.rep===iq&&it.trips.some(t=>nk(t.trip)===nk(x.trip))); return L[L.length-1]||null; };
   function openSwap(duty,iq){
@@ -2320,9 +2327,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // ✨ الشكل الجديد: بطاقة مختصرة (وقت كبير + خطوات + زر الخطوة الجاية) — التفاصيل الكاملة تنفتح عند الطلب بس
   let UI_NEW=localStorage.getItem('nwTripUI2')!=='old'; const NW_OPEN=new Set();
   function nwUiBtn(){ const b=$('bUi'); if(b) b.textContent=UI_NEW?'↩ الشكل القديم':'✨ جرّب الشكل الجديد'; }
-  function nwKpi(BT,n){ const k=$('bKpi'); if(!k) return; k.style.display=UI_NEW?'':'none'; if(!UI_NEW) return;
+  function nwKpi(BT,n,all0){ const k=$('bKpi'); if(!k) return; k.style.display=UI_NEW?'':'none'; if(!UI_NEW) return;
     const T=BT?[['bus','y','باص/جدول ناقص'],['busok','g','مكتمل'],['all','','الكل']]:[['miss','y','لم يُرسل'],['over','r','فات موعده'],['done','g','تم الإرسال'],['bus','b','🚌 باص/جدول ناقص']];
-    k.innerHTML=T.map(([f,c,t])=>`<button class="${c}${FILTER===f?' on':''}" data-f="${f}"${c?'':' style="background:var(--nw-soft);color:var(--nw-ink)"'}><b>${n[f]||0}</b>${t}</button>`).join(''); }
+    k.style.gridTemplateColumns=`repeat(${T.length},minmax(0,1fr))`;
+    k.innerHTML=T.map(([f,c,t])=>`<button class="${c}${FILTER===f?' on':''}" data-f="${f}"${c?'':' style="background:var(--nw-soft);color:var(--nw-ink)"'}><b>${n[f]||0}</b>${t}</button>`).join('')+shiftLeft(all0||[]); }
+  // المتبقي لكل وردية: 📤 مسارات ما انرسلت · 🚌 باص/جدول ناقص — حسب الوردية المسؤولة عن كل مهمة (رحلات التاريخ المعروض)
+  function shiftLeft(all0){ const t0=TASK, cs=curShift(), act=all0.filter(it=>!it.off); if(!act.length) return '';
+    const R=SHIFTS_T.map(x=>{ TASK='route'; const r=shiftView(act,x.id).filter(it=>!dutyDone(it)).length; TASK='bus'; const b=shiftView(act,x.id).filter(busNeed).length; return {x,r,b}; }); TASK=t0;
+    const c=(id,tk,v,ic)=>`<button class="tqsl-n${v?'':' z'}" data-shl="${id}" data-tk="${tk}" title="${tk==='bus'?'باص/جدول ناقص':'مسار ما انرسل'}">${ic} ${v||'✓'}</button>`;
+    return `<div class="tqsl"><span class="tqsl-h">المتبقي لكل وردية <small>(رحلات ${esc($('bDate').value.split('-').reverse().slice(0,2).join('/'))})</small></span>${R.map(({x,r,b})=>`<span class="tqsl-s${cs&&cs.s.id===x.id?' me':''}"><b>وردية ${esc(x.name)}${cs&&cs.s.id===x.id?' (ورديتك)':''}</b>${c(x.id,'route',r,'📤')}${c(x.id,'bus',b,'🚌')}</span>`).join('')}</div>`; }
   function card2(it){
     if(it.off) return card(it);
     const B=BUS[busKey(it.bus)], op=NW_OPEN.has(it.duty), one=it.drivers.length===1?it.drivers[0]:'';
@@ -2771,7 +2784,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bQ').addEventListener('search',()=>{ if(!$('bQ').value){ $('bSug').style.display='none'; draw(); } });
   $('bRefresh').onclick=()=>{ loadSched(true).then(loadDay); };
   $('bChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
-  $('bKpi').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
+  $('bKpi').onclick=e=>{ const s2=e.target.closest('[data-shl]'); if(s2){ SHF=s2.dataset.shl; TASK=s2.dataset.tk; FILTER=TASK==='bus'?'bus':'miss'; try{ localStorage.setItem('nwTripShf',SHF); localStorage.setItem('nwTripTask',TASK); }catch(_){} draw(); return; }
+    const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
   $('bUi').onclick=()=>{ UI_NEW=!UI_NEW; try{ localStorage.setItem('nwTripUI2',UI_NEW?'new':'old'); }catch(e){} nwUiBtn(); draw(); };
   nwUiBtn();
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-nwt]'); if(!b) return; const d=b.dataset.nwt; if(NW_OPEN.has(d)) NW_OPEN.delete(d); else NW_OPEN.add(d); draw(); });
