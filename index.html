@@ -82,6 +82,8 @@ window.NW_MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 window.waHowGet=function(){ if(NW_MOBILE) return 'wa'; var v=''; try{ v=localStorage.getItem('nwWaHow')||''; }catch(e){} return v==='web'?'web':'app'; };
 window.waHowSet=function(v){ try{ localStorage.setItem('nwWaHow',v); }catch(e){} };
 window.waLink=function(num,text,how){ how=how||waHowGet(); var d=String(num||'').replace(/\D/g,''), t=text?encodeURIComponent(text):'';
+  /* رقم سعودي محلي (05xxxxxxxx أو 5xxxxxxxx) → نضيف 966 — وإلا واتساب يقول «الرقم غير موجود» */
+  d=d.replace(/^00/,''); if(/^05\d{8}$/.test(d)) d=d.slice(1); if(/^5\d{8}$/.test(d)) d='966'+d;
   if(how==='app') return 'whatsapp://send?phone='+d+(t?'&text='+t:'');
   if(how==='web') return 'https://web.whatsapp.com/send?phone='+d+(t?'&text='+t:'');
   return 'https://wa.me/'+d+(t?'?text='+t:''); };
