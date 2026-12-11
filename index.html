@@ -1649,9 +1649,10 @@ applyUILang();
   .bduty.done{opacity:.72}
   /* ✨ الشكل الجديد (اختياري) */
   .tqui{display:flex;justify-content:flex-end;margin:6px 0 0}
-  .tqk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+  .tqk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:8px 0 4px}
   .tqk button{font:inherit;border:0;border-radius:12px;padding:8px 6px;cursor:pointer;font-weight:700;font-size:13px}
   .tqk b{display:block;font-size:24px;line-height:1.2}
+  .tqk .b{background:#ede9fe;color:#5b21b6}html[data-theme="dark"] .tqk .b{background:rgba(139,92,246,.18);color:#c4b5fd}
   .tqk button.on{outline:2px solid currentColor;outline-offset:-2px}
   .tqk .y,.tqst .td{background:#fef3c7;color:#92400e}.tqk .r,.tqst .lt{background:#fee2e2;color:#991b1b}.tqk .g,.tqst .dn{background:#dcfce7;color:#166534}
   html[data-theme="dark"] .tqk .y,html[data-theme="dark"] .tqst .td{background:rgba(245,158,11,.16);color:#fbbf24}
@@ -2320,7 +2321,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   let UI_NEW=localStorage.getItem('nwTripUI2')!=='old'; const NW_OPEN=new Set();
   function nwUiBtn(){ const b=$('bUi'); if(b) b.textContent=UI_NEW?'↩ الشكل القديم':'✨ جرّب الشكل الجديد'; }
   function nwKpi(BT,n){ const k=$('bKpi'); if(!k) return; k.style.display=UI_NEW?'':'none'; if(!UI_NEW) return;
-    const T=BT?[['bus','y','باص/جدول ناقص'],['busok','g','مكتمل'],['all','','الكل']]:[['miss','y','لم يُرسل'],['over','r','فات موعده'],['done','g','تم الإرسال']];
+    const T=BT?[['bus','y','باص/جدول ناقص'],['busok','g','مكتمل'],['all','','الكل']]:[['miss','y','لم يُرسل'],['over','r','فات موعده'],['done','g','تم الإرسال'],['bus','b','🚌 باص/جدول ناقص']];
     k.innerHTML=T.map(([f,c,t])=>`<button class="${c}${FILTER===f?' on':''}" data-f="${f}"${c?'':' style="background:var(--nw-soft);color:var(--nw-ink)"'}><b>${n[f]||0}</b>${t}</button>`).join(''); }
   function card2(it){
     if(it.off) return card(it);
