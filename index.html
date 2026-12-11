@@ -2324,7 +2324,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-stalewa="${esc(it.duty)}" data-iq="${esc(x.iq)}">📤 إبلاغه بالإلغاء (واتساب)</button><button class="bbtn sm" data-staleok="${esc(it.duty)}" data-iq="${esc(x.iq)}">✓ تم إبلاغه</button></div></div>`; }).join('');
   }
   // ✨ الشكل الجديد: بطاقة مختصرة (وقت كبير + خطوات + زر الخطوة الجاية) — التفاصيل الكاملة تنفتح عند الطلب بس
-  const UI_NEW=true;   // الشكل الجديد معتمد للكل (الشكل القديم انلغى) const NW_OPEN=new Set();
+  const UI_NEW=true, NW_OPEN=new Set();   // الشكل الجديد معتمد للكل (الشكل القديم انلغى)
   function nwKpi(BT,n,all0){ const k=$('bKpi'); if(!k) return; k.style.display=UI_NEW?'':'none'; if(!UI_NEW) return;
     const T=BT?[['bus','y','باص/جدول ناقص'],['busok','g','مكتمل'],['all','','الكل']]:[['miss','y','لم يُرسل'],['over','r','فات موعده'],['done','g','تم الإرسال'],['bus','b','🚌 باص/جدول ناقص']];
     k.style.gridTemplateColumns=`repeat(${T.length},minmax(0,1fr))`;
