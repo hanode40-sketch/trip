@@ -1819,7 +1819,6 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div class="bshf" id="bShf"></div>
       <div class="bchips" id="bChips"></div>
       <div id="bInfo"></div>
-      <div class="tqui"><button class="bbtn sm" id="bUi"></button></div>
       <div class="tqk" id="bKpi" style="display:none"></div>
     </div>
     <div id="bList"><div class="bmsg">جاري التحميل...</div></div>
@@ -2325,8 +2324,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-stalewa="${esc(it.duty)}" data-iq="${esc(x.iq)}">📤 إبلاغه بالإلغاء (واتساب)</button><button class="bbtn sm" data-staleok="${esc(it.duty)}" data-iq="${esc(x.iq)}">✓ تم إبلاغه</button></div></div>`; }).join('');
   }
   // ✨ الشكل الجديد: بطاقة مختصرة (وقت كبير + خطوات + زر الخطوة الجاية) — التفاصيل الكاملة تنفتح عند الطلب بس
-  let UI_NEW=localStorage.getItem('nwTripUI2')!=='old'; const NW_OPEN=new Set();
-  function nwUiBtn(){ const b=$('bUi'); if(b) b.textContent=UI_NEW?'↩ الشكل القديم':'✨ جرّب الشكل الجديد'; }
+  const UI_NEW=true;   // الشكل الجديد معتمد للكل (الشكل القديم انلغى) const NW_OPEN=new Set();
   function nwKpi(BT,n,all0){ const k=$('bKpi'); if(!k) return; k.style.display=UI_NEW?'':'none'; if(!UI_NEW) return;
     const T=BT?[['bus','y','باص/جدول ناقص'],['busok','g','مكتمل'],['all','','الكل']]:[['miss','y','لم يُرسل'],['over','r','فات موعده'],['done','g','تم الإرسال'],['bus','b','🚌 باص/جدول ناقص']];
     k.style.gridTemplateColumns=`repeat(${T.length},minmax(0,1fr))`;
@@ -2786,8 +2784,6 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
   $('bKpi').onclick=e=>{ const s2=e.target.closest('[data-shl]'); if(s2){ SHF=s2.dataset.shl; TASK=s2.dataset.tk; FILTER=TASK==='bus'?'bus':'miss'; try{ localStorage.setItem('nwTripShf',SHF); localStorage.setItem('nwTripTask',TASK); }catch(_){} draw(); return; }
     const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
-  $('bUi').onclick=()=>{ UI_NEW=!UI_NEW; try{ localStorage.setItem('nwTripUI2',UI_NEW?'new':'old'); }catch(e){} nwUiBtn(); draw(); };
-  nwUiBtn();
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-nwt]'); if(!b) return; const d=b.dataset.nwt; if(NW_OPEN.has(d)) NW_OPEN.delete(d); else NW_OPEN.add(d); draw(); });
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-mate]'); if(b) mateModal(b.dataset.mate); });
   // مهمة وردية جاية (مو ورديتك): تنبيه قبل الإرسال/التسكين — المتأخر من الورديات السابقة ما يسأل (هو من مهامك الحين)
