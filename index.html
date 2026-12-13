@@ -2787,9 +2787,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); if(PG==='log') supReport(); else if(PG==='sup') supPicker(); };
   const L=(a,e)=>UI_LANG==='en'?e:a;   // للتنبيهات (alert/confirm)
   /* ---------- الأحداث ---------- */
-  const now=new Date(); $('bDate').value=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
-  // «ورديتي»: نفتح على تاريخ رحلات الوردية الجارية (غالباً اليوم) بدل بكرة
-  if(SHF==='mine'){ const c=curShift(), n=c&&tgtWin(c); if(n) $('bDate').value=iso(new Date(n.w[0])); }
+  $('bDate').value=iso(new Date());   // اللوحة تفتح دائماً على رحلات اليوم
   loadShiftsT(); setTimeout(()=>loadRoles(true),1200);
   $('bDate').onchange=loadDay;
   /* عرض التاريخ بوضوح: اسم اليوم + اليوم/بكرة/أمس، ويتحدث لو تغيّر التاريخ من أي مكان */
