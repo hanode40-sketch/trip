@@ -75,7 +75,7 @@
   }
   document.querySelector('.lang').onclick=e=>{ const b=e.target.closest('[data-l]'); if(!b) return; LANG=b.dataset.l; try{ localStorage.setItem('myTripsLang',LANG); }catch(_){} paint(); };
   let API=null;
-  const api=()=>API||(API=fetch('https://hanode40-sketch.github.io/all-op/login.html').then(r=>r.text()).then(x=>(x.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1]||''));
+  const api=()=>API||(API=fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()).then(x=>(x.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1]||''));
   const dayName=(d,i)=>{ if(i===0) return t('today'); if(i===1) return t('tom');
     try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
   // مكان الراحة حسب الروستر = كراج مدينة وصول آخر رحلة (نفس قاعدة إدارة السائقين: مكة/جدة/ينبع = الشميسي)

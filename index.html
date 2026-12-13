@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&]card=/.test(location.search)){document.write('<script src="https://hanode40-sketch.github.io/all-op/auth.js" data-tool="trip"><\/script><script src="https://hanode40-sketch.github.io/all-op/i18n.js" data-nobtn><\/script><script src="https://hanode40-sketch.github.io/all-op/i18n/common.js"><\/script><script src="i18n/trip.js"><\/script>');}
+if(!/[?&]card=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js"><\/script>');}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>نورث ويست باص - إرسال مسار الرحلة للكابتن</title>
@@ -2473,12 +2473,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return (pk||P.find(x=>x.wa)||P[0]).d;
   }
   /* ---------- تنبيه المخالفات المرورية (من نظام المخالفات) قبل إرسال جدول الرحلة ---------- */
-  const FINES_API='https://script.google.com/macros/s/AKfycbyhMGws-oWKytVX3_tG_C9SsEwvf6cyLzCJmuiRpm4OyCS3xYcoFmjFfxuRcOrNDTmxfw/exec', FINES_OBJ='https://hanode40-sketch.github.io/fines/objection.html?t=';
+  const FINES_API='https://script.google.com/macros/s/AKfycbyhMGws-oWKytVX3_tG_C9SsEwvf6cyLzCJmuiRpm4OyCS3xYcoFmjFfxuRcOrNDTmxfw/exec', FINES_OBJ='https://op.nwbus.sa/fines/objection.html?t=';
   async function finesPending(iqs){
     try{ const r=await fetch(FINES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(window.NWAuth.attach({action:'pendingFor',iqamas:iqs}))});
       const j=await r.json(); return j&&j.ok?j.drivers||{}:{}; }catch(e){ return {}; } }
   let FINES={};
-  const FINES_SYS='https://hanode40-sketch.github.io/fines/#driver=';
+  const FINES_SYS='https://op.nwbus.sa/fines/#driver=';
   function finesHead(p){ const dl=String(p.deadline||'').replace('T',' ').slice(0,16), L=[];
     if(p.count) L.push(`⚠️ عليه ${p.count} مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى <span dir="ltr">${esc(dl)}</span>`);
     if(p.notSent) L.push(`🟠 عليه ${p.notSent} مخالفة مرورية لم تُرسل له بعد`);
