@@ -1849,7 +1849,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const BUS={ 'VIP':['#d4a017','#fef3c7','#92400e','VIP'], 'WHEELCHAIR':['#0ea5e9','#e0f2fe','#075985','كراسي متحركة'], 'STANDARD':['#94a3b8','#f1f5f9','#334155','عادي'] };
   const GAR=[[/shumays|shumais|yanbu|jeddah|makkah|mecca|الشميسي|جدة|مكة|ينبع/i,'الشميسي'],[/riyadh/i,'الرياض'],[/madinah|medina|rafha/i,'المدينة'],[/tabuk|haql/i,'تبوك'],[/jazan|jizan/i,'جازان'],[/khamis/i,'خميس مشيط'],[/hail/i,'حائل'],[/bashayer/i,'البشائر'],[/buraydah|qassim/i,'بريدة']];
   const garOf=s=>{ for(const [re,g] of GAR) if(re.test(s||'')) return g; return ''; };
-  const gN=g=>String(g||'').replace(/كراج/g,'').trim();
+  const G_AL=[[/خميس|khamis|mushai?y?t/i,'خميس مشيط'],[/شمي?سي|شميسى|shuma?y?i?si|shmeisi/i,'الشميسي'],[/رياض|riyadh/i,'الرياض'],[/تبوك|tabuk/i,'تبوك'],[/مدين|madin|medin/i,'المدينة'],[/جازان|جيزان|jazan|jizan/i,'جازان'],[/بشائر|bashay/i,'البشائر'],[/بريد|buray|قصيم|qassim/i,'بريدة'],[/حائل|hail|hael/i,'حائل'],[/غرب|west/i,'الغربية']];   // اسم الكراج الموحّد (عربي/إنجليزي/«كراج …»/«… / …»)
+  const gN=g=>{ const p=String(g||'').replace(/كراج|garage|depot/gi,'').split(/[\/|]/).map(t=>t.trim()).filter(Boolean), all=p.join(' '); if(!all) return ''; const m=G_AL.find(x=>x[0].test(all)); return m?m[1]:p[0].replace(/\s+/g,' '); };
   const NODISP=s=>/no dispatch/i.test(s||'');
 
   let SCHED=null, META={}, DUTIES=[], ROSTER=null, SENT={}, BUSES={}, MATES={}, SUBS=[], FILTER='miss', LOADING=0, EXTRAS=[], EXD=[];
