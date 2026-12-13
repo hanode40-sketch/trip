@@ -1624,6 +1624,17 @@ applyUILang();
   html[data-theme="dark"] .btabs button.on{background:#2c5cc5}
   .bpanel{background:var(--nw-card,#fff);border:1px solid var(--nw-line,#e5e7eb);border-radius:16px;box-shadow:var(--nw-shadow);padding:14px 16px;margin-bottom:12px;color:var(--nw-ink)}
   .bbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .bdw{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:2px solid #2563eb;border-radius:12px;background:rgba(37,99,235,.08)}
+  .bdw-h{font-size:12.5px;font-weight:800;color:var(--nw-text,inherit)}
+  .bdw-h small{font-weight:500;color:var(--nw-muted)}
+  .bdw-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .bdw-c{position:relative;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--nw-card,#fff);border:1px solid var(--nw-border,#cbd5e1);min-width:170px;cursor:pointer}
+  .bdw-c b{font-size:16px;white-space:nowrap}
+  .bdw-c input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .bdw-tag{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#64748b;color:#fff;white-space:nowrap}
+  .bdw-tag.t0{background:#16a34a}.bdw-tag.t1{background:#2563eb}.bdw-tag.tp{background:#b45309}
+  .bdw-ar{width:34px;height:34px;border-radius:9px;border:1px solid var(--nw-border,#cbd5e1);background:var(--nw-card,#fff);color:inherit;font-size:22px;line-height:1;cursor:pointer}
+  .bdw-q.on{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
   .bbar label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--nw-muted)}
   .bbar input,.bbar select{min-width:150px}
   .bmenu{position:relative}.bmenu>summary{list-style:none;display:inline-block}.bmenu>summary::-webkit-details-marker{display:none}
@@ -1826,8 +1837,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
   <div id="bBoard">
     <div class="bpanel">
       <div class="bbar">
-        <label>تاريخ الرحلات <input type="date" id="bDate"></label>
-        <button class="bbtn sm" data-bd="0">اليوم</button><button class="bbtn sm" data-bd="1">بكرة</button>
+        <div class="bdw" id="bDw">
+          <div class="bdw-h">📅 رحلات يوم <small>(الرحلات اللي تخرج من الكراج في هذا التاريخ)</small></div>
+          <div class="bdw-r">
+            <button class="bdw-ar" id="bDPrev" title="اليوم السابق">›</button>
+            <div class="bdw-c"><b id="bDTxt">—</b><span id="bDTag" class="bdw-tag"></span><input type="date" id="bDate" title="اختر تاريخاً آخر"></div>
+            <button class="bdw-ar" id="bDNext" title="اليوم التالي">‹</button>
+            <button class="bbtn sm bdw-q" data-bd="0">اليوم</button><button class="bbtn sm bdw-q" data-bd="1">بكرة</button>
+          </div>
+        </div>
         <label>الكراج <select id="bGar"><option value="">كل الكراجات</option></select></label>
         <label class="bgrow" style="position:relative">بحث برقم الواجب أو الرحلة أو الحافلة <input type="search" id="bQ" autocomplete="off" placeholder="مثال: NW04 أو NW28-1-1 أو اسم الكابتن أو رقم الحافلة..."><div id="bSug" class="bsug" style="display:none"></div></label>
         <button class="bbtn" id="bRefresh">🔄 تحديث</button>
@@ -2774,6 +2792,16 @@ html.nw-ro [data-fnok]{pointer-events:none}
   if(SHF==='mine'){ const c=curShift(), n=c&&tgtWin(c); if(n) $('bDate').value=iso(new Date(n.w[0])); }
   loadShiftsT(); setTimeout(()=>loadRoles(true),1200);
   $('bDate').onchange=loadDay;
+  /* عرض التاريخ بوضوح: اسم اليوم + اليوم/بكرة/أمس، ويتحدث لو تغيّر التاريخ من أي مكان */
+  (function(){ const WDN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']; let last='';
+    const paint=()=>{ const v=$('bDate').value; if(v===last) return; last=v; const t=iso(new Date()), df=v?Math.round((new Date(v+'T12:00:00')-new Date(t+'T12:00:00'))/864e5):null;
+      $('bDTxt').textContent=v?WDN[new Date(v+'T12:00:00').getDay()]+' '+v.split('-').reverse().join('/'):'—';
+      const tg=$('bDTag'), m={0:['اليوم','t0'],1:['بكرة','t1'],'-1':['أمس','tp']}[df];
+      tg.textContent=m?m[0]:(df==null?'':df>0?'بعد '+df+' أيام':'قبل '+(-df)+' أيام'); tg.className='bdw-tag '+(m?m[1]:df<0?'tp':'');
+      document.querySelectorAll('[data-bd]').forEach(b=>b.classList.toggle('on',String(df)===b.dataset.bd)); };
+    $('bDPrev').onclick=()=>{ $('bDate').value=addDays($('bDate').value||iso(new Date()),-1); paint(); loadDay(); };
+    $('bDNext').onclick=()=>{ $('bDate').value=addDays($('bDate').value||iso(new Date()),1); paint(); loadDay(); };
+    $('bDate').addEventListener('input',paint); $('bDate').addEventListener('click',e=>{ try{ e.target.showPicker(); }catch(_){} }); setInterval(paint,400); paint(); })();
   document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{ $('bDate').value=addDays(iso(new Date()),+b.dataset.bd); loadDay(); });
   $('bGar').onchange=()=>{ applyShifts(); draw(); loadRoles(); };
   /* ---- بحث بقائمة منسدلة: رقم الواجب / رقم الرحلة / الكابتن ---- */
