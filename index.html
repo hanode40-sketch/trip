@@ -1634,6 +1634,8 @@ applyUILang();
   .bdw-tag{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#64748b;color:#fff;white-space:nowrap}
   .bdw-tag.t0{background:#16a34a}.bdw-tag.t1{background:#2563eb}.bdw-tag.tp{background:#b45309}
   .bdw-ar{width:34px;height:34px;border-radius:9px;border:1px solid var(--nw-border,#cbd5e1);background:var(--nw-card,#fff);color:inherit;font-size:22px;line-height:1;cursor:pointer}
+  .bdw-n{font-size:12px;font-weight:700;color:#b45309;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .bdw-n button{font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #b45309;background:transparent;color:inherit;cursor:pointer}
   .bdw-q.on{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
   .bbar label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--nw-muted)}
   .bbar input,.bbar select{min-width:150px}
@@ -1845,6 +1847,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
             <button class="bdw-ar" id="bDNext" title="اليوم التالي">‹</button>
             <button class="bbtn sm bdw-q" data-bd="0">اليوم</button><button class="bbtn sm bdw-q" data-bd="1">بكرة</button>
           </div>
+          <div id="bDNote" class="bdw-n" style="display:none"></div>
         </div>
         <label>الكراج <select id="bGar"><option value="">كل الكراجات</option></select></label>
         <label class="bgrow" style="position:relative">بحث برقم الواجب أو الرحلة أو الحافلة <input type="search" id="bQ" autocomplete="off" placeholder="مثال: NW04 أو NW28-1-1 أو اسم الكابتن أو رقم الحافلة..."><div id="bSug" class="bsug" style="display:none"></div></label>
@@ -2119,7 +2122,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const w=tgtWin(c).w, D=$('bDate').value; MINE_ALL=!(D===iso(new Date(w[0]))||D===iso(new Date(w[1]-60e3)));
       return L; }   // «ورديتي»: كل الرحلات تظهر، وكل بطاقة مكتوب عليها الوردية المسؤولة — ومهام ورديتك أول القائمة
     const x=SHIFTS_T.find(z=>z.id===key); return x?L.filter(it=>{ if(TASK==='bus'){ const b=busShift(it); return !!b&&b.s.id===x.id; } const p=prepWin(it); return p&&p[2]===x.id; }):L; }
-  async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_ALL=j.shifts.filter(x=>x.on!==0); applyShifts(); try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} }
+  async function loadShiftsT(){ try{ const j=await auth.call('attShifts',{}); if(j&&j.ok&&Array.isArray(j.shifts)&&j.shifts.length){ SHIFTS_ALL=j.shifts.filter(x=>x.on!==0); applyShifts(); try{ localStorage.setItem('sh_shifts1',JSON.stringify(j.shifts)); }catch(_){} draw(); } }catch(_){} try{ autoShiftDate(); }catch(_){} }
   /* ---- أدوار الموظفين في الوردية (من إثبات الدوام): 📤 المسارات · 🚌 الباصات وجداول الرحلات — تناوب يومي ---- */
   let ROLES=null, ROLE_OK=0;
   const RL={route:'📤 إرسال المسارات',bus:'🚌 تسكين الباصات وجداول الرحلات',both:'📤 المسارات + 🚌 الباصات والجداول'};
@@ -2787,7 +2790,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
   if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); if(PG==='log') supReport(); else if(PG==='sup') supPicker(); };
   const L=(a,e)=>UI_LANG==='en'?e:a;   // للتنبيهات (alert/confirm)
   /* ---------- الأحداث ---------- */
-  $('bDate').value=iso(new Date());   // اللوحة تفتح دائماً على رحلات اليوم
+  $('bDate').value=iso(new Date());   // اللوحة تفتح على رحلات اليوم
+  /* المرحّل: تفتح على تاريخ رحلات ورديته — الوردية الليلية (C) رحلاتها بكرة — مع سطر يوضح السبب + «ارجع لليوم» */
+  let D_TOUCH=false, D_AUTO=false;
+  function autoShiftDate(){ if(D_TOUCH||D_AUTO||!isDisp) return; const c=curShift(); if(!c) return; D_AUTO=true;
+    const d=iso(new Date(c.w[1]-60e3)), t=iso(new Date()); if(d<=t) return;
+    $('bDate').value=d; loadDay(); const n=$('bDNote');
+    n.innerHTML='ℹ️ فتحنا على رحلات بكرة لأنها رحلات ورديتك ('+esc(c.s.name||c.s.id||'')+') <button type="button" id="bDBack">ارجع لليوم</button>'; n.style.display='flex';
+    $('bDBack').onclick=()=>{ $('bDate').value=t; n.style.display='none'; D_TOUCH=true; loadDay(); }; }
+  setTimeout(autoShiftDate,0);
   loadShiftsT(); setTimeout(()=>loadRoles(true),1200);
   $('bDate').onchange=loadDay;
   /* عرض التاريخ بوضوح: اسم اليوم + اليوم/بكرة/أمس، ويتحدث لو تغيّر التاريخ من أي مكان */
@@ -2797,10 +2808,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const tg=$('bDTag'), m={0:['اليوم','t0'],1:['بكرة','t1'],'-1':['أمس','tp']}[df];
       tg.textContent=m?m[0]:(df==null?'':df>0?'بعد '+df+' أيام':'قبل '+(-df)+' أيام'); tg.className='bdw-tag '+(m?m[1]:df<0?'tp':'');
       document.querySelectorAll('[data-bd]').forEach(b=>b.classList.toggle('on',String(df)===b.dataset.bd)); };
-    $('bDPrev').onclick=()=>{ $('bDate').value=addDays($('bDate').value||iso(new Date()),-1); paint(); loadDay(); };
-    $('bDNext').onclick=()=>{ $('bDate').value=addDays($('bDate').value||iso(new Date()),1); paint(); loadDay(); };
-    $('bDate').addEventListener('input',paint); $('bDate').addEventListener('click',e=>{ try{ e.target.showPicker(); }catch(_){} }); setInterval(paint,400); paint(); })();
-  document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{ $('bDate').value=addDays(iso(new Date()),+b.dataset.bd); loadDay(); });
+    $('bDPrev').onclick=()=>{ D_TOUCH=true; $('bDNote').style.display='none'; $('bDate').value=addDays($('bDate').value||iso(new Date()),-1); paint(); loadDay(); };
+    $('bDNext').onclick=()=>{ D_TOUCH=true; $('bDNote').style.display='none'; $('bDate').value=addDays($('bDate').value||iso(new Date()),1); paint(); loadDay(); };
+    $('bDate').addEventListener('input',paint); $('bDate').addEventListener('change',()=>{ D_TOUCH=true; $('bDNote').style.display='none'; }); $('bDate').addEventListener('click',e=>{ try{ e.target.showPicker(); }catch(_){} }); setInterval(paint,400); paint(); })();
+  document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{ D_TOUCH=true; $('bDNote').style.display='none'; $('bDate').value=addDays(iso(new Date()),+b.dataset.bd); loadDay(); });
   $('bGar').onchange=()=>{ applyShifts(); draw(); loadRoles(); };
   /* ---- بحث بقائمة منسدلة: رقم الواجب / رقم الرحلة / الكابتن ---- */
   let tm, SUG=[], SI=-1;
