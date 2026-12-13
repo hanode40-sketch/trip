@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&]card=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js"><\/script>');}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>نورث ويست باص - إرسال مسار الرحلة للكابتن</title>
@@ -806,8 +806,19 @@ async function getDuty(){
 }
 function downloadDuty(d){ const a=document.createElement('a'); a.href=URL.createObjectURL(d.blob); a.download=d.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
 const dutyShare2Btn=document.getElementById('duty-share2-btn');
+/* الرابط القصير: بيانات الجدول تنحفظ في الخادم برقم عشوائي (?c=…) — ما يظهر في الرابط إقامة ولا جوال */
+let TC_ON=false; const TC_IDS={};
+if(!/[?&](card|c)=/.test(location.search)) (function tcProbe(n){ if(window.NWAuth&&NWAuth.call){ NWAuth.call('tcSave',{probe:1}).then(j=>{ TC_ON=!!(j&&j.ok); }).catch(()=>{}); } else if(n<40) setTimeout(()=>tcProbe(n+1),250); })(0);
+function tcId(){ const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r=new Uint8Array(10); crypto.getRandomValues(r); return Array.from(r,x=>a[x%a.length]).join(''); }
 function cardLink(D){
   if(!/^https?:/.test(location.protocol)) return '';
+  if(TC_ON){
+    const P=p=>p?{name:p.name||'',iqama:p.iqama||'',mobile:localMobile(p.mobile)}:null;
+    const data={code:D.code||'',trip:D.trip||'',date:D.date||'',bus:D.bus||'',p1:P(D.p1),p2:P(D.p2)}; if(D.ex) data.ex=D.ex;
+    const k=JSON.stringify(data); let id=TC_IDS[k];
+    if(!id){ id=TC_IDS[k]=tcId(); NWAuth.call('tcSave',{id,data}).then(j=>{ if(!j||!j.ok) delete TC_IDS[k]; }).catch(()=>{ delete TC_IDS[k]; }); }
+    return location.origin+location.pathname+'?c='+id;
+  }
   const q=new URLSearchParams({card:D.code,t:D.trip||'',d:D.date||'',b:D.bus||''});
   [D.p1,D.p2].forEach((p,i)=>{ if(p){ q.set('n'+(i+1),p.name); q.set('i'+(i+1),p.iqama); q.set('m'+(i+1),localMobile(p.mobile)); } });
   if(D.ex) q.set('x',JSON.stringify(D.ex));
@@ -1125,8 +1136,23 @@ sendBtn.addEventListener('click',()=>openChooser(1));
 send2Btn.addEventListener('click',()=>openChooser(2));
 
 // ---------- Card view: driver opens the link from WhatsApp ----------
-(function(){
-  const q=new URLSearchParams(location.search), code=q.get('card');
+(async function(){
+  let q=new URLSearchParams(location.search);
+  const cid=q.get('c');
+  if(cid&&!q.get('card')){
+    const cv0=document.getElementById('card-view'); document.querySelectorAll('.wrap > *').forEach((el,i)=>{ if(i>0&&el.id!=='card-view') el.style.display='none'; }); cv0.style.display='block';
+    const st0=document.getElementById('cv-status'); st0.textContent='⏳ جاري تحميل جدول الرحلة… Loading';
+    try{
+      const html=await fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()), api=(html.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1];
+      const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
+      if(!j||!j.ok||!j.data) throw 0;
+      const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
+      [x.p1,x.p2].forEach((p,i)=>{ if(p){ n.set('n'+(i+1),p.name||''); n.set('i'+(i+1),p.iqama||''); n.set('m'+(i+1),p.mobile||''); } });
+      if(x.ex) n.set('x',JSON.stringify(x.ex));
+      q=n;
+    }catch(e){ st0.textContent='⚠️ الرابط غير صحيح أو تعذّر التحميل — تأكد من الإنترنت وأعد فتح الرابط'; st0.style.color='var(--text-danger)'; return; }
+  }
+  const code=q.get('card');
   if(!code) return;
   document.querySelectorAll('.wrap > *').forEach((el,i)=>{ if(i>0&&el.id!=='card-view') el.style.display='none'; });
   const cv=document.getElementById('card-view'); cv.style.display='block';
@@ -1826,7 +1852,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
 </div>
 <script>
 (function(){
-  if(/[?&]card=/.test(location.search)) return;            // صفحة بطاقة الكابتن
+  if(/[?&](card|c)=/.test(location.search)) return;            // صفحة بطاقة الكابتن
   const auth=window.NWAuth; if(!auth||!auth.call) return;
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
