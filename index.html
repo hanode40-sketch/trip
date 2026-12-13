@@ -808,7 +808,7 @@ function downloadDuty(d){ const a=document.createElement('a'); a.href=URL.create
 const dutyShare2Btn=document.getElementById('duty-share2-btn');
 /* الرابط القصير: بيانات الجدول تنحفظ في الخادم برقم عشوائي (?c=…) — ما يظهر في الرابط إقامة ولا جوال */
 let TC_ON=false; const TC_IDS={};
-if(!/[?&](card|c)=/.test(location.search)) (function tcProbe(n){ if(window.NWAuth&&NWAuth.call){ NWAuth.call('tcSave',{probe:1}).then(j=>{ TC_ON=!!(j&&j.ok); }).catch(()=>{}); } else if(n<40) setTimeout(()=>tcProbe(n+1),250); })(0);
+if(!/[?&](card|c)=/.test(location.search)) (function tcProbe(n){ if(window.NWAuth&&NWAuth.call){ NWAuth.call('tcSave',{probe:1}).then(j=>{ TC_ON=!!(j&&j.ok); if(!TC_ON) setTimeout(()=>tcProbe(0),60000); }).catch(()=>setTimeout(()=>tcProbe(0),60000)); } else if(n<40) setTimeout(()=>tcProbe(n+1),250); })(0);
 function tcId(){ const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r=new Uint8Array(10); crypto.getRandomValues(r); return Array.from(r,x=>a[x%a.length]).join(''); }
 function cardLink(D){
   if(!/^https?:/.test(location.protocol)) return '';
