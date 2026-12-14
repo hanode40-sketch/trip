@@ -1812,7 +1812,7 @@ applyUILang();
 /* صلاحية «عرض» (nw-ro): يشوف اللوحة والسجلات والتقارير بدون إرسال أو تعديل */
 html.nw-ro [data-send],html.nw-ro [data-swap],html.nw-ro [data-unsub],html.nw-ro [data-staleun],html.nw-ro [data-staleok],html.nw-ro [data-stalewa],
 html.nw-ro [data-busin],html.nw-ro [data-bussave],html.nw-ro [data-busedit],html.nw-ro [data-sadd],html.nw-ro [data-sedit],html.nw-ro [data-sarr],
-html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-fnlink],
+html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-fnlink],html.nw-ro [data-fnsend],html.nw-ro #fnSend,
 html.nw-ro [data-ra=arr],html.nw-ro [data-ra=close],html.nw-ro [data-ra=wa],html.nw-ro #bSupNew,html.nw-ro #bXNew,html.nw-ro [data-bt=manual]{display:none!important}
 html.nw-ro [data-fnok]{pointer-events:none}
 </style>
@@ -2543,7 +2543,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         ${p.noted?`✅ تم التنبيه والتحدث مع الكابتن — ${esc(p.noted.by)} · ${esc(p.noted.at)}`:'شفت التنبيه وتحدثت مع الكابتن عن المخالفات'}</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
       ${p.token?`<button class="bbtn sm" data-fnlink="${esc(iq)}">📲 رابط المخالفات</button>`:''}
-      ${p.notSent?`<a class="bbtn sm wa" href="${FINES_SYS+encodeURIComponent(iq)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ إرسال المخالفات من نظام المخالفات</a>`:''}</div></div>`; }
+      ${p.notSent?`<button class="bbtn sm wa" data-fnsend="${esc(iq)}" data-duty="${esc(it.duty)}">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}</div></div>`; }
   async function finesNote(iq,duty){ const p=FINES[iq]; if(!p) return;
     try{ const r=await fetch(FINES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
         body:JSON.stringify(window.NWAuth.attach({action:'pendingNote',iqama:iq,duty,vnos:p.vnos||p.items.map(x=>x.vno).join(',')}))}); const j=await r.json();
@@ -2556,22 +2556,36 @@ html.nw-ro [data-fnok]{pointer-events:none}
     }catch(e){ alert('ما انلغى التأكيد — تأكد من الاتصال'); } draw(); return false; }
   function finesLink(iq){ const p=FINES[iq]; if(!p||!p.token) return; const dl=String(p.deadline||'').replace('T',' ').slice(0,16);
     waGo(String(waNum(iq)).replace(/\D/g,''),'السيد/ '+(p.name||'')+'\nلديك '+p.count+' مخالفة مرورية بانتظار إقرارك أو اعتراضك حتى '+dl+':\n'+FINES_OBJ+encodeURIComponent(p.token)+'\n\nYou have '+p.count+' traffic violation(s) awaiting your acknowledgement or objection. Please open the link above.'); }
+  /* إرسال المخالفات غير المبلّغة مباشرة من اللوحة: تنسجل في نظام المخالفات (تبدأ مهلة الاعتراض) ثم يفتح الواتساب برابط الإقرار/الاعتراض */
+  async function finesSend(iq,duty,btn,num){ const p=FINES[iq]; if(!p||!p.notSent) return;
+    const ph=num?(window.waDigits?waDigits(num):String(num).replace(/\D/g,'')):String(waNum(iq)||'').replace(/\D/g,'');
+    if(ph.length<9){ alert('ما فيه رقم واتساب صحيح للكابتن'); return; }
+    if(!confirm('إرسال '+p.notSent+' مخالفة مرورية للكابتن '+(p.name||'')+'؟\nتبدأ مهلة الإقرار أو الاعتراض من الحين.')) return;
+    if(btn){ btn.disabled=true; btn.textContent='⏳ جاري التسجيل…'; }
+    try{ const r=await fetch(FINES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(window.NWAuth.attach({action:'dispatchSend',iqama:iq,phone:ph,duty}))}); const j=await r.json();
+      if(!j||!j.ok) throw new Error((j&&(j.message||j.error))||'');
+      const D=await finesPending([iq]); if(D[iq]) FINES[iq]=D[iq]; else delete FINES[iq]; draw();
+      const dl=String(j.deadline||'').replace('T',' ').slice(0,16), L=(j.items||[]).map(x=>'• '+x.vno+' — '+x.descAr+' — '+x.dateG).join('\n');
+      waGo(ph,'السيد/ '+(j.name||'')+'\nلديك '+(j.items||[]).length+' مخالفة مرورية:\n'+L+'\n\nافتح الرابط وأقرّ بالمخالفة أو اعترض عليها خلال '+(j.objHours||48)+' ساعة (حتى '+dl+'):\n'+FINES_OBJ+encodeURIComponent(j.token)+
+        '\n\nآپ کی '+(j.items||[]).length+' ٹریفک خلاف ورزیاں ہیں۔ لنک کھولیں اور '+(j.objHours||48)+' گھنٹے میں تسلیم کریں یا اعتراض کریں۔\nYou have '+(j.items||[]).length+' traffic violation(s). Open the link to acknowledge or object within '+(j.objHours||48)+' hours.');
+    }catch(e){ alert('ما انرسلت المخالفات: '+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent='📤 إرسال المخالفات للكابتن'; } } }
   function finesAlert(m,it,iq,kind,num){
     const box=document.createElement('div'); m.firstElementChild.insertBefore(box,m.firstElementChild.children[2]||null);
     finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p){ delete FINES[iq]; return; } FINES[iq]=p;
       const dl=String(p.deadline||'').replace('T',' ').slice(0,16), must=kind==='card';
       box.innerHTML=`<div style="border:2px solid #dc2626;background:rgba(220,38,38,.08);border-radius:12px;padding:10px 12px;margin:0 0 10px">
         <b style="color:#dc2626">${finesHead(p)}</b>
-        <div class="bnote" style="margin:4px 0">تحدّث مع الكابتن قبل المغادرة${p.count?': يفتح رسالة المخالفات على الواتساب ويؤكد <b>الإقرار</b> أو <b>الاعتراض</b>':''}${p.notSent?(p.count?'، و':': ')+'المخالفات غير المُرسلة تُرسل له من <b>نظام المخالفات</b>':''}.</div>
+        <div class="bnote" style="margin:4px 0">تحدّث مع الكابتن قبل المغادرة${p.count?': يفتح رسالة المخالفات على الواتساب ويؤكد <b>الإقرار</b> أو <b>الاعتراض</b>':''}${p.notSent?(p.count?'، و':': ')+'أرسل له المخالفات غير المُرسلة من الزر تحت، ويقرّ أو يعترض عليها من جواله':''}.</div>
         ${p.items.length?`<div class="bnote" style="max-height:90px;overflow:auto;margin:4px 0">${p.items.map(x=>`• ${esc(x.vno)} — ${esc(x.descAr)} — ${esc(x.dateG)}`).join('<br>')}</div>`:''}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">
         ${p.token?`<button class="bbtn" id="fnResend">📲 إعادة إرسال رابط المخالفات للكابتن</button>`:''}
-        ${p.notSent?`<a class="bbtn wa" href="${FINES_SYS+encodeURIComponent(iq)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ إرسال المخالفات من نظام المخالفات</a>`:''}</div>
+        ${p.notSent?`<button class="bbtn wa" id="fnSend">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}</div>
         <label class="bnote" style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-weight:700"><input type="checkbox" id="fnTalk"> شفت التنبيه وتحدثت مع الكابتن عن المخالفات${must?' (مطلوب قبل إرسال جدول الرحلة)':''}</label></div>`;
       m.dataset.fines=must?'1':'';
       if(p.noted){ const t=box.querySelector('#fnTalk'); t.checked=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" id="fnBy">('+esc(p.noted.by)+' · '+esc(p.noted.at)+')</span>'); }
       const rs=box.querySelector('#fnResend'); if(rs) rs.onclick=()=>{ const d=window.waDigits?waDigits(num.value):num.value.replace(/\D/g,'');
         waGo(d,'السيد/ '+(p.name||'')+'\nلديك '+p.count+' مخالفة مرورية بانتظار إقرارك أو اعتراضك حتى '+dl+':\n'+FINES_OBJ+encodeURIComponent(p.token)+'\n\nYou have '+p.count+' traffic violation(s) awaiting your acknowledgement or objection. Please open the link above.',isMobile?'wa':m.querySelector('#bmHow').value); };
+      const fs=box.querySelector('#fnSend'); if(fs) fs.onclick=async()=>{ await finesSend(iq,it.duty,fs,num.value); if(m.isConnected){ box.remove(); finesAlert(m,it,iq,kind,num); } };
       box.querySelector('#fnTalk').onchange=async e=>{ const t=e.target; t.disabled=true;
         if(t.checked){ await finesNote(iq,it.duty); t.checked=!!(FINES[iq]&&FINES[iq].noted); }
         else { const ok=await finesUnnote(iq,it.duty); if(ok){ const b=box.querySelector('#fnBy'); if(b) b.remove(); } else t.checked=true; }
@@ -2778,7 +2792,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     ['ركاب زيادة','Extra passengers'],['باص بديل (عطل)','Replacement bus (breakdown)'],['طلب الإدارة','Management request'],
     ['حدد رقم الحافلة أول','Set the bus number first'],['الكابتن متعذر؟ بدّله','Captain unavailable? Swap him'],['↻ إعادة','↻ Resend'],
     ['رحلات يوم','Trips on'],['(الرحلات اللي تخرج من الكراج في هذا التاريخ)','(trips leaving the depot on this date)'],['ارجع لليوم','Back to today'],['ℹ️ فتحنا على رحلات بكرة لأنها رحلات ورديتك','ℹ️ Opened on tomorrow — these are the trips of your shift'],['اليوم السابق','Previous day'],['اختر تاريخاً آخر','Pick another date'],['🕐 ورديتي','🕐 My shift'],['(ورديتك)','(yours)'],['📤 المسارات · رحلات ','📤 Routes · shift '],['🚌 الباصات والجداول · رحلات ','🚌 Buses & cards · shift '],['📤 المسارات + 🚌 الباصات والجداول','📤 Routes + 🚌 Buses & cards'],['🚌 تسكين الباصات وجداول الرحلات','🚌 Bus allocation & trip cards'],['📤 إرسال المسارات','📤 Send routes'],['🚌 الباصات والجداول','🚌 Buses & cards'],['📤 المسارات','📤 Routes'],['إرسال المسارات','Send routes'],['المسارات','Routes'],['الباصات والجداول','Buses & cards'],['👥 أدوار وردية ','👥 Shift roles '],['⚙️ الأدوار','⚙️ Roles'],['📅 تعرض ','📅 Showing '],['كل رحلات ','all trips of '],[' — مهمتك الحين (',' — your current task ('],[') على تاريخ ',') is on '],['ارجع لمهمتي','Back to my task'],['فات موعده','Overdue'],['باص/جدول ناقص','Bus/card missing'],['المتبقي لكل وردية','Remaining per shift'],['(رحلات ','(trips '],['📤 المسار: ','📤 Route: '],['مهمة ورديتك (','your shift task ('],[' · قبل ',' · by '],['آخر مهلة ','final deadline '],['أرسل جدول الرحلة','Send trip card'],['أرسل المسار','Send route'],['المسار','Route'],['الباص','Bus'],['الجدول','Card'],[' واجب فيه كابتن انرسل له المسار ثم تغيّر الروستر وما عاد في الواجب — اضغط «⚠️ تغيّر بعد الإرسال» وبلّغهم بالإلغاء.',' duties where a captain got the route, then the roster changed and he is no longer on the duty — press «⚠️ Changed after sending» and notify them of the cancellation.'],['📅 الجدول','📅 Schedule'],[' · رفعه ',' · uploaded by '],[' · 📋 روستر ',' · 📋 Roster '],[' رحلة',' trips'],[' — إرسال المسارات لرحلات وردية ',' — sending routes for the trips of shift '],[' حق بكرة',' tomorrow'],[' (المغادرة من ',' (departures from '],[' إلى ',' to '],['واجب متأخر من الوردية السابقة','duties overdue from the previous shift'],[' ما انرسل مساره — طالع أول القائمة، كمّله الحين.',' route not sent — top of the list, finish it now.'],['📤 المطلوب منك الحين:','📤 Your task now:'],['أرسل المسار لـ ','Send the route to '],[' قبل نهاية ورديتك ',' before your shift ends '],[' — ابدأ بالأحمر، والقائمة مرتّبة.',' — start with red; the list is sorted.'],['✅ خلّصت كل المسارات المطلوبة منك.','✅ All your routes are done.'],[' يطلع في ورديتك وناقصه تسكين باص أو جدول رحلة.',' leave in your shift and still need a bus or trip card.'],[' وما انرسل مساره — لازم يترسل الحين.',' and the route is not sent — send it now.'],[' واجب باقي على مغادرته أقل من ',' duties departing in less than '],[' ساعات',' hours'],[' واجب',' duties'],['وردية ','Shift '],[' أيام',' days'],
-    ['👁 اطّلع ','👁 Seen '],['اطّلع على رحلته ','Seen his trip '],    [' ← ',' → '],['،',','],[' س ','h '],[' د)','m)']
+    ['👁 اطّلع ','👁 Seen '],['اطّلع على رحلته ','Seen his trip '],    ['📤 إرسال المخالفات للكابتن','📤 Send violations to captain'],['أرسل له المخالفات غير المُرسلة من الزر تحت، ويقرّ أو يعترض عليها من جواله','send him the unsent violations with the button below; he acknowledges or objects from his phone'],['⏳ جاري التسجيل…','⏳ Saving…'],    [' ← ',' → '],['،',','],[' س ','h '],[' د)','m)']
   ].sort((a,b)=>b[0].length-a[0].length);
   function trText(t){ for(const [a,e] of EN) if(t.includes(a)) t=t.split(a).join(e); return t; }
   function trNode(root){
@@ -2886,7 +2900,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bShf').onclick=e=>{ const b=e.target.closest('[data-shf]'); if(!b) return; SHF=b.dataset.shf; try{ localStorage.setItem('nwTripShf',SHF); }catch(_){} draw(); };
   $('bInfo').addEventListener('click',e=>{ const b=e.target.closest('[data-shdate]'); if(!b) return; $('bDate').value=b.dataset.shdate; loadDay(); });
   $('bList').addEventListener('change',e=>{ const c=e.target.closest('[data-fnok]'); if(!c) return; c.disabled=true; if(c.checked) finesNote(c.dataset.fnok,c.dataset.duty); else finesUnnote(c.dataset.fnok,c.dataset.duty); });
-  $('bList').addEventListener('click',e=>{ const l=e.target.closest('[data-fnlink]'); if(l){ e.preventDefault(); finesLink(l.dataset.fnlink); }  });
+  $('bList').addEventListener('click',e=>{ const l=e.target.closest('[data-fnlink]'); if(l){ e.preventDefault(); finesLink(l.dataset.fnlink); }
+    const sd=e.target.closest('[data-fnsend]'); if(sd){ e.preventDefault(); finesSend(sd.dataset.fnsend,sd.dataset.duty,sd); } });
+  // رجع من تبويب ثاني (مثلاً نظام المخالفات) → نحدّث حالة المخالفات
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||!Object.keys(FINES).length) return; const iqs=Object.keys(FINES); finesPending(iqs).then(D=>{ iqs.forEach(q=>{ if(D[q]) FINES[q]=D[q]; else delete FINES[q]; }); draw(); }); });
   $('bList').addEventListener('click',e=>{ const sw=e.target.closest('[data-swap]'), us=e.target.closest('[data-unsub]');
     const vw=e.target.closest('[data-view]'); if(vw){ viewCard(vw.dataset.view); return; }
     if(sw){ openSwap(sw.dataset.swap,sw.dataset.iq); return; } if(us){ e.preventDefault(); unSub(us.dataset.unsub,us.dataset.iq); return; } });
