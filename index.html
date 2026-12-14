@@ -416,7 +416,9 @@ function routeStops(dirKey, tripCode){
   return L.map(s=>s[0]===WS_NAME&&WS_NIGHT_TRIPS.includes(tripCode)?[s[0]+' (Night point)',WS_NIGHT_LINK]:s);
 }
 const DRIVER_DATA=[];   // قائمة السائقين تنحمّل من النظام بعد الدخول (بيانات شخصية — ما تنكتب في الصفحة العامة)
-if(window.NWAuth&&NWAuth.drivers) NWAuth.drivers().then(L=>{ DRIVER_DATA.length=0; L.forEach(d=>DRIVER_DATA.push([d[0],d[2],d[3],d[4],d[4],d[7]||'']));  window.dispatchEvent(new Event('nw-drivers')); });
+(function ldDrv(n){ if(!(window.NWAuth&&NWAuth.drivers)) return; NWAuth.drivers().then(L=>{
+  if(!L||!L.length){ if(n<6) setTimeout(()=>ldDrv(n+1),15000); return; }   // ما وصلت القائمة → نعيد المحاولة كل 15 ثانية
+  DRIVER_DATA.length=0; L.forEach(d=>DRIVER_DATA.push([d[0],d[2],d[3],d[4],d[4],d[7]||'']));  window.dispatchEvent(new Event('nw-drivers')); }); })(0);
 
 const TRIP_DB={};
 // ---- جداول 2/12/2026: الرحلات بتاريخ قبل SCHED_FROM تاخذ المواعيد والبطاقات السابقة تلقائياً ----
