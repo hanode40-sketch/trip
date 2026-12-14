@@ -14,7 +14,7 @@
   header h1{margin:0;font-size:20px}
   .lang{display:flex;align-items:center;gap:6px;max-width:560px;margin:0 auto 12px;padding:6px;background:#fff;border:1px solid #dbe3ee;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   .lang .lic{font-size:20px;padding:0 4px}
-  .lang button{flex:1;font:inherit;font-size:16px;font-weight:700;min-height:44px;border:0;background:#eef2f7;color:var(--nv);border-radius:10px;cursor:pointer}
+  .lang{flex-wrap:wrap}.lang button{flex:1 1 22%;font:inherit;font-size:15px;font-weight:700;min-height:44px;border:0;background:#eef2f7;color:var(--nv);border-radius:10px;cursor:pointer}
   .lang button.on{background:var(--nv);color:#fff}
   main{max-width:640px;margin:0 auto;padding:14px}
   .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
@@ -42,7 +42,7 @@
   <div style="display:flex;align-items:center;gap:10px"><img src="logo.png?v=1" alt=""><h1 data-t="title"></h1></div>
 </header>
 <main>
-  <div class="lang" role="group" aria-label="Language"><span class="lic" aria-hidden="true">🌐</span><button data-l="ur">اردو</button><button data-l="ar">عربي</button><button data-l="en">English</button></div>
+  <div class="lang" role="group" aria-label="Language"><span class="lic" aria-hidden="true">🌐</span><button data-l="ur">اردو</button><button data-l="ar">عربي</button><button data-l="en">English</button><button data-l="id">Indonesia</button></div>
   <div class="box" id="login">
     <label data-t="iq"></label><input id="iq" inputmode="numeric" maxlength="12" autocomplete="off">
     <label data-t="m4"></label><input id="m4" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
@@ -65,12 +65,16 @@
     en:{transitAt:'Transit (temporary stay)',arriveAt:'You arrive at',stay:'Rest location',restDay:'Rest day',depot:'Depot',house:'Housing',room:'Room',bed:'Bed',transit:'Transit',noHouse:'No housing registered',title:'My Trips',iq:'Iqama number',m4:'Last 4 digits of your mobile',show:'Show my trips',wait:'Please wait...',hi:'Hello',
       note:'The roster is updated daily after 5 PM — it may change, check again before your trip. The final route will reach you on WhatsApp.',
       today:'Today',tom:'Tomorrow',noTrips:'No trips this day',noRoster:'Roster not uploaded yet',exit:'Depot exit',prev:'(previous night)',bus:'Bus',mate:'Co-captain',extra:'Extra trip',
-      refresh:'🔄 Refresh',logout:'Another iqama',upd:'Last update',NO_MATCH:'Iqama or mobile number is incorrect',TOO_MANY:'Too many attempts — try again in 15 minutes',BAD_DATA:'Enter your iqama and the last 4 digits of your mobile',NET:'Check your internet and try again'}};
+      refresh:'🔄 Refresh',logout:'Another iqama',upd:'Last update',NO_MATCH:'Iqama or mobile number is incorrect',TOO_MANY:'Too many attempts — try again in 15 minutes',BAD_DATA:'Enter your iqama and the last 4 digits of your mobile',NET:'Check your internet and try again'},
+    id:{transitAt:'Transit (menginap sementara)',arriveAt:'Anda tiba di',stay:'Tempat istirahat',restDay:'Hari libur',depot:'Depo',house:'Tempat tinggal',room:'Kamar',bed:'Tempat tidur',transit:'Transit',noHouse:'Tempat tinggal belum terdaftar',title:'Perjalanan Saya',iq:'Nomor Iqama',m4:'4 angka terakhir nomor HP Anda',show:'Lihat perjalanan saya',wait:'Mohon tunggu...',hi:'Halo',
+      note:'Roster diperbarui setiap hari setelah jam 5 sore — bisa berubah, cek lagi sebelum perjalanan. Rute final akan dikirim lewat WhatsApp.',
+      today:'Hari ini',tom:'Besok',noTrips:'Tidak ada perjalanan hari ini',noRoster:'Roster belum diunggah',exit:'Keluar dari depo',prev:'(malam sebelumnya)',bus:'Bus',mate:'Rekan kapten',extra:'Perjalanan tambahan',
+      refresh:'🔄 Perbarui',logout:'Iqama lain',upd:'Pembaruan terakhir',NO_MATCH:'Nomor Iqama atau HP salah',TOO_MANY:'Terlalu banyak percobaan — coba lagi setelah 15 menit',BAD_DATA:'Masukkan nomor Iqama dan 4 angka terakhir HP Anda',NET:'Periksa internet Anda dan coba lagi'}};
   const $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let LANG='ur', LAST=null; try{ LANG=localStorage.getItem('myTripsLang')||'ur'; }catch(_){}
   const t=k=>(T[LANG]||T.ur)[k]||k;
   function paint(){
-    document.documentElement.lang=LANG; document.documentElement.dir=LANG==='en'?'ltr':'rtl';
+    document.documentElement.lang=LANG; document.documentElement.dir=(LANG==='en'||LANG==='id')?'ltr':'rtl';
     document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
     document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));
     if(LAST) render(LAST);
@@ -79,7 +83,7 @@
   let API=null;
   const api=()=>API||(API=fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()).then(x=>(x.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1]||''));
   const dayName=(d,i)=>{ if(i===0) return t('today'); if(i===1) return t('tom');
-    try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
+    try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='id'?'id-ID':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
   // مكان الراحة حسب الروستر = كراج مدينة وصول آخر رحلة (نفس قاعدة إدارة السائقين: مكة/جدة/ينبع = الشميسي)
   const DEP=[[/shumaysi|shumaisi|الشميسي|jeddah|makkah|mecca|jarwal|yanbu|جدة|مكة|ينبع/i,{ar:'الشميسي',en:'Shumaysi',ur:'شمیسی'}],[/madinah|medina|rafha|المدينة|رفحاء/i,{ar:'المدينة',en:'Madinah',ur:'مدینہ'}],[/tabuk|haql|تبوك|حقل/i,{ar:'تبوك',en:'Tabuk',ur:'تبوک'}],
     [/riyadh|dawadmi|الرياض|الدوادمي/i,{ar:'الرياض',en:'Riyadh',ur:'ریاض'}],[/jazan|jizan|جازان/i,{ar:'جازان',en:'Jazan',ur:'جازان'}],[/khamis|mushait|خميس/i,{ar:'خميس مشيط',en:'Khamis Mushait',ur:'خمیس مشیط'}],[/bashayer|البشائر/i,{ar:'البشائر',en:'Al Bashayer',ur:'البشائر'}],
