@@ -2533,9 +2533,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const FINES_SYS='https://op.nwbus.sa/fines/#driver=';
   function finesHead(p){ const dl=String(p.deadline||'').replace('T',' ').slice(0,16), L=[];
     if(p.count) L.push(`⚠️ عليه ${p.count} مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى <span dir="ltr">${esc(dl)}</span>`);
-    if(p.notSent) L.push(`🟠 عليه ${p.notSent} مخالفة مرورية لم تُرسل له بعد`);
+    // المخالفات اللي ما أرسلها مشرف المخالفات بعد ما تظهر للمرحّل (الإرسال من نظام المخالفات فقط)
     return L.join('<br>'); }
-  function finesRow(it,iq){ const p=FINES[iq]; if(!p||!(p.count||p.notSent)) return '';
+  function finesRow(it,iq){ const p=FINES[iq]; if(!p||!p.count) return '';
     return `<div style="border:1px solid #dc2626;background:rgba(220,38,38,.08);border-radius:10px;padding:6px 8px;margin-top:6px">
       <div style="color:#dc2626;font-weight:700;font-size:13px">${finesHead(p)}</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;font-size:12.5px;font-weight:600">
@@ -2543,7 +2543,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         ${p.noted?`✅ تم التنبيه والتحدث مع الكابتن — ${esc(p.noted.by)} · ${esc(p.noted.at)}`:'شفت التنبيه وتحدثت مع الكابتن عن المخالفات'}</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
       ${p.token?`<button class="bbtn sm" data-fnlink="${esc(iq)}">📲 رابط المخالفات</button>`:''}
-      ${p.notSent?`<button class="bbtn sm wa" data-fnsend="${esc(iq)}" data-duty="${esc(it.duty)}">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}</div></div>`; }
+      </div></div>`; }
   async function finesNote(iq,duty){ const p=FINES[iq]; if(!p) return;
     try{ const r=await fetch(FINES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
         body:JSON.stringify(window.NWAuth.attach({action:'pendingNote',iqama:iq,duty,vnos:p.vnos||p.items.map(x=>x.vno).join(',')}))}); const j=await r.json();
@@ -2571,15 +2571,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
     }catch(e){ alert('ما انرسلت المخالفات: '+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent='📤 إرسال المخالفات للكابتن'; } } }
   function finesAlert(m,it,iq,kind,num){
     const box=document.createElement('div'); m.firstElementChild.insertBefore(box,m.firstElementChild.children[2]||null);
-    finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p){ delete FINES[iq]; return; } FINES[iq]=p;
+    finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p||!p.count){ if(p) FINES[iq]=p; else delete FINES[iq]; return; } FINES[iq]=p;
       const dl=String(p.deadline||'').replace('T',' ').slice(0,16), must=kind==='card';
       box.innerHTML=`<div style="border:2px solid #dc2626;background:rgba(220,38,38,.08);border-radius:12px;padding:10px 12px;margin:0 0 10px">
         <b style="color:#dc2626">${finesHead(p)}</b>
-        <div class="bnote" style="margin:4px 0">تحدّث مع الكابتن قبل المغادرة${p.count?': يفتح رسالة المخالفات على الواتساب ويؤكد <b>الإقرار</b> أو <b>الاعتراض</b>':''}${p.notSent?(p.count?'، و':': ')+'أرسل له المخالفات غير المُرسلة من الزر تحت، ويقرّ أو يعترض عليها من جواله':''}.</div>
+        <div class="bnote" style="margin:4px 0">تحدّث مع الكابتن قبل المغادرة${p.count?': يفتح رسالة المخالفات على الواتساب ويؤكد <b>الإقرار</b> أو <b>الاعتراض</b>':''}.</div>
         ${p.items.length?`<div class="bnote" style="max-height:90px;overflow:auto;margin:4px 0">${p.items.map(x=>`• ${esc(x.vno)} — ${esc(x.descAr)} — ${esc(x.dateG)}`).join('<br>')}</div>`:''}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">
         ${p.token?`<button class="bbtn" id="fnResend">📲 إعادة إرسال رابط المخالفات للكابتن</button>`:''}
-        ${p.notSent?`<button class="bbtn wa" id="fnSend">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}</div>
+        </div>
         <label class="bnote" style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-weight:700"><input type="checkbox" id="fnTalk"> شفت التنبيه وتحدثت مع الكابتن عن المخالفات${must?' (مطلوب قبل إرسال جدول الرحلة)':''}</label></div>`;
       m.dataset.fines=must?'1':'';
       if(p.noted){ const t=box.querySelector('#fnTalk'); t.checked=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" id="fnBy">('+esc(p.noted.by)+' · '+esc(p.noted.at)+')</span>'); }
