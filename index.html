@@ -1996,6 +1996,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function dispSort(d){ const dt=mins(d.disp.dt), t0=mins(d.disp.t0); if(dt==null) return t0||0; return dt>t0? dt-1440 : dt; }
 
   /* ---------- اليوم: الروستر + حالة الإرسال ---------- */
+  let ACKS={};   // «اطّلعت على رحلتي» من صفحة رحلاتي: الواجب|الإقامة → الوقت
+  const ackOf=(it,iq)=>ACKS[it.duty+'|'+iq]||'';
   async function loadDay(){
     const date=$('bDate').value; if(!date) return;
     if(CUR){ pickSched(); buildDuties(); }
@@ -2018,6 +2020,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       $('bSupNew').style.display=SUP_OK?'':'none'; if(!REP_DONE){ REP_DONE=1; repHash(); }
     }catch(e){ if(my===LOADING) $('bList').innerHTML='<div class="bmsg">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
     draw();
+    try{ const ak=await auth.call('ackList',{date}); if(my===LOADING&&ak&&ak.ok){ ACKS={}; (ak.items||[]).forEach(x=>{ ACKS[x.duty+'|'+x.iqama]=x.at; }); draw(); } }catch(_){}
     try{ const iqs=[...new Set(dayItems().flatMap(it=>it.drivers||[]))]; FINES={}; if(iqs.length){ FINES=await finesPending(iqs); if(my===LOADING) draw(); } }catch(_){}
   }
   function dayItems(){
@@ -2403,7 +2406,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div class="tqh"><div class="tqhr"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${dt!=null&&dt>mins(it.disp.t0)?'<small>(الليلة اللي قبل)</small>':''}</span><span class="tqx">· ${esc(it.garage)}</span></div>
         <div class="tqhd"><b dir="ltr" style="unicode-bidi:isolate">${esc(it.duty)}</b> <span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span></div>${tag}</div>
       ${rline}
-      <div class="tqs"><span dir="rtl" style="unicode-bidi:isolate"><bdi>${esc(f.fr)}</bdi> ← <bdi>${esc(l.to)}</bdi></span>${it.trips.length>1?' ('+it.trips.length+' رحلات)':''} · <span dir="rtl" style="unicode-bidi:isolate">${it.drivers.map(iq=>'<bdi>'+esc((DRV[iq]||[])[1]||iq)+'</bdi>').join(' + ')}</span>${flags}</div>
+      <div class="tqs"><span dir="rtl" style="unicode-bidi:isolate"><bdi>${esc(f.fr)}</bdi> ← <bdi>${esc(l.to)}</bdi></span>${it.trips.length>1?' ('+it.trips.length+' رحلات)':''} · <span dir="rtl" style="unicode-bidi:isolate">${it.drivers.map(iq=>'<bdi>'+esc((DRV[iq]||[])[1]||iq)+'</bdi>'+(ackOf(it,iq)?' <span title="اطّلع على رحلته '+esc(ackOf(it,iq))+'" style="color:#16a34a;font-weight:800">👁✓</span>':'')).join(' + ')}</span>${flags}</div>
       <div class="tqst">${order.map(k=>`<span class="${st[k]}">${st[k]==='dn'?'✓ ':''}${nm[k]}</span>`).join('')}</div>
       <div class="tqa">${go}<button class="bbtn${go?'':' tqgo'}" data-nwt="${esc(it.duty)}">${op?'إخفاء التفاصيل ▴':'التفاصيل ▾'}</button></div>
       ${op?'<div class="tqb">'+card(it)+'</div>':''}</div>`;
@@ -2418,7 +2421,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const drv=it.off?`<div class="bdrv"><span class="s">${it.inRoster?'بدون كابتن في الروستر':'مو موجود في روستر هذا اليوم'}${/daily/i.test(it.days)?'':' · '+esc(it.days)}</span></div>`
       : it.drivers.map((iq,i)=>{ const r=DRV[iq]||[], S=sentOf(it,iq), m=S.filter(x=>x.kind==='مسار'), c=S.filter(x=>x.kind==='بطاقة');
         const sb=subOf(it,iq), was=sb&&sentOf(it,sb.orig).some(x=>x.kind==='مسار');
-        return `<div class="bdrv${it.drivers.length>1?' d'+(i+1):''}"><div>${it.drivers.length>1?`<div class="bcap c${i+1}">${i?'الكابتن الثاني':'الكابتن الأول'}</div>`:''}<div class="n">${esc(r[1]||iq)}${sb?` <span class="btag" style="background:#ede9fe;color:#5b21b6">🔁 بديل</span>`:''}</div>
+        return `<div class="bdrv${it.drivers.length>1?' d'+(i+1):''}"><div>${it.drivers.length>1?`<div class="bcap c${i+1}">${i?'الكابتن الثاني':'الكابتن الأول'}</div>`:''}<div class="n">${esc(r[1]||iq)}${ackOf(it,iq)?` <span class="btag" style="background:#dcfce7;color:#166534" title="ضغط «اطّلعت على رحلتي» في صفحة رحلاتي">👁 اطّلع ${esc(String(ackOf(it,iq)).slice(11,16))}</span>`:''}${sb?` <span class="btag" style="background:#ede9fe;color:#5b21b6">🔁 بديل</span>`:''}</div>
           ${sb?`<div class="s">بدل <b>${esc(sb.origName||sb.orig)}</b> — ${esc(sb.reason)}${sb.note?' · '+esc(sb.note):''} <span>(${esc(sb.by)} ${esc(sb.at)})</span>${canUp||sb.by===auth.name?` <a href="#" data-unsub="${esc(it.duty)}" data-iq="${esc(iq)}" style="color:#dc2626">إلغاء التبديل</a>`:''}</div>${was?'<div class="s" style="color:#b45309">⚠️ المسار كان انرسل للكابتن الأصلي — بلّغه إنه انشال من الواجب</div>':''}`:''}<div class="s">${esc(iq)}${r[3]?' · '+esc(r[3]):' · <span style="color:#dc2626">مو في قائمة الكباتن</span>'}</div>
           ${(()=>{ const tg=timing(it,iq), dl=dlTs(it);
             if(tg==='ok') return `<div class="bok">✓ المسار انرسل — ${esc(m[0].by)} · ${esc(m[0].at)}</div>`;
@@ -2773,7 +2776,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     ['ركاب زيادة','Extra passengers'],['باص بديل (عطل)','Replacement bus (breakdown)'],['طلب الإدارة','Management request'],
     ['حدد رقم الحافلة أول','Set the bus number first'],['الكابتن متعذر؟ بدّله','Captain unavailable? Swap him'],['↻ إعادة','↻ Resend'],
     ['رحلات يوم','Trips on'],['(الرحلات اللي تخرج من الكراج في هذا التاريخ)','(trips leaving the depot on this date)'],['ارجع لليوم','Back to today'],['ℹ️ فتحنا على رحلات بكرة لأنها رحلات ورديتك','ℹ️ Opened on tomorrow — these are the trips of your shift'],['اليوم السابق','Previous day'],['اختر تاريخاً آخر','Pick another date'],['🕐 ورديتي','🕐 My shift'],['(ورديتك)','(yours)'],['📤 المسارات · رحلات ','📤 Routes · shift '],['🚌 الباصات والجداول · رحلات ','🚌 Buses & cards · shift '],['📤 المسارات + 🚌 الباصات والجداول','📤 Routes + 🚌 Buses & cards'],['🚌 تسكين الباصات وجداول الرحلات','🚌 Bus allocation & trip cards'],['📤 إرسال المسارات','📤 Send routes'],['🚌 الباصات والجداول','🚌 Buses & cards'],['📤 المسارات','📤 Routes'],['إرسال المسارات','Send routes'],['المسارات','Routes'],['الباصات والجداول','Buses & cards'],['👥 أدوار وردية ','👥 Shift roles '],['⚙️ الأدوار','⚙️ Roles'],['📅 تعرض ','📅 Showing '],['كل رحلات ','all trips of '],[' — مهمتك الحين (',' — your current task ('],[') على تاريخ ',') is on '],['ارجع لمهمتي','Back to my task'],['فات موعده','Overdue'],['باص/جدول ناقص','Bus/card missing'],['المتبقي لكل وردية','Remaining per shift'],['(رحلات ','(trips '],['📤 المسار: ','📤 Route: '],['مهمة ورديتك (','your shift task ('],[' · قبل ',' · by '],['آخر مهلة ','final deadline '],['أرسل جدول الرحلة','Send trip card'],['أرسل المسار','Send route'],['المسار','Route'],['الباص','Bus'],['الجدول','Card'],[' واجب فيه كابتن انرسل له المسار ثم تغيّر الروستر وما عاد في الواجب — اضغط «⚠️ تغيّر بعد الإرسال» وبلّغهم بالإلغاء.',' duties where a captain got the route, then the roster changed and he is no longer on the duty — press «⚠️ Changed after sending» and notify them of the cancellation.'],['📅 الجدول','📅 Schedule'],[' · رفعه ',' · uploaded by '],[' · 📋 روستر ',' · 📋 Roster '],[' رحلة',' trips'],[' — إرسال المسارات لرحلات وردية ',' — sending routes for the trips of shift '],[' حق بكرة',' tomorrow'],[' (المغادرة من ',' (departures from '],[' إلى ',' to '],['واجب متأخر من الوردية السابقة','duties overdue from the previous shift'],[' ما انرسل مساره — طالع أول القائمة، كمّله الحين.',' route not sent — top of the list, finish it now.'],['📤 المطلوب منك الحين:','📤 Your task now:'],['أرسل المسار لـ ','Send the route to '],[' قبل نهاية ورديتك ',' before your shift ends '],[' — ابدأ بالأحمر، والقائمة مرتّبة.',' — start with red; the list is sorted.'],['✅ خلّصت كل المسارات المطلوبة منك.','✅ All your routes are done.'],[' يطلع في ورديتك وناقصه تسكين باص أو جدول رحلة.',' leave in your shift and still need a bus or trip card.'],[' وما انرسل مساره — لازم يترسل الحين.',' and the route is not sent — send it now.'],[' واجب باقي على مغادرته أقل من ',' duties departing in less than '],[' ساعات',' hours'],[' واجب',' duties'],['وردية ','Shift '],[' أيام',' days'],
-    [' ← ',' → '],['،',','],[' س ','h '],[' د)','m)']
+    ['👁 اطّلع ','👁 Seen '],['اطّلع على رحلته ','Seen his trip '],    [' ← ',' → '],['،',','],[' س ','h '],[' د)','m)']
   ].sort((a,b)=>b[0].length-a[0].length);
   function trText(t){ for(const [a,e] of EN) if(t.includes(a)) t=t.split(a).join(e); return t; }
   function trNode(root){

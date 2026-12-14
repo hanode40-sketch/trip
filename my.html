@@ -12,6 +12,9 @@
   header{background:linear-gradient(120deg,#13274f,#1e3a8a);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;justify-content:space-between}
   header img{height:42px;background:#fff;border-radius:10px;padding:4px}
   header h1{margin:0;font-size:20px}
+  .ack{display:block;width:100%;margin-top:8px;min-height:44px;border:2px solid #16a34a;background:#fff;color:#15803d;border-radius:10px;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+  .ack.on{background:#16a34a;color:#fff;cursor:default}
+  .msg{border-top:1px dashed var(--line);padding:8px 0}.msg .mt{white-space:pre-line;margin-top:4px;font-size:14px}
   .lang{display:flex;align-items:center;gap:6px;max-width:560px;margin:0 auto 12px;padding:6px;background:#fff;border:1px solid #dbe3ee;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   .lang .lic{font-size:20px;padding:0 4px}
   .lang{flex-wrap:wrap}.lang button{flex:1 1 22%;font:inherit;font-size:15px;font-weight:700;min-height:44px;border:0;background:#eef2f7;color:var(--nv);border-radius:10px;cursor:pointer}
@@ -54,19 +57,19 @@
 <script>
 (function(){
   const T={
-    ur:{transitAt:'ٹرانزٹ (عارضی قیام)',arriveAt:'آخری منزل',stay:'آرام کی جگہ',restDay:'آرام',depot:'ڈپو',house:'رہائش',room:'کمرہ',bed:'بستر',transit:'ٹرانزٹ',noHouse:'رہائش درج نہیں',title:'میرے سفر',iq:'اقامہ نمبر',m4:'موبائل نمبر کے آخری 4 ہندسے',show:'میرے سفر دکھائیں',wait:'انتظار کریں...',hi:'السلام علیکم',
+    ur:{ack:'✓ میں نے دیکھ لیا',acked:'✓ دیکھ لیا',msgs:'میرے پیغامات',noMsgs:'کوئی پیغام نہیں',k_sb:'اسٹینڈ بائی',k_hrs:'گیراج ڈیوٹی کا وقت',k_call:'دفتر طلبی',k_free:'پیغام',transitAt:'ٹرانزٹ (عارضی قیام)',arriveAt:'آخری منزل',stay:'آرام کی جگہ',restDay:'آرام',depot:'ڈپو',house:'رہائش',room:'کمرہ',bed:'بستر',transit:'ٹرانزٹ',noHouse:'رہائش درج نہیں',title:'میرے سفر',iq:'اقامہ نمبر',m4:'موبائل نمبر کے آخری 4 ہندسے',show:'میرے سفر دکھائیں',wait:'انتظار کریں...',hi:'السلام علیکم',
       note:'روسٹر روزانہ شام 5 بجے کے بعد اپڈیٹ ہوتا ہے — تبدیلی ہو سکتی ہے، روانگی سے پہلے دوبارہ چیک کریں۔ حتمی روٹ واٹس ایپ پر آئے گا۔',
       today:'آج',tom:'کل',noTrips:'اس دن کوئی سفر نہیں',noRoster:'روسٹر ابھی اپلوڈ نہیں ہوا',exit:'ڈپو سے روانگی',prev:'(پچھلی رات)',bus:'بس',mate:'ساتھی کیپٹن',extra:'اضافی سفر',
       refresh:'🔄 تازہ کریں',logout:'دوسرا اقامہ',upd:'آخری اپڈیٹ',NO_MATCH:'اقامہ یا موبائل نمبر درست نہیں',TOO_MANY:'بہت زیادہ کوششیں — 15 منٹ بعد دوبارہ کوشش کریں',BAD_DATA:'اقامہ اور موبائل کے آخری 4 ہندسے لکھیں',NET:'انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں'},
-    ar:{transitAt:'ترانزيت (مبيت مؤقت)',arriveAt:'وصولك',stay:'مكان الراحة',restDay:'راحة',depot:'كراج',house:'السكن',room:'غرفة',bed:'سرير',transit:'ترانزيت',noHouse:'ما فيه سكن مسجّل لك',title:'رحلاتي',iq:'رقم الإقامة',m4:'آخر 4 أرقام من رقم جوالك',show:'عرض رحلاتي',wait:'لحظة...',hi:'هلا',
+    ar:{ack:'✓ اطّلعت على رحلتي',acked:'✓ اطّلعت',msgs:'رسائلي',noMsgs:'ما فيه رسائل',k_sb:'إشعار استعداد',k_hrs:'وقت الدوام في الكراج',k_call:'استدعاء',k_free:'رسالة',transitAt:'ترانزيت (مبيت مؤقت)',arriveAt:'وصولك',stay:'مكان الراحة',restDay:'راحة',depot:'كراج',house:'السكن',room:'غرفة',bed:'سرير',transit:'ترانزيت',noHouse:'ما فيه سكن مسجّل لك',title:'رحلاتي',iq:'رقم الإقامة',m4:'آخر 4 أرقام من رقم جوالك',show:'عرض رحلاتي',wait:'لحظة...',hi:'هلا',
       note:'الروستر يتحدّث كل يوم بعد الساعة 5 العصر — ممكن يتغيّر، راجع قبل رحلتك. المسار النهائي يوصلك واتساب.',
       today:'اليوم',tom:'بكرة',noTrips:'ما عندك رحلات هاليوم',noRoster:'الروستر لسا ما ارتفع',exit:'الخروج من الكراج',prev:'(الليلة اللي قبل)',bus:'الحافلة',mate:'زميلك',extra:'رحلة إضافية',
       refresh:'🔄 تحديث',logout:'إقامة ثانية',upd:'آخر تحديث',NO_MATCH:'رقم الإقامة أو الجوال غير صحيح',TOO_MANY:'محاولات كثيرة — حاول بعد 15 دقيقة',BAD_DATA:'اكتب رقم الإقامة وآخر 4 أرقام من الجوال',NET:'تأكد من الإنترنت وحاول مرة ثانية'},
-    en:{transitAt:'Transit (temporary stay)',arriveAt:'You arrive at',stay:'Rest location',restDay:'Rest day',depot:'Depot',house:'Housing',room:'Room',bed:'Bed',transit:'Transit',noHouse:'No housing registered',title:'My Trips',iq:'Iqama number',m4:'Last 4 digits of your mobile',show:'Show my trips',wait:'Please wait...',hi:'Hello',
+    en:{ack:'✓ I have seen my trip',acked:'✓ Seen',msgs:'My messages',noMsgs:'No messages',k_sb:'Standby notice',k_hrs:'Garage duty time',k_call:'Summons',k_free:'Message',transitAt:'Transit (temporary stay)',arriveAt:'You arrive at',stay:'Rest location',restDay:'Rest day',depot:'Depot',house:'Housing',room:'Room',bed:'Bed',transit:'Transit',noHouse:'No housing registered',title:'My Trips',iq:'Iqama number',m4:'Last 4 digits of your mobile',show:'Show my trips',wait:'Please wait...',hi:'Hello',
       note:'The roster is updated daily after 5 PM — it may change, check again before your trip. The final route will reach you on WhatsApp.',
       today:'Today',tom:'Tomorrow',noTrips:'No trips this day',noRoster:'Roster not uploaded yet',exit:'Depot exit',prev:'(previous night)',bus:'Bus',mate:'Co-captain',extra:'Extra trip',
       refresh:'🔄 Refresh',logout:'Another iqama',upd:'Last update',NO_MATCH:'Iqama or mobile number is incorrect',TOO_MANY:'Too many attempts — try again in 15 minutes',BAD_DATA:'Enter your iqama and the last 4 digits of your mobile',NET:'Check your internet and try again'},
-    id:{transitAt:'Transit (menginap sementara)',arriveAt:'Anda tiba di',stay:'Tempat istirahat',restDay:'Hari libur',depot:'Depo',house:'Tempat tinggal',room:'Kamar',bed:'Tempat tidur',transit:'Transit',noHouse:'Tempat tinggal belum terdaftar',title:'Perjalanan Saya',iq:'Nomor Iqama',m4:'4 angka terakhir nomor HP Anda',show:'Lihat perjalanan saya',wait:'Mohon tunggu...',hi:'Halo',
+    id:{ack:'✓ Saya sudah lihat perjalanan saya',acked:'✓ Sudah dilihat',msgs:'Pesan saya',noMsgs:'Tidak ada pesan',k_sb:'Pemberitahuan standby',k_hrs:'Jam kerja di depo',k_call:'Panggilan ke kantor',k_free:'Pesan',transitAt:'Transit (menginap sementara)',arriveAt:'Anda tiba di',stay:'Tempat istirahat',restDay:'Hari libur',depot:'Depo',house:'Tempat tinggal',room:'Kamar',bed:'Tempat tidur',transit:'Transit',noHouse:'Tempat tinggal belum terdaftar',title:'Perjalanan Saya',iq:'Nomor Iqama',m4:'4 angka terakhir nomor HP Anda',show:'Lihat perjalanan saya',wait:'Mohon tunggu...',hi:'Halo',
       note:'Roster diperbarui setiap hari setelah jam 5 sore — bisa berubah, cek lagi sebelum perjalanan. Rute final akan dikirim lewat WhatsApp.',
       today:'Hari ini',tom:'Besok',noTrips:'Tidak ada perjalanan hari ini',noRoster:'Roster belum diunggah',exit:'Keluar dari depo',prev:'(malam sebelumnya)',bus:'Bus',mate:'Rekan kapten',extra:'Perjalanan tambahan',
       refresh:'🔄 Perbarui',logout:'Iqama lain',upd:'Pembaruan terakhir',NO_MATCH:'Nomor Iqama atau HP salah',TOO_MANY:'Terlalu banyak percobaan — coba lagi setelah 15 menit',BAD_DATA:'Masukkan nomor Iqama dan 4 angka terakhir HP Anda',NET:'Periksa internet Anda dan coba lagi'}};
@@ -96,6 +99,10 @@
     let h=`<div class="box"><b>${esc(t('hi'))} ${esc(j.name)}</b><div class="mut">${esc(t('upd'))}: <span dir="ltr">${esc(j.updated||'—')}</span></div>
       <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">🏠 <b>${esc(t('house'))}:</b> ${j.house?`<b>${esc(depOf(j.house.garage))}</b>${j.house.transit?' <span class="tag">'+esc(t('transit'))+'</span>':''}`:`<span class="mut">${esc(t('noHouse'))}</span>`}</div></div><div class="note">⚠️ ${esc(t('note'))}</div>`;
     let loc=j.lastEnd||'';   // مكان الراحة: من آخر رحلة قبل اليوم، ويتحدّث بعد كل يوم فيه رحلات
+    const KM={'إشعار استعداد':'k_sb','وقت الدوام في الكراج':'k_hrs','استدعاء':'k_call','رسالة':'k_free'}, ms=j.msgs||[];
+    h+=`<details class="box"${ms.length&&ms[0].at.slice(0,10)>=j.today?' open':''}><summary style="cursor:pointer;font-weight:800">✉️ ${esc(t('msgs'))} (${ms.length})</summary>`+
+      (ms.length?ms.map(m=>`<div class="msg"><b>${esc(KM[m.kind]?t(KM[m.kind]):m.kind)}</b> <span class="mut" dir="ltr">${esc(m.at)}</span><div class="mt">${esc(String(m.text||'').replace(/\*/g,''))}</div></div>`).join(''):`<div class="mut">${esc(t('noMsgs'))}</div>`)+`</details>`;
+    const AK=j.acks||{};
     j.days.forEach((d,i)=>{
       const lastT=d.trips.filter(x=>x.legs&&x.legs.length).slice(-1)[0], lastL=lastT?lastT.legs[lastT.legs.length-1]:null, keep=!lastL&&loc&&d.has;
       if(lastL) loc=lastL.to;
@@ -106,7 +113,7 @@
         h+=`<div class="trip"><div class="h"><span class="duty">${esc(x.duty||x.trip)}</span>${x.extra?`<span class="tag">${esc(t('extra'))}</span>`:''}
           ${x.dt?`<span class="exit">🏁 ${esc(t('exit'))}: <span dir="ltr">${esc(x.dt)}</span> ${prev?esc(t('prev')):''}</span>`:''}</div>
           ${(x.legs||[]).map(l=>`<div class="leg"><b>${esc(l.t0)}</b> ${esc(l.fr)} → <b>${esc(l.t1)}</b> ${esc(l.to)} <span class="mut">(${esc(l.trip)})</span></div>`).join('')}
-          <div class="mut" style="margin-top:6px">${x.disp?'📍 '+esc(x.disp)+' · ':''}${x.bus?'🚌 '+esc(t('bus'))+': <b dir="ltr">'+esc(x.bus)+'</b> · ':''}${x.mate?'👥 '+esc(t('mate'))+': '+esc(x.mate):''}</div></div>`;
+          <div class="mut" style="margin-top:6px">${x.disp?'📍 '+esc(x.disp)+' · ':''}${x.bus?'🚌 '+esc(t('bus'))+': <b dir="ltr">'+esc(x.bus)+'</b> · ':''}${x.mate?'👥 '+esc(t('mate'))+': '+esc(x.mate):''}</div>${x.duty&&i<=1?(AK[d.date+'|'+x.duty]?`<button class="ack on" disabled>${esc(t('acked'))} <span dir="ltr" style="font-weight:500">${esc((v=>v.slice(8,10)+'/'+v.slice(5,7)+' '+v.slice(11,16))(String(AK[d.date+'|'+x.duty])))}</span></button>`:`<button class="ack" data-ack="${esc(d.date+'|'+x.duty)}">${esc(t('ack'))}</button>`):''}</div>`;
       });
       // بعد آخر رحلة: لو اليوم اللي بعده فيه رحلات = ترانزيت (مبيت مؤقت) · لو اليوم اللي بعده راحة = مكان الراحة · لو ما ارتفع روستره = الوصول بس
       // موقع راحته = كراج سكنه المسجّل: الوصول لكراج غيره = ترانزيت (ولو ما له سكن مسجّل: حسب اليوم اللي بعده)
@@ -118,6 +125,10 @@
     });
     h+=`<button class="btn lt" id="rf">${esc(t('refresh'))}</button><button class="btn lt" id="lo">${esc(t('logout'))}</button>`;
     $('out').innerHTML=h; $('login').style.display='none';
+    $('out').querySelectorAll('[data-ack]').forEach(bt=>bt.onclick=async()=>{ const [date,duty]=bt.dataset.ack.split('|'); bt.disabled=true; bt.textContent=t('wait');
+      try{ const id=JSON.parse(localStorage.getItem('myTripsId')||'null')||{}; const u=await api(); const j2=await fetch(u,{method:'POST',body:JSON.stringify({action:'myAck',iqama:id.iq||$('iq').value,m4:id.m4||$('m4').value,date,duty})}).then(r=>r.json());
+        if(j2&&j2.ok){ (LAST.acks=LAST.acks||{})[date+'|'+duty]=j2.at||(()=>{ const n=new Date(),p=x=>String(x).padStart(2,'0'); return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())+' '+p(n.getHours())+':'+p(n.getMinutes()); })(); render(LAST); } else { bt.disabled=false; bt.textContent=t((j2&&j2.error)||'NET'); }
+      }catch(e){ bt.disabled=false; bt.textContent=t('NET'); } });
     $('rf').onclick=()=>load(true); $('lo').onclick=()=>{ try{ localStorage.removeItem('myTripsId'); }catch(_){} LAST=null; $('out').innerHTML=''; $('login').style.display=''; $('iq').value=''; $('m4').value=''; };
   }
   async function load(silent){
