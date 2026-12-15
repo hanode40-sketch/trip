@@ -1293,7 +1293,7 @@ applyUILang();
       lDate:'تاريخ الروستر (تاريخ الرحلات)',lFile:'ملف الروستر (Excel أو CSV)',cancel:'إلغاء',save:'حفظ للكل',saving:'جاري الحفظ...',
       reading:'جاري قراءة الملف...',badFile:'تعذّر قراءة الملف — تأكد إنه Excel أو CSV بنفس شكل الروستر',noCols:'ما لقيت عمود الرحلة (trip) أو الكابتن الأول (D1) في الملف',
       sum:(n,d2)=>'✅ '+n+' رحلة — منها '+d2+' بكابتنين',unkTrip:n=>'⚠️ '+n+' رحلة غير موجودة في البرنامج (بتنحفظ لكن ما تنختار):',unkDrv:n=>'⚠️ '+n+' إقامة غير موجودة في قائمة الكباتن:',
-      saved:(n,d)=>'✅ تم حفظ روستر '+d+' ('+n+' رحلة) — يظهر الحين لكل المرحّلين',saveErr:'❌ تعذّر الحفظ: ',forbidden:'رفع الروستر للمشرف والمدير فقط',
+      saved:(n,d)=>'✅ تم حفظ روستر '+d+' ('+n+' رحلة) — يظهر الحين لكل المرحّلين',saveErr:'❌ تعذّر الحفظ: ',forbidden:'رفع الروستر للمدير والمشرف ومشرف التخطيط فقط',
       filled:'📋 تعبّى الكباتن من الروستر',notIn:d=>'📋 الرحلة غير موجودة في روستر '+d},
     en:{none:d=>'📋 No roster uploaded for '+d+' — pick drivers manually',has:(d,n,by,at)=>'📋 Roster '+d+': '+n+' trips'+(by?' — uploaded by '+by+' ('+at+')':''),loading:'📋 Loading roster...',
       err:'📋 Could not load the roster — pick drivers manually',up:'📤 Upload roster',title:'📤 Upload driver roster',
@@ -1301,7 +1301,7 @@ applyUILang();
       lDate:'Roster date (trip date)',lFile:'Roster file (Excel or CSV)',cancel:'Cancel',save:'Save for everyone',saving:'Saving...',
       reading:'Reading file...',badFile:'Could not read the file — make sure it is Excel or CSV in the roster layout',noCols:'Could not find the trip or D1 column in the file',
       sum:(n,d2)=>'✅ '+n+' trips — '+d2+' with two drivers',unkTrip:n=>'⚠️ '+n+' trips are not in the tool (saved but not selectable):',unkDrv:n=>'⚠️ '+n+' Iqamas are not in the driver list:',
-      saved:(n,d)=>'✅ Roster for '+d+' saved ('+n+' trips) — now visible to all dispatchers',saveErr:'❌ Could not save: ',forbidden:'Roster upload is for supervisors and managers only',
+      saved:(n,d)=>'✅ Roster for '+d+' saved ('+n+' trips) — now visible to all dispatchers',saveErr:'❌ Could not save: ',forbidden:'Roster upload is for managers, supervisors and the planning supervisor only',
       filled:'📋 Drivers filled from the roster',notIn:d=>'📋 Trip not in the roster for '+d}
   };
   const T=()=>RT[UI_LANG]||RT.ar;
@@ -1310,6 +1310,7 @@ applyUILang();
   const auth=window.NWAuth;
   if(!auth||!auth.call) return;                      // رابط جدول الرحلة للكابتن: بدون روستر
   const canUp=(auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف')&&!document.documentElement.classList.contains('nw-ro');   // «عرض»: بدون رفع
+  const canRoster=canUp||auth.role==='مشرف التخطيط';   // مشرف التخطيط: رفع الروستر فقط (حتى لو صلاحيته على البرنامج «عرض»)
   const cache={};                                     // date -> {map, n, by, at}
   let filled={d1:null,d2:null,date:null};
   // رقم الرحلة بدون مسافات (NW13-O-5 + NW20-O-4 = NW13-O-5+NW20-O-4)
@@ -1332,7 +1333,7 @@ applyUILang();
   }
   async function showBar(){
     const bar=$('roster-bar'), info=$('roster-info'), date=tripDateInput.value;
-    bar.style.display='flex'; $('roster-up-btn').style.display=canUp?'inline-block':'none'; $('roster-up-btn').textContent=T().up;
+    bar.style.display='flex'; $('roster-up-btn').style.display=canRoster?'inline-block':'none'; $('roster-up-btn').textContent=T().up;
     if(!date){ info.textContent=''; return null; }
     info.textContent=T().loading; info.style.color='var(--text-muted)';
     try{
@@ -1889,6 +1890,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const mins=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); return m?(+m[1])*60+(+m[2]):null; };
   const nk=s=>String(s||'').toUpperCase().replace(/\s+/g,'');
   const canUp=(auth.role==='مدير'||auth.role==='مدير تنفيذي'||auth.role==='مشرف')&&!document.documentElement.classList.contains('nw-ro');   // «عرض»: بدون رفع
+  const canRoster=canUp||auth.role==='مشرف التخطيط';   // مشرف التخطيط: رفع الروستر فقط (حتى لو صلاحيته على البرنامج «عرض»)
   // كراجات المرحّل: نقبل «كراج الشميسي» أو «الشميسي» أو بالإنجليزي — و«all» أو كراج غير معروف = كل الكراجات
   const GKNOWN=['الشميسي','الرياض','المدينة','تبوك','جازان','خميس مشيط','حائل','البشائر','بريدة'];
   let MYG=null; const myG=()=>MYG||(MYG=(auth.garages||(auth.user&&auth.user.g)||[]).map(g=>{ const x=String(g).replace(/كراج/g,'').trim(); return GKNOWN.includes(x)?x:(garOf(x)||''); }).filter(Boolean));
@@ -2935,6 +2937,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   });
   $('bList').onclick=e=>{ const s=e.target.closest('[data-send]'), c=e.target.closest('[data-card]'); if(s) openSend(s.dataset.send,s.dataset.iq,'msg'); else if(c) openSend(c.dataset.card,c.dataset.iq,'card'); };
   if(canUp){ $('bMon').style.display=''; $('bUpSched').style.display=''; $('bUpRoster').style.display=''; $('bXNew').style.display=''; }
+  if(canRoster) $('bUpRoster').style.display='';
   /* ================= الرحلات الإضافية (المدير والمشرف) =================
      على رحلة مجدولة: نفس الخط والمحطات والأوقات — أو مسار خاص. تنحفظ في الشيت وتدخل الروستر، فتطلع هنا كواجب
      وتنحسب في إدارة السائقين وملف التحضير الشهري (الحافز حسب الخط) */
