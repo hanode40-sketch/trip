@@ -1665,6 +1665,7 @@ applyUILang();
   .bshf button .n.z{background:rgba(22,163,74,.12);color:#15803d}
   .bwrap.rl-route [data-card],.bwrap.rl-route [data-busedit],.bwrap.rl-route [data-bussave],.bwrap.rl-route [data-busin]{opacity:.38}
   .bwrap.rl-bus [data-send]{opacity:.38}
+  .bwrap.rl-route .bbusbox.need::after{content:'👥 مهمة زميلك اليوم — تقدر تسويها: اكتب الرقم واضغط حفظ ووافق';display:block;margin-top:6px;font-size:12px;font-weight:700;color:#64748b}
   .bbsh{margin-top:8px;font-size:12.5px;color:#64748b}
   .bbusbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:9px 11px;border-radius:12px;border:1.5px solid var(--nw-line)}
   .bbusbox .bbl{font-weight:800}
@@ -2870,6 +2871,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const b=e.target.closest('[data-f]'); if(b){ FILTER=b.dataset.f; draw(); } };
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-nwt]'); if(!b) return; const d=b.dataset.nwt; if(NW_OPEN.has(d)) NW_OPEN.delete(d); else NW_OPEN.add(d); draw(); });
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-mate]'); if(b) mateModal(b.dataset.mate); });
+  // confirm() في بعض المتصفحات داخل التطبيقات يرجع «لا» فوراً بدون ما يعرض السؤال → نعتبرها موافقة بدل ما يتقفل الزر
+  const askOk=msg=>{ const t0=Date.now(), r=confirm(msg); return r||Date.now()-t0<60; };
   // مهمة وردية جاية (مو ورديتك): تنبيه قبل الإرسال/التسكين — المتأخر من الورديات السابقة ما يسأل (هو من مهامك الحين)
   let SHF_OK={};
   $('bList').addEventListener('click',e=>{
@@ -2882,7 +2885,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(w==null||w<=cs.w[0]) return;
     const k=(isBus?'b|':'r|')+it.date+'|'+duty; if(SHF_OK[k]&&Date.now()-SHF_OK[k]<10*60e3) return;
     const what=isBus?'تسكين الباص وجدول الرحلة':'إرسال المسار';
-    if(confirm('⚠️ هذا الواجب ليس من مهام ورديتك.\n'+what+' للواجب '+duty+' على وردية '+nm+'.\n\nتبي تكمّل على أي حال؟')) SHF_OK[k]=Date.now();
+    if(askOk('⚠️ هذا الواجب ليس من مهام ورديتك.\n'+what+' للواجب '+duty+' على وردية '+nm+'.\n\nتبي تكمّل على أي حال؟')) SHF_OK[k]=Date.now();
     else { e.stopImmediatePropagation(); e.preventDefault(); }
   },true);
   // مهمة الزميل: الأزرار باهتة — نسأل قبل ما يكمّل (للطوارئ)
@@ -2890,7 +2893,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const R=ROLES; if(!R||!R.me||R.me==='both'||Date.now()-ROLE_OK<10*60e3) return;
     const t=R.me==='route'?e.target.closest('[data-card],[data-busedit],[data-bussave]'):e.target.closest('[data-send]'); if(!t) return;
     const mate=(R.members||[]).find(m=>m.role&&m.role!==R.me), nm=mate?mate.n.split(' ')[0]:'زميلك';
-    if(confirm('هذي مهمة '+nm+' اليوم ('+RL[R.me==='route'?'bus':'route']+').\nتبي تكمّلها أنت؟')) ROLE_OK=Date.now(); else { e.stopImmediatePropagation(); e.preventDefault(); }
+    if(askOk('هذي مهمة '+nm+' اليوم ('+RL[R.me==='route'?'bus':'route']+').\nتبي تكمّلها أنت؟')) ROLE_OK=Date.now(); else { e.stopImmediatePropagation(); e.preventDefault(); }
   },true);
   $('bInfo').addEventListener('click',e=>{ if(e.target.closest('[data-roles]')) rolesModal(); });
   setInterval(()=>{ if(document.visibilityState==='visible') loadRoles(); },5*60e3);
