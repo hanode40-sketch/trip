@@ -1840,7 +1840,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(!e.dataset.t0){ e.dataset.t0=e.textContent; sm.dataset.t0=sm.textContent; } var en=(localStorage.getItem('hubLang')==='en'); e.textContent=en?'Support Buses':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(en?'حافلات الإسناد':'Support Buses'); return true; };
     if(!t()){ var mo=new MutationObserver(function(){ if(t()) mo.disconnect(); }); mo.observe(document.documentElement,{childList:true,subtree:true}); setTimeout(function(){ mo.disconnect(); },15000); } }
 })();</script>
-  <div class="btabs"><button data-bt="board" class="on">📋 لوحة الإرسال</button><button data-bt="ops">🛰️ غرفة العمليات</button><button data-bt="locs">📍 المواقع</button><button data-bt="manual">✍️ إرسال يدوي</button></div>
+  <div class="btabs"><button data-bt="board" class="on">📋 لوحة الإرسال</button><button data-bt="ops" style="display:none">🛰️ غرفة العمليات</button><button data-bt="locs">📍 المواقع</button><button data-bt="manual">✍️ إرسال يدوي</button></div>
   <div id="bLocs" style="display:none">
     <div class="bpanel">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1969,6 +1969,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   if(!canUp){ const mb=document.querySelector('[data-bt="manual"]'); if(mb) mb.remove(); }   // الإرسال اليدوي للمدير والمشرف فقط
   if(wrap) wrap.parentNode.insertBefore($('bWrap'),wrap);
   $('bWrap').style.display='';
+  try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){}   // غرفة العمليات مخفية مؤقتاً
   tab((()=>{ const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());
 
   /* ---------- الجدول ---------- */
