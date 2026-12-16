@@ -1826,7 +1826,15 @@ applyUILang();
 html.nw-ro [data-send],html.nw-ro [data-swap],html.nw-ro [data-unsub],html.nw-ro [data-staleun],html.nw-ro [data-staleok],html.nw-ro [data-stalewa],
 html.nw-ro [data-busin],html.nw-ro [data-bussave],html.nw-ro [data-busedit],html.nw-ro [data-sadd],html.nw-ro [data-sedit],html.nw-ro [data-sarr],
 html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-fnlink],html.nw-ro [data-fnsend],html.nw-ro #fnSend,
-html.nw-ro [data-ra=arr],html.nw-ro [data-ra=close],html.nw-ro [data-ra=wa],html.nw-ro #bSupNew,html.nw-ro #bXNew,html.nw-ro [data-bt=manual]{display:none!important}
+.spc{border:1.5px solid #5eead4;background:color-mix(in srgb,#0d9488 7%,transparent);border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.spc h4{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spi{border-top:1px dashed #99f6e4;padding:8px 0 4px}.spi:first-of-type{border-top:0}
+.spi .m{font-size:13px;opacity:.85}.spi .a{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sptag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}.sptag.out{background:#fef3c7;color:#92400e}.sptag.in{background:#dcfce7;color:#166534}
+.spf{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.spf label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:700}.spf .full{grid-column:1/-1}
+.spf input,.spf select,.spf textarea{font:inherit;font-weight:400;padding:8px;border:1px solid #cbd5e1;border-radius:9px;background:inherit;color:inherit}
+@media(max-width:600px){.spf{grid-template-columns:1fr}}
+html.nw-ro [data-ra=arr],html.nw-ro [data-ra=close],html.nw-ro [data-ra=wa],html.nw-ro #bSupNew,html.nw-ro #bXNew,html.nw-ro #bSpNew,html.nw-ro [data-spa],html.nw-ro [data-bt=manual]{display:none!important}
 html.nw-ro [data-fnok]{pointer-events:none}
 </style>
 <div class="bwrap" id="bWrap" style="display:none">
@@ -1866,6 +1874,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         </div></details><input type="file" id="bWaFile" accept=".xlsx" style="display:none">
         <button class="bbtn" id="bXNew" style="display:none">➕ رحلة إضافية (مسار خاص)</button>
         <button class="bbtn" id="bSupNew" style="display:none;border-color:#dc2626">🛠 حافلة إسناد</button>
+        <button class="bbtn" id="bSpNew" style="border-color:#0d9488" title="خروج حافلة خارج جدول الرحلات: مهمة خاصة أو اختبار حافلة">🚌 مهمة خاصة / اختبار</button>
       </div>
       <div class="bdw" id="bDw">
           <div class="bdw-h">📅 رحلات يوم <small>(الرحلات اللي تخرج من الكراج في هذا التاريخ)</small></div>
@@ -1883,6 +1892,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div id="bInfo"></div>
       <div class="tqk" id="bKpi" style="display:none"></div>
     </div>
+    <div id="bSpec"></div>
     <div id="bList"><div class="bmsg">جاري التحميل...</div></div>
   </div>
 </div>
@@ -2035,7 +2045,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       ROSTER.__n=((r&&r.rows)||[]).length; ROSTER.__by=r&&r.by; ROSTER.__at=r&&r.at;
       SENT={}; ((s&&s.ok&&s.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SENT[k]=SENT[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
       BUSES=(s&&s.ok&&s.buses)||{}; MATES=(s&&s.ok&&s.mates)||{};
-      await loadSupports(date); if(my!==LOADING) return;
+      await Promise.all([loadSupports(date), loadSpecs(date)]); if(my!==LOADING) return;
       $('bSupNew').style.display=SUP_OK?'':'none'; if(!REP_DONE){ REP_DONE=1; repHash(); }
     }catch(e){ if(my===LOADING) $('bList').innerHTML='<div class="bmsg">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
     draw();
@@ -2272,7 +2282,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const o=e.target.closest('[data-opsopen]'); if(o){ const k=o.dataset.opsopen; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); } });
   $('bList').addEventListener('change',e=>{ if(!OPS_MODE) return; const i=e.target.closest('[data-f]'); if(i) opsSaveRow(i.closest('tr')); });
   setInterval(()=>{ if(OPS_MODE&&document.visibilityState==='visible'&&!document.activeElement.closest('#bList input')) opsLoad(true); },60e3);
-  function draw(){
+  function draw(){ try{ drawSpecs(); }catch(_){}
     if(OPS_MODE&&SCHED&&SCHED.length){ opsLoad(); drawOps(); return; }
     if(!SCHED||!SCHED.length){
       $('bList').innerHTML='<div class="bmsg">ما فيه جدول رحلات مرفوع بعد.'+(canUp?' اضغط «📤 رفع الجدول» وارفع ملف TRIP_SCHEDULES.':' اطلب من المشرف رفعه.')+'</div>';
@@ -3052,6 +3062,111 @@ html.nw-ro [data-fnok]{pointer-events:none}
      وتنحسب في إدارة السائقين وملف التحضير الشهري (الحافز حسب الخط) */
   const XREASONS=['ركاب زيادة','باص بديل (عطل)','طلب الإدارة','أخرى'];
   const GAR_EN={'القصيم':'Qassim','الشميسي':'Shumaysi','الرياض':'Riyadh','المدينة':'Madinah','تبوك':'Tabuk','جازان':'Jazan','خميس مشيط':'Khamis Mushait','حائل':'Hail','البشائر':'Al Bashayer','بريدة':'Buraydah'};
+  /* ---------- 🚌 مهام خاصة / اختبار حافلة (خروج حافلة خارج جدول الرحلات) ----------
+     الحفظ في Apps Script (نظام الدخول): specList / specSave / specBack / specCancel — ورقة «المهام الخاصة»
+     نظام المخالفات يقرأها عشان يعرف مين كان يقود الحافلة وقت المخالفة */
+  let SPECS=[], SPEC_OK=true;
+  const SP_REQ=['الصيانة','إدارة التشغيل','الإدارة العليا','المرور / الجهات الحكومية','جهة خارجية','أخرى'];
+  async function loadSpecs(date){
+    try{ const j=await auth.call('specList',{date}); if(!j||!j.ok){ SPEC_OK=!(j&&j.error==='UNKNOWN_ACTION'); SPECS=[]; return; } SPEC_OK=true; SPECS=j.items||[]; }
+    catch(_){ SPECS=[]; }
+  }
+  const spBus=b=>{ const x=BUSL.find(r=>String(r[0])===String(b)); return x?x[1]:''; };
+  function drawSpecs(){
+    const box=$('bSpec'); if(!box) return;
+    const g=$('bGar').value, L0=SPECS.filter(x=>!g||gN(x.garage)===g||x.garage===g);
+    if(!L0.length){ box.innerHTML=''; return; }
+    box.innerHTML=`<div class="spc"><h4>🚌 مهام خاصة واختبار حافلات <span class="bnote" style="margin:0">${L0.length} — خارج جدول الرحلات</span></h4>
+      ${L0.map(x=>`<div class="spi"><b>${x.type==='اختبار حافلة'?'🔧':'🚌'} ${esc(x.type)} · حافلة ${esc(x.bus)}${x.plate?' ('+esc(x.plate)+')':''} · ${esc(x.name)}</b>
+        ${x.backAt?`<span class="sptag in">✅ عادت ${esc(x.backAt)}</span>`:`<span class="sptag out">🟡 خارج الكراج</span>`}
+        <div class="m">🕐 خروج ${esc(x.out)}${x.back?' · العودة المتوقعة '+esc(x.back):''} · 📍 ${esc(x.dest)}${x.garage?' · كراج '+esc(x.garage):''}</div>
+        <div class="m">🏢 الجهة الطالبة: ${esc(x.reqBy)} · ✔️ الموافق: ${esc(x.approver)}${x.purpose?' · '+esc(x.purpose):''}</div>
+        <div class="m" style="opacity:.6">سجّلها ${esc(x.by)} · ${esc(x.at)}</div>
+        <div class="a"><button class="bbtn sm" data-spa="wa" data-id="${esc(x.id)}">📲 إذن الخروج للسائق</button><button class="bbtn sm" data-spp="${esc(x.id)}">🖨️ النموذج</button>
+          ${x.backAt?'':`<button class="bbtn sm" data-spa="back" data-id="${esc(x.id)}">⏱ تسجيل العودة</button>`}
+          <button class="bbtn sm" data-spa="edit" data-id="${esc(x.id)}">✏️ تعديل</button><button class="bbtn sm" data-spa="del" data-id="${esc(x.id)}" style="color:#dc2626">✖ إلغاء</button></div></div>`).join('')}</div>`;
+  }
+  function specText(x){
+    const ty={ 'مهمة خاصة':['مهمة خاصة','خصوصی کام','Special assignment'], 'اختبار حافلة':['اختبار حافلة','بس کی جانچ','Bus test'] }[x.type]||[x.type,x.type,x.type];
+    const bus=x.bus+(x.plate?' ('+x.plate+')':'');
+    return `*إذن خروج حافلة — ${ty[0]}*\nالكابتن: ${x.name}\nالحافلة: ${bus}\nالتاريخ: ${x.date} · الخروج: ${x.out}${x.back?' · العودة: '+x.back:''}\nالوجهة: ${x.dest}${x.purpose?'\nالغرض: '+x.purpose:''}\nالجهة الطالبة: ${x.reqBy} · الموافق: ${x.approver}\nأصدره: ${x.by||auth.name||''}`
+      +`\n\n*بس نکالنے کی اجازت — ${ty[1]}*\nبس: ${bus} · تاریخ: ${x.date} · روانگی: ${x.out}${x.back?' · واپسی: '+x.back:''}\nمنزل: ${x.dest}`
+      +`\n\n*Bus exit permit — ${ty[2]}*\nBus: ${bus} · Date: ${x.date} · Out: ${x.out}${x.back?' · Back: '+x.back:''}\nDestination: ${x.dest}`
+      +`\n\nرقم الإذن / Ref: ${x.id}`;
+  }
+  function specWa(x){ let n=waNum(x.iqama); if(!n){ n=prompt('رقم واتساب الكابتن '+x.name+':',''); if(!n) return; } waGo(n,specText(x)); }
+  function specPrint(x){
+    const w=window.open('','_blank'); if(!w) return alert('اسمح بفتح النوافذ المنبثقة للطباعة');
+    const r=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'—')}</td></tr>`;
+    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نموذج خروج حافلة ${esc(x.id)}</title><style>
+      @page{size:A4;margin:16mm}body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:0}h1{font-size:22px;margin:0;color:#13274f}
+      .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #13274f;padding-bottom:10px;margin-bottom:16px}.hd small{color:#555}
+      .ty{display:inline-block;margin-top:6px;padding:3px 14px;border-radius:99px;background:#ccfbf1;color:#115e59;font-weight:700}
+      table{width:100%;border-collapse:collapse;font-size:15px}th,td{border:1px solid #94a3b8;padding:9px 12px;text-align:right}th{background:#f1f5f9;width:30%}
+      .sg{display:flex;justify-content:space-between;margin-top:46px;gap:18px}.sg div{flex:1;border-top:1.5px solid #333;padding-top:8px;text-align:center;font-weight:700;font-size:14px}
+      .nt{margin-top:18px;font-size:13px;color:#333;line-height:1.8}.ft{margin-top:30px;font-size:11px;color:#666;border-top:1px solid #ddd;padding-top:6px}
+    </style></head><body>
+    <div class="hd"><div><h1>نموذج خروج حافلة</h1><span class="ty">${esc(x.type)}</span></div><div style="text-align:left"><b>Northwest Bus</b><br><small>نورث ويست باص — إدارة التشغيل</small><br><small>رقم النموذج: ${esc(x.id)}</small></div></div>
+    <table>${r('نوع الخروج',x.type)}${r('رقم الحافلة',x.bus)}${r('اللوحة',x.plate)}${r('الكابتن',x.name)}${r('رقم الإقامة',x.iqama)}${r('الكراج',x.garage)}
+      ${r('التاريخ',x.date)}${r('وقت الخروج',x.out)}${r('وقت العودة المتوقع',x.back)}${r('وقت العودة الفعلي',x.backAt)}${r('الوجهة',x.dest)}${r('الغرض / التفاصيل',x.purpose)}
+      ${r('الجهة الطالبة',x.reqBy)}${r('الموافق',x.approver)}${r('سجّله',(x.by||'')+' — '+(x.at||''))}</table>
+    <div class="nt">يُقر الكابتن باستلام الحافلة المذكورة أعلاه للغرض الموضح، ويتحمّل المسؤولية عن الحافلة وأي مخالفات مرورية تُسجّل عليها خلال فترة الخروج حتى إعادتها للكراج.</div>
+    <div class="sg"><div>الكابتن</div><div>المرحّل / المشرف</div><div>الموافق</div></div>
+    <div class="ft">طُبع من لوحة إرسال الرحلات بواسطة ${esc(auth.name||'')} — ${new Date().toLocaleString('en-GB')}</div>
+    <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+    w.document.close();
+  }
+  function openSpec(id){
+    if(!SPEC_OK) return alert('تسجيل المهام الخاصة يحتاج تحديث كود Apps Script لنظام الدخول (specSave / specList).');
+    const ed=id?SPECS.find(x=>x.id===id):null, now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const gDef=ed?ed.garage:($('bGar').value||(myG()[0]||''));
+    const drvOpts=Object.values(DRV).map(r=>`<option value="${esc(r[1])} — ${esc(r[0])}">`).join('');
+    const busOpts=BUSL.map(r=>`<option value="${esc(r[0])}">${esc(r[1]||'')}</option>`).join('');
+    const m=modal(`<h3 style="margin:0 0 10px">🚌 ${ed?'تعديل '+esc(ed.type):'مهمة خاصة / اختبار حافلة'}</h3>
+      <div class="bnote" style="margin-top:0">📅 ${esc(ed?ed.date:$('bDate').value)} · خروج حافلة خارج جدول الرحلات — ينحفظ عشان نعرف مين كان يقود الحافلة (للمخالفات المرورية)</div>
+      <div class="spf">
+        <label class="full">النوع <select id="spT">${['مهمة خاصة','اختبار حافلة'].map(t=>`<option${ed&&ed.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
+        <label>رقم الحافلة <input id="spB" list="spBl" value="${esc(ed?ed.bus:'')}" placeholder="مثال: 4313" inputmode="numeric"><datalist id="spBl">${busOpts}</datalist></label>
+        <label>الكراج <select id="spG">${GKNOWN.map(g=>`<option${gDef===g?' selected':''}>${g}</option>`).join('')}</select></label>
+        <label class="full">الكابتن <input id="spD" list="spDl" value="${esc(ed?ed.name+' — '+ed.iqama:'')}" placeholder="ابحث بالاسم أو رقم الإقامة" autocomplete="off"><datalist id="spDl">${drvOpts}</datalist></label>
+        <label>وقت الخروج <input id="spO" type="time" value="${esc(ed?ed.out:hm)}"></label>
+        <label>وقت العودة المتوقع <input id="spR" type="time" value="${esc(ed?ed.back:'')}"></label>
+        <label class="full">الوجهة / المكان <input id="spDest" value="${esc(ed?ed.dest:'')}" placeholder="مثال: ورشة الوكالة — الرياض"></label>
+        <label>الجهة الطالبة <input id="spQ" list="spQl" value="${esc(ed?ed.reqBy:'')}" placeholder="مثال: الصيانة"><datalist id="spQl">${SP_REQ.map(x=>`<option>${x}</option>`).join('')}</datalist></label>
+        <label>الموافق (الاسم) <input id="spA" value="${esc(ed?ed.approver:'')}" placeholder="اسم من وافق على الخروج"></label>
+        <label class="full">الغرض / التفاصيل <textarea id="spP" rows="2" placeholder="مثال: اختبار المكيف بعد الإصلاح">${esc(ed?ed.purpose:'')}</textarea></label>
+      </div>
+      <div id="spE"></div>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="bbtn" id="spS" style="background:#0d9488;color:#fff;border-color:#0d9488">💾 حفظ</button><button class="bbtn" data-close>إلغاء</button></div>`);
+    const q=k=>m.querySelector(k), err=t=>q('#spE').innerHTML=`<div class="bnote" style="border-color:#dc2626;color:#b91c1c">${t}</div>`;
+    q('#spS').onclick=async()=>{
+      const dv=q('#spD').value.trim(), iq=(dv.match(/\d{9,15}/)||[''])[0], bus=q('#spB').value.trim();
+      const x={ id:ed?ed.id:'', date:ed?ed.date:$('bDate').value, type:q('#spT').value, bus, plate:spBus(bus), garage:q('#spG').value, iqama:iq,
+        out:q('#spO').value, back:q('#spR').value, dest:q('#spDest').value.trim(), reqBy:q('#spQ').value.trim(), approver:q('#spA').value.trim(), purpose:q('#spP').value.trim() };
+      if(!bus) return err('اكتب رقم الحافلة'); if(!iq) return err('اختر الكابتن من القائمة (الاسم — رقم الإقامة)');
+      if(!x.out) return err('حدد وقت الخروج'); if(!x.dest) return err('اكتب الوجهة'); if(!x.reqBy) return err('اكتب الجهة الطالبة'); if(!x.approver) return err('اكتب اسم الموافق');
+      q('#spS').disabled=true;
+      try{ const j=await auth.call('specSave',{spec:x});
+        if(!j||!j.ok){ const e=j&&j.error; throw new Error(e==='UNKNOWN_ACTION'?'لازم يتحدّث كود Apps Script (نظام الدخول) أول':e==='NO_DRIVER'?'الكابتن غير موجود في قائمة السائقين':e==='READ_ONLY'?'صلاحيتك عرض فقط':(e||'تعذّر الحفظ')); }
+        m.remove(); await loadSpecs($('bDate').value); drawSpecs();
+        if(j.warn) alert('تنبيه: '+j.warn);
+        if(!ed&&confirm('تم الحفظ ✅\nإرسال إذن الخروج للكابتن عبر واتساب الآن؟')) specWa(j.spec);
+      }catch(e){ err(esc(e.message||e)); q('#spS').disabled=false; }
+    };
+  }
+  $('bSpNew').onclick=()=>openSpec(null);
+  $('bSpec').addEventListener('click',async e=>{
+    const p=e.target.closest('[data-spp]'); if(p){ const x=SPECS.find(s=>s.id===p.dataset.spp); if(x) specPrint(x); return; }
+    const b=e.target.closest('[data-spa]'); if(!b) return; const x=SPECS.find(s=>s.id===b.dataset.id); if(!x) return; const a=b.dataset.spa;
+    if(a==='wa') return specWa(x);
+    if(a==='edit') return openSpec(x.id);
+    if(a==='back'){ const now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+      const t=prompt('وقت عودة الحافلة '+x.bus+' للكراج:',hm); if(t===null) return;
+      const j=await auth.call('specBack',{id:x.id,time:t}); if(j&&j.ok){ x.backAt=j.backAt; drawSpecs(); } else alert('تعذّر الحفظ: '+((j&&j.error)||'')); return; }
+    if(a==='del'){ const why=prompt('إلغاء '+x.type+' للحافلة '+x.bus+'؟\nسبب الإلغاء (اختياري):',''); if(why===null) return;
+      const j=await auth.call('specCancel',{id:x.id,reason:why}); if(j&&j.ok){ SPECS=SPECS.filter(s=>s.id!==x.id); drawSpecs(); } else alert('تعذّر الإلغاء: '+((j&&j.error)||'')); }
+  });
+
   function buildExtras(){
     EXD=EXTRAS.map(x=>{ const t={trip:x.trip,route:x.route,duty:x.duty,disp:x.disp,dt:x.dt,fr:x.fr,t0:x.t0,to:x.to,t1:x.t1,bus:x.bus,stops:x.stops||[],days:'Daily'};
       return { duty:x.duty, disp:t, trips:[t], garage:garOf(x.disp)||garOf(x.fr), bus:x.bus, days:'Daily', extra:x }; });
