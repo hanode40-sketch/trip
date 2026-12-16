@@ -3097,8 +3097,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
           ${x.backAt?'':`<button class="bbtn sm" data-spa="back" data-id="${esc(x.id)}">⏱ تسجيل العودة</button>`}
           <button class="bbtn sm" data-spa="edit" data-id="${esc(x.id)}">✏️ تعديل</button><button class="bbtn sm" data-spa="del" data-id="${esc(x.id)}" style="color:#dc2626">✖ إلغاء</button></div></div>`).join('')}</div>`;
   }
-  function specText(x){   // بلغة الكابتن (حسب جنسيته أو اللغة المختارة له يدوياً) — نفس منطق رسالة جدول الرحلة
-    const lang=(typeof langPref!=='undefined'&&langPref[x.iqama])||(typeof langOf==='function'?langOf(x.iqama):'ar');
+  function specText(x,lang){   // بلغة الكابتن (حسب جنسيته أو اللغة المختارة له يدوياً) — نفس منطق رسالة جدول الرحلة
+    lang=lang||langPref[x.iqama]||langOf(x.iqama);
     const bus=x.bus+(x.plate?' ('+x.plate+')':''), TB={
       ar:{t:{'مهمة خاصة':'مهمة خاصة','اختبار حافلة':'اختبار حافلة'},h:'إذن خروج حافلة',hi:'مرحباً ',k:['الحافلة','التاريخ','وقت الخروج','العودة المتوقعة','الوجهة','الغرض','الجهة الطالبة','الموافق','أصدره','رقم الإذن'],
           end:'أنت مسؤول عن الحافلة وأي مخالفات مرورية تُسجّل عليها حتى إعادتها للكراج.'},
@@ -3115,7 +3115,35 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return X.hi+x.name+'\n*'+X.h+' — '+(X.t[x.type]||x.type)+'*\n\n'+L1(0,bus)+L1(1,x.date)+L1(2,x.out)+L1(3,x.back)+L1(4,x.dest)+L1(5,x.purpose)+L1(6,x.reqBy)+L1(7,x.approver)+L1(8,x.by||auth.name||'')
       +'\n⚠️ '+X.end+'\n\n'+K[9]+': '+x.id;
   }
-  function specWa(x){ let n=waNum(x.iqama); if(!n){ n=prompt('رقم واتساب الكابتن '+x.name+':',''); if(!n) return; } waGo(n,specText(x)); }
+  function specWa(x){   // نفس نافذة «إرسال المسار»: اختيار الرقم + طريقة الفتح + اللغة + تعديل الرسالة
+    const iq=x.iqama, PH=phonesOf(iq); let lang=langPref[iq]||langOf(iq);
+    const sh=d=>esc(window.waShow?waShow(d):d), W=PH.find(p=>p.wa)||(PH.length>1?PH[1]:null), Cn=PH.find(p=>p!==W)||PH[0]||null;
+    const opt=(ic,lbl,p)=>p?`<button type="button" class="bmph" data-ph="${esc(p.d)}"><span>${ic} ${lbl}</span><b dir="ltr">${sh(p.d)}</b></button>`:`<div class="bmph off"><span>${ic} ${lbl}</span><b>غير مسجّل</b></div>`;
+    const m=modal(`<h3 style="margin:0 0 6px">📲 إذن الخروج — ${esc(x.name)}</h3>
+      <div class="bnote" style="margin:0 0 10px">${esc(x.type)} · حافلة ${esc(x.bus)} · ${esc(x.date)}</div>
+      <label class="bnote" style="display:block;margin:0 0 6px;font-weight:700">اختر رقم الإرسال</label>
+      <div id="bmPick" class="bmpick">${opt('📞','جوال الاتصال',Cn)}${opt('💬','رقم الواتساب',W&&W!==Cn?W:null)}</div>
+      <label class="bnote" style="display:block;margin:0 0 4px">الرقم اللي ينرسل له (تقدر تعدّله)</label>
+      <input id="bmNum" type="tel" dir="ltr" style="width:100%;box-sizing:border-box;margin-bottom:4px" value="${sh(waNum(iq)||'')}">
+      <div id="bmBad" class="bno" style="display:none;margin-bottom:6px">الرقم غير صحيح</div>
+      <label class="bnote" style="display:block;margin:8px 0 4px;font-weight:700">طريقة الفتح</label>
+      <select id="bmHow" style="width:100%">${[['app','تطبيق واتساب على الكمبيوتر — مباشرة'],['web','واتساب ويب']].map(([k,v])=>`<option value="${k}"${k===waHow()?' selected':''}>${v}</option>`).join('')}</select>
+      <label class="bnote" style="display:block;margin:8px 0 4px;font-weight:700">لغة الرسالة</label>
+      <select id="bmLang" style="width:100%">${Object.keys(ML).map(k=>`<option value="${k}"${k===lang?' selected':''}>${ML[k].name}${k===langOf(iq)?' ✓':''}</option>`).join('')}</select>
+      <label class="bnote" style="display:block;margin:8px 0 4px;font-weight:700">الرسالة (تقدر تعدّلها)</label>
+      <textarea id="bmTxt" dir="${(ML[lang]||ML.en).rtl?'rtl':'ltr'}">${esc(specText(x,lang))}</textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn wa" id="bmGo">فتح واتساب وإرسال</button></div>`);
+    const q=k=>m.querySelector(k), num=q('#bmNum'), dOf=v=>window.waDigits?waDigits(v):String(v).replace(/\D/g,'');
+    const ok=()=>{ const v=window.waValidNum?waValidNum(num.value):/\d{9,}/.test(num.value); q('#bmBad').style.display=v?'none':''; q('#bmGo').disabled=!v; return v; };
+    const mark=()=>{ const c=dOf(num.value).slice(-9); m.querySelectorAll('[data-ph]').forEach(b=>b.classList.toggle('on',b.dataset.ph.slice(-9)===c)); };
+    num.oninput=()=>{ ok(); mark(); }; ok(); mark();
+    q('#bmPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ph]'); if(!b) return; num.value=window.waShow?waShow(b.dataset.ph):b.dataset.ph; ok(); mark(); });
+    if(isMobile){ const h=q('#bmHow'); h.previousElementSibling.style.display='none'; h.style.display='none'; }
+    q('#bmLang').onchange=e=>{ lang=e.target.value; const ta=q('#bmTxt'); ta.value=specText(x,lang); ta.dir=(ML[lang]||ML.en).rtl?'rtl':'ltr';
+      if(lang===langOf(iq)) delete langPref[iq]; else langPref[iq]=lang; try{ localStorage.setItem(LANG_KEY,JSON.stringify(langPref)); }catch(_){} };
+    q('#bmGo').onclick=()=>{ if(!ok()) return; const how=q('#bmHow').value; if(!isMobile) waHowSet(how);
+      waGo(dOf(num.value),q('#bmTxt').value,isMobile?'wa':how); m.remove(); };
+  }
   function specPrint(x){   // نفس شكل نموذج حافلة الإسناد
     const w=window.open('','_blank'); if(!w) return alert('اسمح بالنوافذ المنبثقة للطباعة');
     const row=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'')}</td></tr>`, n=waNum(x.iqama), dd=String(x.date||'').split('-').reverse().join('/');
