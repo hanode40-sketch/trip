@@ -1826,6 +1826,17 @@ applyUILang();
 html.nw-ro [data-send],html.nw-ro [data-swap],html.nw-ro [data-unsub],html.nw-ro [data-staleun],html.nw-ro [data-staleok],html.nw-ro [data-stalewa],
 html.nw-ro [data-busin],html.nw-ro [data-bussave],html.nw-ro [data-busedit],html.nw-ro [data-sadd],html.nw-ro [data-sedit],html.nw-ro [data-sarr],
 html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-fnlink],html.nw-ro [data-fnsend],html.nw-ro #fnSend,
+.spg{position:fixed;inset:0;z-index:3000;background:var(--nw-bg,#eef2f8);color:var(--nw-ink);overflow:auto}
+.spg-in{max-width:780px;margin:0 auto;padding:16px 14px 40px}.spg h2{margin:12px 0 8px;font-size:20px}
+.spg-top{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:var(--nw-bg,#eef2f8);padding:6px 0;z-index:2}
+.spg .spf{background:var(--nw-card,#fff);border:1px solid var(--nw-line,#e2e8f0);border-radius:14px;padding:16px;margin-top:12px}
+.spg-act{display:flex;gap:8px;margin-top:14px}.spg-act .bbtn{padding:11px 18px;font-size:15px}
+.spt{display:flex;gap:10px;flex-wrap:wrap}.spr{flex-direction:row!important;align-items:center;gap:8px!important;border:1.5px solid var(--nw-line,#e2e8f0);border-radius:12px;padding:10px 14px;cursor:pointer;font-size:15px!important}
+.spr:has(input:checked){border-color:#0d9488;background:color-mix(in srgb,#0d9488 10%,transparent)}
+.spw{position:relative;display:block}.spw input{width:100%;box-sizing:border-box}
+.spbox{display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--nw-card,#fff);border:1px solid #94a3b8;border-top:none;border-radius:0 0 10px 10px;max-height:260px;overflow-y:auto;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.sps{padding:9px 10px;cursor:pointer;font-size:14px;font-weight:400;border-bottom:1px solid var(--nw-line,#e2e8f0);display:flex;justify-content:space-between;gap:8px}.sps:hover{background:color-mix(in srgb,#0d9488 10%,transparent)}.sps small{opacity:.7}
+.spdh{color:#16a34a;font-weight:600}
 .spc{border:1.5px solid #5eead4;background:color-mix(in srgb,#0d9488 7%,transparent);border-radius:14px;padding:10px 12px;margin:0 0 10px}
 .spc h4{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .spi{border-top:1px dashed #99f6e4;padding:8px 0 4px}.spi:first-of-type{border-top:0}
@@ -3116,41 +3127,70 @@ html.nw-ro [data-fnok]{pointer-events:none}
     <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
     w.document.close();
   }
+  // قائمة بحث منسدلة (نفس أسلوب اختيار الكابتن والحافلة في باقي البرامج)
+  function spPick(inp,box,kind){
+    const show=()=>{ const raw=inp.value.trim(), q=raw.toLowerCase(), qd=raw.replace(/\s|\//g,'');
+      const L0=kind==='bus'?BUSL.filter(b=>!qd||String(b[0]).includes(qd)||String(b[1]||'').includes(qd)).slice(0,40)
+        :(raw?DRIVER_DATA.filter(r=>String(r[0]).includes(raw)||String(r[1]||'').toLowerCase().includes(q)).slice(0,15):[]);
+      if(!L0.length){ box.style.display='none'; box.innerHTML=''; return; }
+      box.innerHTML=L0.map(r=>kind==='bus'
+        ?`<div class="sps" data-v="${esc(r[0])}"><span><b>${esc(r[0])}</b> — لوحة ${esc(r[1]||'—')}</span><small>${esc(r[2]||'')}</small></div>`
+        :`<div class="sps" data-v="${esc(r[0])}"><span><b>${esc(r[1])}</b></span><small>${esc(r[0])}${r[2]?' · '+esc(r[2]):''}</small></div>`).join('');
+      box.style.display='block';
+      box.querySelectorAll('.sps').forEach(el=>el.addEventListener('mousedown',e=>{ e.preventDefault(); const v=el.dataset.v;
+        if(kind==='bus'){ const r=BUSL.find(x=>String(x[0])===v); inp.value=v; inp.dataset.plate=r?r[1]||'':''; }
+        else{ const r=DRIVER_DATA.find(x=>String(x[0])===v); inp.value=(r?r[1]:'')+' — '+v; inp.dataset.iq=v; }
+        box.style.display='none'; inp.dispatchEvent(new Event('picked')); inp.blur(); })); };
+    inp.addEventListener('input',()=>{ delete inp.dataset.iq; delete inp.dataset.plate; show(); });
+    inp.addEventListener('focus',show); inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; },120));
+  }
   function openSpec(id){
     if(!SPEC_OK) return alert('تسجيل المهام الخاصة يحتاج تحديث كود Apps Script لنظام الدخول (specSave / specList).');
     const ed=id?SPECS.find(x=>x.id===id):null, now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     const gDef=ed?ed.garage:($('bGar').value||(myG()[0]||''));
-    const drvOpts=Object.values(DRV).map(r=>`<option value="${esc(r[1])} — ${esc(r[0])}">`).join('');
-    const busOpts=BUSL.map(r=>`<option value="${esc(r[0])}">${esc(r[1]||'')}</option>`).join('');
-    const m=modal(`<h3 style="margin:0 0 10px">🚌 ${ed?'تعديل '+esc(ed.type):'مهمة خاصة / اختبار حافلة'}</h3>
-      <div class="bnote" style="margin-top:0">📅 ${esc(ed?ed.date:$('bDate').value)} · خروج حافلة خارج جدول الرحلات — ينحفظ عشان نعرف مين كان يقود الحافلة (للمخالفات المرورية)</div>
+    document.querySelectorAll('.spg').forEach(x=>x.remove());
+    const m=document.createElement('div'); m.className='spg';
+    m.innerHTML=`<div class="spg-in">
+      <div class="spg-top"><button class="bbtn" id="spX">→ رجوع للوحة الإرسال</button><span class="bnote" style="margin:0">📅 ${esc(ed?ed.date:$('bDate').value)}</span></div>
+      <h2>🚌 ${ed?'تعديل '+esc(ed.type)+' — '+esc(ed.bus):'تسجيل خروج حافلة: مهمة خاصة / اختبار حافلة'}</h2>
+      <div class="bnote">خروج حافلة خارج جدول الرحلات — ينحفظ عشان نعرف مين كان يقود الحافلة وقت أي مخالفة مرورية، ويُرسل إذن الخروج للكابتن ويُطبع النموذج.</div>
       <div class="spf">
-        <label class="full">النوع <select id="spT">${['مهمة خاصة','اختبار حافلة'].map(t=>`<option${ed&&ed.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
-        <label>رقم الحافلة <input id="spB" list="spBl" value="${esc(ed?ed.bus:'')}" placeholder="مثال: 4313" inputmode="numeric"><datalist id="spBl">${busOpts}</datalist></label>
+        <div class="full spt">${['مهمة خاصة','اختبار حافلة'].map(t=>`<label class="spr"><input type="radio" name="spT" value="${t}"${(ed?ed.type===t:t==='مهمة خاصة')?' checked':''}> ${t==='اختبار حافلة'?'🔧':'🚌'} ${t}</label>`).join('')}</div>
+        <label>رقم الحافلة / اللوحة<span class="spw"><input id="spB" inputmode="numeric" autocomplete="off" value="${esc(ed?ed.bus:'')}" data-plate="${esc(ed?ed.plate:'')}" placeholder="اضغط للقائمة أو ابحث برقم الحافلة أو اللوحة"><div class="spbox" id="spBb"></div></span></label>
         <label>الكراج <select id="spG">${GKNOWN.map(g=>`<option${gDef===g?' selected':''}>${g}</option>`).join('')}</select></label>
-        <label class="full">الكابتن <input id="spD" list="spDl" value="${esc(ed?ed.name+' — '+ed.iqama:'')}" placeholder="ابحث بالاسم أو رقم الإقامة" autocomplete="off"><datalist id="spDl">${drvOpts}</datalist></label>
+        <label class="full">الكابتن<span class="spw"><input id="spD" autocomplete="off" value="${esc(ed?ed.name+' — '+ed.iqama:'')}" ${ed?`data-iq="${esc(ed.iqama)}"`:''} placeholder="ابحث برقم الإقامة أو الاسم"><div class="spbox" id="spDb"></div></span><small id="spDh" class="spdh"></small></label>
         <label>وقت الخروج <input id="spO" type="time" value="${esc(ed?ed.out:hm)}"></label>
         <label>وقت العودة المتوقع <input id="spR" type="time" value="${esc(ed?ed.back:'')}"></label>
         <label class="full">الوجهة / المكان <input id="spDest" value="${esc(ed?ed.dest:'')}" placeholder="مثال: ورشة الوكالة — الرياض"></label>
         <label>الجهة الطالبة <input id="spQ" list="spQl" value="${esc(ed?ed.reqBy:'')}" placeholder="مثال: الصيانة"><datalist id="spQl">${SP_REQ.map(x=>`<option>${x}</option>`).join('')}</datalist></label>
         <label>الموافق (الاسم) <input id="spA" value="${esc(ed?ed.approver:'')}" placeholder="اسم من وافق على الخروج"></label>
-        <label class="full">الغرض / التفاصيل <textarea id="spP" rows="2" placeholder="مثال: اختبار المكيف بعد الإصلاح">${esc(ed?ed.purpose:'')}</textarea></label>
+        <label class="full">الغرض / التفاصيل <textarea id="spP" rows="3" placeholder="مثال: اختبار المكيف بعد الإصلاح">${esc(ed?ed.purpose:'')}</textarea></label>
       </div>
       <div id="spE"></div>
-      <div style="display:flex;gap:8px;margin-top:12px"><button class="bbtn" id="spS" style="background:#0d9488;color:#fff;border-color:#0d9488">💾 حفظ</button><button class="bbtn" data-close>إلغاء</button></div>`);
-    const q=k=>m.querySelector(k), err=t=>q('#spE').innerHTML=`<div class="bnote" style="border-color:#dc2626;color:#b91c1c">${t}</div>`;
+      <div class="spg-act"><button class="bbtn" id="spS" style="background:#0d9488;color:#fff;border-color:#0d9488">💾 حفظ ${ed?'التعديل':'وإرسال إذن الخروج'}</button><button class="bbtn" id="spC">إلغاء</button></div>
+    </div>`;
+    document.body.appendChild(m); document.body.style.overflow='hidden';
+    const close=()=>{ m.remove(); document.body.style.overflow=''; window.removeEventListener('popstate',onPop); };
+    const onPop=()=>close(); history.pushState({spg:1},''); window.addEventListener('popstate',onPop);
+    const back=()=>{ if(history.state&&history.state.spg) history.back(); else close(); };
+    const q=k=>m.querySelector(k), err=t=>{ q('#spE').innerHTML=`<div class="bnote" style="border-color:#dc2626;color:#b91c1c">${t}</div>`; q('#spE').scrollIntoView({block:'nearest'}); };
+    q('#spX').onclick=back; q('#spC').onclick=back;
+    spPick(q('#spB'),q('#spBb'),'bus'); spPick(q('#spD'),q('#spDb'),'drv');
+    const dh=()=>{ const iq=q('#spD').dataset.iq, r=iq&&DRIVER_DATA.find(x=>String(x[0])===iq); q('#spDh').textContent=r?'✓ '+r[1]+(r[2]?' · '+r[2]:''):''; };
+    q('#spD').addEventListener('picked',dh); dh();
+    if(!ed) setTimeout(()=>q('#spB').focus(),50);
     q('#spS').onclick=async()=>{
-      const dv=q('#spD').value.trim(), iq=(dv.match(/\d{9,15}/)||[''])[0], bus=q('#spB').value.trim();
-      const x={ id:ed?ed.id:'', date:ed?ed.date:$('bDate').value, type:q('#spT').value, bus, plate:spBus(bus), garage:q('#spG').value, iqama:iq,
+      const bi=q('#spB'), di=q('#spD'), bus=(bi.value.match(/\d+/)||[''])[0], iq=di.dataset.iq||(di.value.match(/\d{9,15}/)||[''])[0];
+      const x={ id:ed?ed.id:'', date:ed?ed.date:$('bDate').value, type:(m.querySelector('[name=spT]:checked')||{}).value, bus, plate:bi.dataset.plate||spBus(bus), garage:q('#spG').value, iqama:iq,
         out:q('#spO').value, back:q('#spR').value, dest:q('#spDest').value.trim(), reqBy:q('#spQ').value.trim(), approver:q('#spA').value.trim(), purpose:q('#spP').value.trim() };
-      if(!bus) return err('اكتب رقم الحافلة'); if(!iq) return err('اختر الكابتن من القائمة (الاسم — رقم الإقامة)');
+      if(!bus) return err('اختر رقم الحافلة من القائمة'); if(!iq) return err('اختر الكابتن من القائمة (ابحث بالاسم أو رقم الإقامة)');
       if(!x.out) return err('حدد وقت الخروج'); if(!x.dest) return err('اكتب الوجهة'); if(!x.reqBy) return err('اكتب الجهة الطالبة'); if(!x.approver) return err('اكتب اسم الموافق');
       q('#spS').disabled=true;
       try{ const j=await auth.call('specSave',{spec:x});
         if(!j||!j.ok){ const e=j&&j.error; throw new Error(e==='UNKNOWN_ACTION'?'لازم يتحدّث كود Apps Script (نظام الدخول) أول':e==='NO_DRIVER'?'الكابتن غير موجود في قائمة السائقين':e==='READ_ONLY'?'صلاحيتك عرض فقط':(e||'تعذّر الحفظ')); }
-        m.remove(); await loadSpecs($('bDate').value); drawSpecs();
+        back(); await loadSpecs($('bDate').value); drawSpecs();
         if(j.warn) alert('تنبيه: '+j.warn);
-        if(!ed&&confirm('تم الحفظ ✅\nإرسال إذن الخروج للكابتن عبر واتساب الآن؟')) specWa(j.spec);
+        if(!ed) specWa(j.spec);
       }catch(e){ err(esc(e.message||e)); q('#spS').disabled=false; }
     };
   }
