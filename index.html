@@ -2038,6 +2038,21 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* ---------- اليوم: الروستر + حالة الإرسال ---------- */
   let ACKS={};   // «اطّلعت على رحلتي» من صفحة رحلاتي: الواجب|الإقامة → الوقت
   const ackOf=(it,iq)=>ACKS[it.duty+'|'+iq]||'';
+
+  /* ---- مراقبة الروستر: لو انرفع روستر جديد لنفس اليوم بعد ما انفتحت الصفحة — تحديث تلقائي (أو تنبيه لو فيه نافذة مفتوحة) ---- */
+  async function rosterWatch(){
+    if(document.visibilityState!=='visible'||!ROSTER||LOADING<0) return;
+    const date=$('bDate').value; let r; try{ r=await auth.call('rosterGet',{date}); }catch(_){ return; }
+    if(!r||!r.ok||date!==$('bDate').value) return;
+    const sig=(r.at||'')+'|'+(r.rows||[]).length+'|'+(r.subs||[]).length+'|'+(r.extras||[]).length, old=ROSTER.__sig;
+    if(!old){ ROSTER.__sig=sig; return; }
+    if(sig===old) return;
+    if(document.querySelector('.bmod,.spg')){ let b=$('bRosterNew'); if(!b){ b=document.createElement('div'); b.id='bRosterNew'; b.className='bwarn'; b.style.cssText='position:sticky;top:0;z-index:50;cursor:pointer;border-color:#2563eb';
+        $('bList').before(b); b.onclick=()=>{ b.remove(); loadDay(); }; }
+      b.innerHTML='🔄 <b>انرفع روستر جديد أو تبديل لهذا اليوم</b>'+(r.by?' — رفعه '+esc(r.by)+' '+esc(r.at||''):'')+' · اضغط هنا للتحديث (بعض الكباتن ممكن تغيّروا)'; return; }
+    const b=$('bRosterNew'); if(b) b.remove(); loadDay();
+  }
+  setInterval(rosterWatch,180000); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') rosterWatch(); });
   async function loadDay(){
     const date=$('bDate').value; if(!date) return;
     if(CUR){ pickSched(); buildDuties(); }
@@ -2054,6 +2069,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       SUBS.forEach(x=>{ const du=DUTIES.find(d=>d.duty===T2D[nk(x.trip)]); if(!du) return; const e=ROSTER[nk(du.disp.trip)];
         if(e){ const i=e.indexOf(x.orig); if(i>-1) e[i]=x.rep; } });
       ROSTER.__n=((r&&r.rows)||[]).length; ROSTER.__by=r&&r.by; ROSTER.__at=r&&r.at;
+      ROSTER.__sig=((r&&r.at)||'')+'|'+((r&&r.rows)||[]).length+'|'+((r&&r.subs)||[]).length+'|'+((r&&r.extras)||[]).length; { const b=$('bRosterNew'); if(b) b.remove(); }
       SENT={}; ((s&&s.ok&&s.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SENT[k]=SENT[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
       BUSES=(s&&s.ok&&s.buses)||{}; MATES=(s&&s.ok&&s.mates)||{};
       await Promise.all([loadSupports(date), loadSpecs(date)]); if(my!==LOADING) return;
@@ -2402,6 +2418,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     m.querySelector('#swR').onchange=chk; m.querySelector('#swN').oninput=chk;
     m.querySelector('#swGo').onclick=async e=>{ e.target.disabled=true; e.target.textContent='جاري التبديل...';
       try{ const j=await auth.call('driverSwap',{swap:{date:it.date,trip:it.disp.trip,orig:iq,rep,reason:m.querySelector('#swR').value,note:m.querySelector('#swN').value.trim(),exchange:!!busy[rep]}});
+        if(j&&j.error==='NOT_IN_ROSTER'){ m.remove(); alert('الكابتن '+(o[1]||iq)+' مو موجود في روستر هذا اليوم حالياً.\nغالباً انرفع روستر جديد بعد ما فتحت الصفحة وتغيّر كابتن هذا الواجب — بنحدّث اللوحة الحين، راجع الواجب بعد التحديث.'); loadDay(); return; }
         if(!j||!j.ok) throw new Error({REP_BUSY:'البديل عنده رحلة',NOT_IN_ROSTER:'الكابتن مو في روستر اليوم',NEED_REASON:'السبب والملاحظة مطلوبة',FORBIDDEN:'ما عندك صلاحية تبديل هذا الواجب (مو من كراجك أو التبديل مو حقك)',SAME_TRIP:'نفس الرحلة'}[j&&j.error]||(j&&j.error)||'ERR');
         m.remove(); loadDay();
       }catch(err){ alert(L('ما تم التبديل: ','Swap failed: ')+(err.message||err)); e.target.disabled=false; e.target.textContent='تبديل'; } };
