@@ -3144,6 +3144,55 @@ html.nw-ro [data-fnok]{pointer-events:none}
     q('#bmGo').onclick=()=>{ if(!ok()) return; const how=q('#bmHow').value; if(!isMobile) waHowSet(how);
       waGo(dOf(num.value),q('#bmTxt').value,isMobile?'wa':how); m.remove(); };
   }
+  /* نموذج المهمة الخاصة كصورة (نفس طريقة «عرض جدول الرحلة» ونموذج حافلة الإسناد) */
+  function specCanvas(x,logo){
+    const W=1100, P=40, LBL=300, F='"Segoe UI",Tahoma,Arial,sans-serif', c=document.createElement('canvas'), g=c.getContext('2d');
+    const n=waNum(x.iqama), dd=String(x.date||'').split('-').reverse().join('/');
+    const secs=[
+      ['بيانات المهمة',[['نوع الخروج',x.type],['الوجهة / المكان',x.dest],['الغرض / التفاصيل',x.purpose],['الجهة الطالبة',x.reqBy],['الموافق',x.approver]]],
+      ['بيانات الحافلة',[['رقم الحافلة',x.bus],['اللوحة',x.plate],['الكراج',x.garage],['التاريخ',dd],['وقت الخروج',x.out],['وقت العودة المتوقع',x.back],['وقت العودة الفعلي',x.backAt||'لم تُسجّل بعد']]],
+      ['بيانات السائق',[['اسم السائق',x.name],['رقم الإقامة',x.iqama],['رقم الجوال',n?(window.waShow?waShow(n):n):'']]]];
+    g.font='22px '+F; const VW=W-2*P-LBL-24;
+    const wrap=t=>{ const words=String(t==null?'':t).split(/\s+/), out=[]; let l=''; words.forEach(w=>{ const tt=l?l+' '+w:w; if(g.measureText(tt).width>VW&&l){ out.push(l); l=w; } else l=tt; }); out.push(l); return out; };
+    const note='يُقر السائق باستلام الحافلة المذكورة أعلاه للغرض الموضح، ويتحمّل المسؤولية عن الحافلة وأي مخالفات مرورية تُسجّل عليها خلال فترة الخروج حتى إعادتها للكراج.';
+    g.font='20px '+F; const nW=W-2*P-28, nL=(()=>{ const words=note.split(' '), out=[]; let l=''; words.forEach(w=>{ const tt=l?l+' '+w:w; if(g.measureText(tt).width>nW&&l){ out.push(l); l=w; } else l=tt; }); out.push(l); return out; })();
+    g.font='22px '+F;
+    let H=P+110; secs.forEach(([,rows])=>{ H+=50; rows.forEach(r=>{ H+=Math.max(1,wrap(r[1]).length)*30+20; }); H+=14; }); H+=nL.length*30+40+80;
+    c.width=W; c.height=H; g.direction='rtl'; g.textBaseline='middle';
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+    if(logo){ const lh=70, lw=lh*logo.width/logo.height; g.drawImage(logo,W-P-lw,P-6,lw,lh); }
+    g.fillStyle='#1f3f7a'; g.font='bold 38px '+F; g.textAlign='center'; g.fillText(x.type||'مهمة خاصة',W/2,P+26);
+    g.fillStyle='#64748b'; g.font='18px '+F; g.fillText('خروج حافلة خارج جدول الرحلات · '+dd+' · '+(x.backAt?'✅ عادت':'🟡 خارج الكراج'),W/2,P+64);
+    g.fillStyle='#0d9488'; g.fillRect(P,P+84,W-2*P,4);
+    let y=P+110;
+    secs.forEach(([title,rows])=>{
+      g.fillStyle='#1f3f7a'; g.fillRect(P,y,W-2*P,40); g.fillStyle='#fff'; g.font='bold 22px '+F; g.textAlign='right'; g.fillText(title,W-P-16,y+21); y+=50;
+      rows.forEach(([k,v])=>{ g.font='22px '+F; const L=wrap(v||'—'), h=L.length*30+14;
+        g.fillStyle='#eef2f7'; g.fillRect(W-P-LBL,y,LBL,h); g.strokeStyle='#b6bfcc'; g.lineWidth=1; g.strokeRect(P,y,W-2*P,h); g.beginPath(); g.moveTo(W-P-LBL,y); g.lineTo(W-P-LBL,y+h); g.stroke();
+        g.fillStyle='#111827'; g.font='bold 21px '+F; g.textAlign='right'; g.fillText(k,W-P-14,y+h/2);
+        g.font='22px '+F; L.forEach((ln,i)=>{ const ltr=/^[\x20-\x7E]+$/.test(ln); g.direction=ltr?'ltr':'rtl'; g.textAlign='right'; g.fillText(ln,W-P-LBL-14,y+7+15+i*30); g.direction='rtl'; });
+        y+=h+6; });
+      y+=14; });
+    g.setLineDash([6,5]); g.strokeStyle='#999'; g.strokeRect(P,y,W-2*P,nL.length*30+20); g.setLineDash([]);
+    g.fillStyle='#111827'; g.font='20px '+F; g.textAlign='right'; nL.forEach((ln,i)=>g.fillText(ln,W-P-14,y+25+i*30)); y+=nL.length*30+40;
+    g.fillStyle='#111827'; g.font='20px '+F; g.textAlign='right'; g.fillText('سُجّلت في لوحة الإرسال بواسطة: '+(x.by||'')+(x.at?' — '+x.at:''),W-P,y+24);
+    g.textAlign='left'; g.fillStyle='#64748b'; g.font='16px '+F; g.fillText('Northwest Bus · '+(x.id||''),P,y+24);
+    return c;
+  }
+  async function specImage(x){
+    let c=specCanvas(x,await supLogo()), url; try{ url=c.toDataURL('image/png'); }catch(_){ c=specCanvas(x,null); url=c.toDataURL('image/png'); }
+    const name=(x.type==='اختبار حافلة'?'اختبار-حافلة_':'مهمة-خاصة_')+x.bus+'_'+x.date+'.png';
+    const m=modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">🖼️ ${esc(x.type)} · حافلة ${esc(x.bus)} · ${esc(x.date)}</h3><button class="bbtn sm" data-close>✕</button></div>
+      <img src="${url}" alt="" style="width:100%;border-radius:10px;border:1px solid var(--nw-line);background:#fff">
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="bbtn" data-close>إغلاق</button><button class="bbtn" id="spiPr">🖨️ طباعة</button><button class="bbtn" id="spiDl">⬇ حفظ الصورة</button><button class="bbtn p" id="spiSh">📤 مشاركة (واتساب…)</button></div>`);
+    m.firstElementChild.style.maxWidth='820px';
+    const blob=()=>new Promise(r=>c.toBlob(r,'image/png'));
+    const dl=async()=>{ const b=await blob(), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); };
+    m.querySelector('#spiDl').onclick=dl; m.querySelector('#spiPr').onclick=()=>specPrint(x);
+    m.querySelector('#spiSh').onclick=async()=>{ const f=new File([await blob()],name,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:x.type+' '+x.bus}); }catch(e){ if(e.name!=='AbortError') dl(); } }
+      else { await dl(); alert('المتصفح على الكمبيوتر ما يدعم المشاركة المباشرة — حمّلنا الصورة، أرفقها في واتساب.'); } };
+  }
   function specPrint(x){   // نفس شكل نموذج حافلة الإسناد
     const w=window.open('','_blank'); if(!w) return alert('اسمح بالنوافذ المنبثقة للطباعة');
     const row=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'')}</td></tr>`, n=waNum(x.iqama), dd=String(x.date||'').split('-').reverse().join('/');
@@ -3233,7 +3282,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   }
   $('bSpNew').onclick=()=>openSpec(null);
   $('bSpec').addEventListener('click',async e=>{
-    const p=e.target.closest('[data-spp]'); if(p){ const x=SPECS.find(s=>s.id===p.dataset.spp); if(x) specPrint(x); return; }
+    const p=e.target.closest('[data-spp]'); if(p){ const x=SPECS.find(s=>s.id===p.dataset.spp); if(x) specImage(x); return; }
     const b=e.target.closest('[data-spa]'); if(!b) return; const x=SPECS.find(s=>s.id===b.dataset.id); if(!x) return; const a=b.dataset.spa;
     if(a==='wa') return specWa(x);
     if(a==='edit') return openSpec(x.id);
