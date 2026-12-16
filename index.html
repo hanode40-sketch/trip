@@ -2636,12 +2636,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const FINES_SYS='https://op.nwbus.sa/fines/#driver=';
   /* كراجات يرسل فيها المشرف والمرحّل المخالفات للكابتن من اللوحة مباشرة (قرار إدارة المخالفات) — باقي الكراجات يرسلها مشرف المخالفات من نظام المخالفات */
   const FINES_SEND_G=['الشميسي','تبوك','الرياض','المدينة'];
-  const finesCanSend=it=>!!it&&FINES_SEND_G.includes(gN(it.garage||''))&&!document.documentElement.classList.contains('nw-ro');
+  const finesG=it=>!!it&&FINES_SEND_G.includes(gN(it.garage||''));   // تنبيه المخالفات يظهر فقط للرحلات اللي تنطلق من هالكراجات
+  const finesCanSend=it=>finesG(it)&&!document.documentElement.classList.contains('nw-ro');
   function finesHead(p,it){ const dl=String(p.deadline||'').replace('T',' ').slice(0,16), L=[];
     if(p.notSent&&finesCanSend(it)) L.push(`🟠 عليه ${p.notSent} مخالفة مرورية لم تُرسل له بعد — أرسلها له من الزر تحت`);
     if(p.count) L.push(`⚠️ عليه ${p.count} مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى <span dir="ltr">${esc(dl)}</span>`);
     return L.join('<br>'); }
-  function finesRow(it,iq){ const p=FINES[iq]; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))) return '';
+  function finesRow(it,iq){ const p=FINES[iq]; if(!finesG(it)||!p||!(p.count||(p.notSent&&finesCanSend(it)))) return '';
     return `<div style="border:1px solid #dc2626;background:rgba(220,38,38,.08);border-radius:10px;padding:6px 8px;margin-top:6px">
       <div style="color:#dc2626;font-weight:700;font-size:13px">${finesHead(p,it)}</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;font-size:12.5px;font-weight:600">
@@ -2677,6 +2678,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         '\n\nآپ کی '+(j.items||[]).length+' ٹریفک خلاف ورزیاں ہیں۔ لنک کھولیں اور '+(j.objHours||48)+' گھنٹے میں تسلیم کریں یا اعتراض کریں۔\nYou have '+(j.items||[]).length+' traffic violation(s). Open the link to acknowledge or object within '+(j.objHours||48)+' hours.');
     }catch(e){ alert('ما انرسلت المخالفات: '+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent='📤 إرسال المخالفات للكابتن'; } } }
   function finesAlert(m,it,iq,kind,num){
+    if(!finesG(it)) return;
     const box=document.createElement('div'); m.firstElementChild.insertBefore(box,m.firstElementChild.children[2]||null);
     finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))){ if(p) FINES[iq]=p; else delete FINES[iq]; return; } FINES[iq]=p;
       const dl=String(p.deadline||'').replace('T',' ').slice(0,16), must=kind==='card';
