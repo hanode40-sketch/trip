@@ -3106,25 +3106,25 @@ html.nw-ro [data-fnok]{pointer-events:none}
       +`\n\nرقم الإذن / Ref: ${x.id}`;
   }
   function specWa(x){ let n=waNum(x.iqama); if(!n){ n=prompt('رقم واتساب الكابتن '+x.name+':',''); if(!n) return; } waGo(n,specText(x)); }
-  function specPrint(x){
-    const w=window.open('','_blank'); if(!w) return alert('اسمح بفتح النوافذ المنبثقة للطباعة');
-    const r=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'—')}</td></tr>`;
-    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نموذج خروج حافلة ${esc(x.id)}</title><style>
-      @page{size:A4;margin:16mm}body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:0}h1{font-size:22px;margin:0;color:#13274f}
-      .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #13274f;padding-bottom:10px;margin-bottom:16px}.hd small{color:#555}
-      .ty{display:inline-block;margin-top:6px;padding:3px 14px;border-radius:99px;background:#ccfbf1;color:#115e59;font-weight:700}
-      table{width:100%;border-collapse:collapse;font-size:15px}th,td{border:1px solid #94a3b8;padding:9px 12px;text-align:right}th{background:#f1f5f9;width:30%}
-      .sg{display:flex;justify-content:space-between;margin-top:46px;gap:18px}.sg div{flex:1;border-top:1.5px solid #333;padding-top:8px;text-align:center;font-weight:700;font-size:14px}
-      .nt{margin-top:18px;font-size:13px;color:#333;line-height:1.8}.ft{margin-top:30px;font-size:11px;color:#666;border-top:1px solid #ddd;padding-top:6px}
-    </style></head><body>
-    <div class="hd"><div><h1>نموذج خروج حافلة</h1><span class="ty">${esc(x.type)}</span></div><div style="text-align:left"><b>Northwest Bus</b><br><small>نورث ويست باص — إدارة التشغيل</small><br><small>رقم النموذج: ${esc(x.id)}</small></div></div>
-    <table>${r('نوع الخروج',x.type)}${r('رقم الحافلة',x.bus)}${r('اللوحة',x.plate)}${r('الكابتن',x.name)}${r('رقم الإقامة',x.iqama)}${r('الكراج',x.garage)}
-      ${r('التاريخ',x.date)}${r('وقت الخروج',x.out)}${r('وقت العودة المتوقع',x.back)}${r('وقت العودة الفعلي',x.backAt)}${r('الوجهة',x.dest)}${r('الغرض / التفاصيل',x.purpose)}
-      ${r('الجهة الطالبة',x.reqBy)}${r('الموافق',x.approver)}${r('سجّله',(x.by||'')+' — '+(x.at||''))}</table>
-    <div class="nt">يُقر الكابتن باستلام الحافلة المذكورة أعلاه للغرض الموضح، ويتحمّل المسؤولية عن الحافلة وأي مخالفات مرورية تُسجّل عليها خلال فترة الخروج حتى إعادتها للكراج.</div>
-    <div class="sg"><div>الكابتن</div><div>المرحّل / المشرف</div><div>الموافق</div></div>
-    <div class="ft">طُبع من لوحة إرسال الرحلات بواسطة ${esc(auth.name||'')} — ${new Date().toLocaleString('en-GB')}</div>
-    <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  function specPrint(x){   // نفس شكل نموذج حافلة الإسناد
+    const w=window.open('','_blank'); if(!w) return alert('اسمح بالنوافذ المنبثقة للطباعة');
+    const row=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'')}</td></tr>`, n=waNum(x.iqama), dd=String(x.date||'').split('-').reverse().join('/');
+    w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(x.type)} ${esc(x.bus)}</title><style>
+      body{font-family:Tahoma,Arial,sans-serif;margin:28px;color:#111}h1{text-align:center;font-size:24px;margin:0}
+      .sub{text-align:center;color:#64748b;font-size:13px;margin-top:4px}
+      h2{background:#1f3f7a;color:#fff;font-size:15px;padding:7px 12px;margin:18px 0 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px 10px;font-size:14px;text-align:right}th{background:#eef2f7;width:28%}
+      .nt{margin-top:16px;font-size:13.5px;line-height:1.8;border:1px dashed #999;padding:8px 12px}
+      .sg{margin-top:34px;display:flex;justify-content:space-between;gap:20px;font-size:14px}.sg div{flex:1;text-align:center}.sg b{display:block;margin-bottom:26px}
+      .f{margin-top:30px;display:flex;justify-content:space-between;font-size:14px}</style></head><body>
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1f3f7a;padding-bottom:10px;margin-bottom:18px"><img src="${new URL('logo.png?v=1',location.href).href}" style="height:60px">
+        <div style="flex:1"><h1>${esc(x.type)}</h1><div class="sub">خروج حافلة خارج جدول الرحلات · ${esc(dd)} · رقم النموذج ${esc(x.id)}</div></div><div style="width:120px"></div></div>
+      <h2>بيانات المهمة</h2><table>${row('نوع الخروج',x.type)}${row('الوجهة / المكان',x.dest)}${row('الغرض / التفاصيل',x.purpose)}${row('الجهة الطالبة',x.reqBy)}${row('الموافق',x.approver)}</table>
+      <h2>بيانات الحافلة</h2><table>${row('رقم الحافلة',x.bus)}${row('اللوحة',x.plate)}${row('الكراج',x.garage)}${row('التاريخ',dd)}${row('وقت الخروج',x.out)}${row('وقت العودة المتوقع',x.back)}${row('وقت العودة الفعلي',x.backAt||'لم تُسجّل بعد')}</table>
+      <h2>بيانات السائق</h2><table><tr><th>اسم السائق</th><td>${esc(x.name)}</td><th>رقم الجوال</th><td dir="ltr">${esc(n?(window.waShow?waShow(n):n):'')}</td></tr><tr><th>رقم الإقامة</th><td colspan="3">${esc(x.iqama)}</td></tr></table>
+      <div class="nt">يُقر السائق باستلام الحافلة المذكورة أعلاه للغرض الموضح، ويتحمّل المسؤولية عن الحافلة وأي مخالفات مرورية تُسجّل عليها خلال فترة الخروج حتى إعادتها للكراج.</div>
+      <div class="sg"><div><b>توقيع السائق</b>____________</div><div><b>توقيع الموافق</b>____________</div></div>
+      <div class="f"><div>اسم موظف العمليات المرسل: <b>${esc(x.by||auth.name||'')}</b></div><div>التوقيع: ____________</div></div>
+      <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
     w.document.close();
   }
   // قائمة بحث منسدلة (نفس أسلوب اختيار الكابتن والحافلة في باقي البرامج)
