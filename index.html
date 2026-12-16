@@ -3097,13 +3097,23 @@ html.nw-ro [data-fnok]{pointer-events:none}
           ${x.backAt?'':`<button class="bbtn sm" data-spa="back" data-id="${esc(x.id)}">⏱ تسجيل العودة</button>`}
           <button class="bbtn sm" data-spa="edit" data-id="${esc(x.id)}">✏️ تعديل</button><button class="bbtn sm" data-spa="del" data-id="${esc(x.id)}" style="color:#dc2626">✖ إلغاء</button></div></div>`).join('')}</div>`;
   }
-  function specText(x){
-    const ty={ 'مهمة خاصة':['مهمة خاصة','خصوصی کام','Special assignment'], 'اختبار حافلة':['اختبار حافلة','بس کی جانچ','Bus test'] }[x.type]||[x.type,x.type,x.type];
-    const bus=x.bus+(x.plate?' ('+x.plate+')':'');
-    return `*إذن خروج حافلة — ${ty[0]}*\nالكابتن: ${x.name}\nالحافلة: ${bus}\nالتاريخ: ${x.date} · الخروج: ${x.out}${x.back?' · العودة: '+x.back:''}\nالوجهة: ${x.dest}${x.purpose?'\nالغرض: '+x.purpose:''}\nالجهة الطالبة: ${x.reqBy} · الموافق: ${x.approver}\nأصدره: ${x.by||auth.name||''}`
-      +`\n\n*بس نکالنے کی اجازت — ${ty[1]}*\nبس: ${bus} · تاریخ: ${x.date} · روانگی: ${x.out}${x.back?' · واپسی: '+x.back:''}\nمنزل: ${x.dest}`
-      +`\n\n*Bus exit permit — ${ty[2]}*\nBus: ${bus} · Date: ${x.date} · Out: ${x.out}${x.back?' · Back: '+x.back:''}\nDestination: ${x.dest}`
-      +`\n\nرقم الإذن / Ref: ${x.id}`;
+  function specText(x){   // بلغة الكابتن (حسب جنسيته أو اللغة المختارة له يدوياً) — نفس منطق رسالة جدول الرحلة
+    const lang=(typeof langPref!=='undefined'&&langPref[x.iqama])||(typeof langOf==='function'?langOf(x.iqama):'ar');
+    const bus=x.bus+(x.plate?' ('+x.plate+')':''), TB={
+      ar:{t:{'مهمة خاصة':'مهمة خاصة','اختبار حافلة':'اختبار حافلة'},h:'إذن خروج حافلة',hi:'مرحباً ',k:['الحافلة','التاريخ','وقت الخروج','العودة المتوقعة','الوجهة','الغرض','الجهة الطالبة','الموافق','أصدره','رقم الإذن'],
+          end:'أنت مسؤول عن الحافلة وأي مخالفات مرورية تُسجّل عليها حتى إعادتها للكراج.'},
+      en:{t:{'مهمة خاصة':'Special assignment','اختبار حافلة':'Bus test'},h:'Bus exit permit',hi:'Hello ',k:['Bus','Date','Departure','Expected return','Destination','Purpose','Requested by','Approved by','Issued by','Permit no.'],
+          end:'You are responsible for the bus and any traffic violations recorded on it until it is returned to the depot.'},
+      ur:{t:{'مهمة خاصة':'خصوصی ڈیوٹی','اختبار حافلة':'بس کی جانچ'},h:'بس نکالنے کی اجازت',hi:'السلام علیکم ',k:['بس','تاریخ','روانگی کا وقت','متوقع واپسی','منزل','مقصد','درخواست کنندہ','منظوری','جاری کردہ','اجازت نمبر'],
+          end:'بس کو ڈپو واپس کرنے تک آپ بس اور اس پر درج ہونے والی کسی بھی ٹریفک خلاف ورزی کے ذمہ دار ہیں۔'},
+      hi:{t:{'مهمة خاصة':'विशेष ड्यूटी','اختبار حافلة':'बस परीक्षण'},h:'बस निकासी अनुमति',hi:'नमस्ते ',k:['बस','तारीख','रवाना समय','अपेक्षित वापसी','गंतव्य','उद्देश्य','अनुरोधकर्ता','स्वीकृतकर्ता','जारीकर्ता','अनुमति संख्या'],
+          end:'बस डिपो में वापस करने तक आप बस और उस पर दर्ज किसी भी ट्रैफ़िक उल्लंघन के लिए ज़िम्मेदार हैं।'},
+      id:{t:{'مهمة خاصة':'Tugas khusus','اختبار حافلة':'Uji bus'},h:'Izin keluar bus',hi:'Halo ',k:['Bus','Tanggal','Waktu berangkat','Perkiraan kembali','Tujuan','Keperluan','Diminta oleh','Disetujui oleh','Dikeluarkan oleh','No. izin'],
+          end:'Anda bertanggung jawab atas bus dan setiap pelanggaran lalu lintas yang tercatat padanya sampai bus dikembalikan ke depo.'}
+    }, X=TB[lang]||TB.en, K=X.k;
+    const L1=(k,v)=>v?K[k]+': '+v+'\n':'';
+    return X.hi+x.name+'\n*'+X.h+' — '+(X.t[x.type]||x.type)+'*\n\n'+L1(0,bus)+L1(1,x.date)+L1(2,x.out)+L1(3,x.back)+L1(4,x.dest)+L1(5,x.purpose)+L1(6,x.reqBy)+L1(7,x.approver)+L1(8,x.by||auth.name||'')
+      +'\n⚠️ '+X.end+'\n\n'+K[9]+': '+x.id;
   }
   function specWa(x){ let n=waNum(x.iqama); if(!n){ n=prompt('رقم واتساب الكابتن '+x.name+':',''); if(!n) return; } waGo(n,specText(x)); }
   function specPrint(x){   // نفس شكل نموذج حافلة الإسناد
