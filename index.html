@@ -2634,17 +2634,21 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const j=await r.json(); return j&&j.ok?j.drivers||{}:{}; }catch(e){ return {}; } }
   let FINES={};
   const FINES_SYS='https://op.nwbus.sa/fines/#driver=';
-  function finesHead(p){ const dl=String(p.deadline||'').replace('T',' ').slice(0,16), L=[];
+  /* كراجات يرسل فيها المشرف والمرحّل المخالفات للكابتن من اللوحة مباشرة (قرار إدارة المخالفات) — باقي الكراجات يرسلها مشرف المخالفات من نظام المخالفات */
+  const FINES_SEND_G=['الشميسي','تبوك','الرياض','المدينة'];
+  const finesCanSend=it=>!!it&&FINES_SEND_G.includes(gN(it.garage||''))&&!document.documentElement.classList.contains('nw-ro');
+  function finesHead(p,it){ const dl=String(p.deadline||'').replace('T',' ').slice(0,16), L=[];
+    if(p.notSent&&finesCanSend(it)) L.push(`🟠 عليه ${p.notSent} مخالفة مرورية لم تُرسل له بعد — أرسلها له من الزر تحت`);
     if(p.count) L.push(`⚠️ عليه ${p.count} مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى <span dir="ltr">${esc(dl)}</span>`);
-    // المخالفات اللي ما أرسلها مشرف المخالفات بعد ما تظهر للمرحّل (الإرسال من نظام المخالفات فقط)
     return L.join('<br>'); }
-  function finesRow(it,iq){ const p=FINES[iq]; if(!p||!p.count) return '';
+  function finesRow(it,iq){ const p=FINES[iq]; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))) return '';
     return `<div style="border:1px solid #dc2626;background:rgba(220,38,38,.08);border-radius:10px;padding:6px 8px;margin-top:6px">
-      <div style="color:#dc2626;font-weight:700;font-size:13px">${finesHead(p)}</div>
+      <div style="color:#dc2626;font-weight:700;font-size:13px">${finesHead(p,it)}</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;font-size:12.5px;font-weight:600">
         <input type="checkbox" data-fnok="${esc(iq)}" data-duty="${esc(it.duty)}" ${p.noted?'checked':''} style="width:18px;height:18px">
         ${p.noted?`✅ تم التنبيه والتحدث مع الكابتن — ${esc(p.noted.by)} · ${esc(p.noted.at)}`:'شفت التنبيه وتحدثت مع الكابتن عن المخالفات'}</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+      ${p.notSent&&finesCanSend(it)?`<button class="bbtn sm wa" data-fnsend="${esc(iq)}" data-duty="${esc(it.duty)}">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}
       ${p.token?`<button class="bbtn sm" data-fnlink="${esc(iq)}">📲 رابط المخالفات</button>`:''}
       </div></div>`; }
   async function finesNote(iq,duty){ const p=FINES[iq]; if(!p) return;
@@ -2674,13 +2678,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
     }catch(e){ alert('ما انرسلت المخالفات: '+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent='📤 إرسال المخالفات للكابتن'; } } }
   function finesAlert(m,it,iq,kind,num){
     const box=document.createElement('div'); m.firstElementChild.insertBefore(box,m.firstElementChild.children[2]||null);
-    finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p||!p.count){ if(p) FINES[iq]=p; else delete FINES[iq]; return; } FINES[iq]=p;
+    finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))){ if(p) FINES[iq]=p; else delete FINES[iq]; return; } FINES[iq]=p;
       const dl=String(p.deadline||'').replace('T',' ').slice(0,16), must=kind==='card';
       box.innerHTML=`<div style="border:2px solid #dc2626;background:rgba(220,38,38,.08);border-radius:12px;padding:10px 12px;margin:0 0 10px">
-        <b style="color:#dc2626">${finesHead(p)}</b>
+        <b style="color:#dc2626">${finesHead(p,it)}</b>
         <div class="bnote" style="margin:4px 0">تحدّث مع الكابتن قبل المغادرة${p.count?': يفتح رسالة المخالفات على الواتساب ويؤكد <b>الإقرار</b> أو <b>الاعتراض</b>':''}.</div>
         ${p.items.length?`<div class="bnote" style="max-height:90px;overflow:auto;margin:4px 0">${p.items.map(x=>`• ${esc(x.vno)} — ${esc(x.descAr)} — ${esc(x.dateG)}`).join('<br>')}</div>`:''}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">
+        ${p.notSent&&finesCanSend(it)?`<button class="bbtn wa" id="fnSend">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}
         ${p.token?`<button class="bbtn" id="fnResend">📲 إعادة إرسال رابط المخالفات للكابتن</button>`:''}
         </div>
         <label class="bnote" style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-weight:700"><input type="checkbox" id="fnTalk"> شفت التنبيه وتحدثت مع الكابتن عن المخالفات${must?' (مطلوب قبل إرسال جدول الرحلة)':''}</label></div>`;
