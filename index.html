@@ -2596,6 +2596,29 @@ html.nw-ro [data-fnok]{pointer-events:none}
   };
   const NAT_LANG=[[/saudi|yemen|egypt|sudan|jordan|syria|arab|سعود|يمن|مصر/i,'ar'],[/pakistan|باكستان/i,'ur'],[/india|الهند/i,'hi'],[/indonesia|اندونيسيا|إندونيسيا/i,'id']];
   const langOf=iq=>{ const n=String((DRV[iq]||[])[2]||''); for(const [re,l] of NAT_LANG) if(re.test(n)) return l; return 'en'; };
+  /* رسالة المخالفات المرورية بلغة الكابتن (عربي / English / اردو / हिन्दी / Indonesia) */
+  const FMSG={
+    ar:{cur:'ريال',hi:n=>'السيد/ '+n,rec:(n,t)=>'سُجّلت عليك '+n+' مخالفة مرورية'+(t?' بإجمالي '+t+' ريال':'')+':',pdf:'نموذج إثبات المخالفة (PDF):',
+        act:(h,dl)=>'للإقرار بالمخالفات أو الاعتراض عليها خلال '+h+' ساعة (حتى '+dl+') افتح الرابط:',fx:'*وفي حال عدم الاعتراض خلال المدة المحددة تُعتبر المخالفة ثابتة بحقك.*',
+        rem:(n,dl)=>'لديك '+n+' مخالفة مرورية بانتظار إقرارك أو اعتراضك حتى '+dl+':'},
+    en:{cur:'SAR',hi:n=>'Dear '+n+',',rec:(n,t)=>n+' traffic violation(s)'+(t?' totaling '+t+' SAR':'')+' have been recorded against you:',pdf:'Violation proof form (PDF):',
+        act:(h,dl)=>'To acknowledge or object within '+h+' hours (until '+dl+'), open the link:',fx:'*If no objection is received within this period, the violation will be considered confirmed against you.*',
+        rem:(n,dl)=>'You have '+n+' traffic violation(s) awaiting your acknowledgement or objection until '+dl+':'},
+    ur:{cur:'ریال',hi:n=>'محترم '+n,rec:(n,t)=>'آپ کے نام '+n+' ٹریفک خلاف ورزیاں درج ہوئی ہیں'+(t?' (کل '+t+' ریال)':'')+':',pdf:'خلاف ورزی کا ثبوتی فارم (PDF):',
+        act:(h,dl)=>h+' گھنٹوں کے اندر ('+dl+' تک) اقرار یا اعتراض کرنے کے لیے لنک کھولیں:',fx:'*اگر مقررہ مدت میں اعتراض نہ کیا گیا تو خلاف ورزی آپ کے ذمے ثابت سمجھی جائے گی۔*',
+        rem:(n,dl)=>'آپ کی '+n+' ٹریفک خلاف ورزیاں '+dl+' تک آپ کے اقرار یا اعتراض کی منتظر ہیں:'},
+    hi:{cur:'SAR',hi:n=>'प्रिय '+n+',',rec:(n,t)=>'आपके नाम पर '+n+' ट्रैफ़िक उल्लंघन दर्ज हुए हैं'+(t?' (कुल '+t+' SAR)':'')+':',pdf:'उल्लंघन प्रमाण फ़ॉर्म (PDF):',
+        act:(h,dl)=>h+' घंटों के भीतर ('+dl+' तक) स्वीकार करने या आपत्ति करने के लिए लिंक खोलें:',fx:'*निर्धारित अवधि में आपत्ति न करने पर उल्लंघन आपके नाम पर पक्का माना जाएगा।*',
+        rem:(n,dl)=>'आपके '+n+' ट्रैफ़िक उल्लंघन '+dl+' तक आपकी स्वीकृति या आपत्ति की प्रतीक्षा में हैं:'},
+    id:{cur:'SAR',hi:n=>'Bapak '+n+',',rec:(n,t)=>n+' pelanggaran lalu lintas tercatat atas nama Anda'+(t?' dengan total '+t+' SAR':'')+':',pdf:'Formulir bukti pelanggaran (PDF):',
+        act:(h,dl)=>'Untuk mengakui atau mengajukan keberatan dalam '+h+' jam (sampai '+dl+'), buka tautan:',fx:'*Jika tidak ada keberatan dalam waktu tersebut, pelanggaran dianggap sah atas nama Anda.*',
+        rem:(n,dl)=>'Anda memiliki '+n+' pelanggaran lalu lintas yang menunggu pengakuan atau keberatan Anda sampai '+dl+':'}
+  };
+  /* o: {name, items:[{vno,descAr,descEn,dateG,amount}], total, pdfUrl, link, hours, dl} */
+  function finesSendMsg(lang,o){ const X=FMSG[lang]||FMSG.en, its=o.items||[];
+    const lines=its.map((v,i)=>(i+1)+') '+v.vno+' — '+(lang==='ar'?v.descAr:(v.descEn||v.descAr))+' — '+String(v.dateG||'').slice(0,10)+(v.amount!=null&&v.amount!==''?' — '+v.amount+' '+X.cur:''));
+    return X.hi(o.name)+'\n'+X.rec(its.length,o.total)+'\n'+lines.join('\n')+(o.pdfUrl?'\n\n'+X.pdf+'\n'+o.pdfUrl:'')+'\n\n'+X.act(o.hours,o.dl)+'\n'+o.link+'\n'+X.fx; }
+  function finesRemMsg(lang,o){ const X=FMSG[lang]||FMSG.en; return X.hi(o.name)+'\n'+X.rem(o.count,o.dl)+'\n'+o.link; }
   const LANG_KEY='nwMsgLang';   // اختيار يدوي للغة كابتن معيّن (يتذكره هذا الجهاز)
   const langPref=JSON.parse(localStorage.getItem(LANG_KEY)||'{}');
   function dateTxt(d,lang){ try{ return new Date(d+'T12:00:00').toLocaleDateString((ML[lang]||ML.en).loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return d; } }
@@ -2685,7 +2708,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(j&&j.ok){ p.noted=null; draw(); return true; } alert('ما انلغى التأكيد: '+((j&&(j.message||j.error))||''));
     }catch(e){ alert('ما انلغى التأكيد — تأكد من الاتصال'); } draw(); return false; }
   function finesLink(iq){ const p=FINES[iq]; if(!p||!p.token) return; const dl=String(p.deadline||'').replace('T',' ').slice(0,16);
-    waGo(String(waNum(iq)).replace(/\D/g,''),'السيد/ '+(p.name||'')+'\nلديك '+p.count+' مخالفة مرورية بانتظار إقرارك أو اعتراضك حتى '+dl+':\n'+FINES_OBJ+encodeURIComponent(p.token)+'\n\nYou have '+p.count+' traffic violation(s) awaiting your acknowledgement or objection. Please open the link above.'); }
+    waGo(String(waNum(iq)).replace(/\D/g,''),finesRemMsg(langPref[iq]||langOf(iq),{name:p.name||'',count:p.count,dl,link:FINES_OBJ+encodeURIComponent(p.token)})); }
   /* إرسال المخالفات غير المبلّغة مباشرة من اللوحة: تنسجل في نظام المخالفات (تبدأ مهلة الاعتراض) ثم يفتح الواتساب برابط الإقرار/الاعتراض */
   async function finesSend(iq,duty,btn,num){ const p=FINES[iq]; if(!p||!p.notSent) return;
     const ph=num?(window.waDigits?waDigits(num):String(num).replace(/\D/g,'')):String(waNum(iq)||'').replace(/\D/g,'');
@@ -2695,9 +2718,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     try{ const r=await fetch(FINES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(window.NWAuth.attach({action:'dispatchSend',iqama:iq,phone:ph,duty}))}); const j=await r.json();
       if(!j||!j.ok) throw new Error((j&&(j.message||j.error))||'');
       const D=await finesPending([iq]); if(D[iq]) FINES[iq]=D[iq]; else delete FINES[iq]; draw();
-      const dl=String(j.deadline||'').replace('T',' ').slice(0,16), L=(j.items||[]).map(x=>'• '+x.vno+' — '+x.descAr+' — '+x.dateG).join('\n');
-      waGo(ph,'السيد/ '+(j.name||'')+'\nلديك '+(j.items||[]).length+' مخالفة مرورية:\n'+L+'\n\nافتح الرابط وأقرّ بالمخالفة أو اعترض عليها خلال '+(j.objHours||48)+' ساعة (حتى '+dl+'):\n'+FINES_OBJ+encodeURIComponent(j.token)+
-        '\n\nآپ کی '+(j.items||[]).length+' ٹریفک خلاف ورزیاں ہیں۔ لنک کھولیں اور '+(j.objHours||48)+' گھنٹے میں تسلیم کریں یا اعتراض کریں۔\nYou have '+(j.items||[]).length+' traffic violation(s). Open the link to acknowledge or object within '+(j.objHours||48)+' hours.');
+      const dl=String(j.deadline||'').replace('T',' ').slice(0,16);
+      waGo(ph,finesSendMsg(langPref[iq]||langOf(iq),{name:j.name||'',items:(j.items||[]).map(x=>({vno:x.vno,descAr:x.descAr,descEn:x.descEn,dateG:x.dateG})),link:FINES_OBJ+encodeURIComponent(j.token),hours:j.objHours||48,dl}));
     }catch(e){ alert('ما انرسلت المخالفات: '+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent='📤 إرسال المخالفات للكابتن'; } } }
   function finesAlert(m,it,iq,kind,num){
     if(!finesG(it)) return;
@@ -2717,7 +2739,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(finesCanSend(it)&&p.notSent){ const t=box.querySelector('#fnTalk'); t.disabled=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" style="color:#dc2626">(تنفتح بعد إرسال المخالفات)</span>'); }
       if(p.noted){ const t=box.querySelector('#fnTalk'); t.checked=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" id="fnBy">('+esc(p.noted.by)+' · '+esc(p.noted.at)+')</span>'); }
       const rs=box.querySelector('#fnResend'); if(rs) rs.onclick=()=>{ const d=window.waDigits?waDigits(num.value):num.value.replace(/\D/g,'');
-        waGo(d,'السيد/ '+(p.name||'')+'\nلديك '+p.count+' مخالفة مرورية بانتظار إقرارك أو اعتراضك حتى '+dl+':\n'+FINES_OBJ+encodeURIComponent(p.token)+'\n\nYou have '+p.count+' traffic violation(s) awaiting your acknowledgement or objection. Please open the link above.',isMobile?'wa':m.querySelector('#bmHow').value); };
+        waGo(d,finesRemMsg((m.querySelector('#bmLang')||{}).value||langPref[iq]||langOf(iq),{name:p.name||'',count:p.count,dl,link:FINES_OBJ+encodeURIComponent(p.token)}),isMobile?'wa':m.querySelector('#bmHow').value); };
       const fs=box.querySelector('#fnSend'); if(fs) fs.onclick=async()=>{ await finesSend(iq,it.duty,fs,num.value); if(m.isConnected){ box.remove(); finesAlert(m,it,iq,kind,num); } };
       box.querySelector('#fnTalk').onchange=async e=>{ const t=e.target; t.disabled=true;
         if(t.checked){ await finesNote(iq,it.duty); t.checked=!!(FINES[iq]&&FINES[iq].noted); }
