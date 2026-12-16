@@ -2336,7 +2336,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const SO=SUP_OPEN.filter(x=>gOk({garage:String(x.garage||'').replace(/كراج/g,'').trim()},g));   // بلاغات الإسناد المفتوحة: للكراج اللي طلعت منه حافلة الإسناد بس
     if(SO.length){ const byD={}; SO.forEach(x=>{ (byD[x.date]=byD[x.date]||[]).push(x); });
       info.push(`<div class="bwarn" data-sgo="open" style="border-color:#dc2626;cursor:pointer" title="فتح سجل حافلات الإسناد">🛠 <b>${SO.length} بلاغ حافلة إسناد مفتوح</b> — مهمة: حدّد مصير الحافلة المتعطلة (أُصلحت / سُحبت / رجعت / تم التبديل) وأغلق البلاغ. `+
-        Object.keys(byD).sort().map(d=>`<a href="#" data-sgo="${esc(d)}" style="color:inherit;font-weight:800">${esc(d.split('-').reverse().slice(0,2).join('/'))}: ${byD[d].map(x=>esc(x.duty)).join('، ')}</a>`).join(' · ')+` <span class="bbtn sm" style="margin-inline-start:8px">📝 فتح السجل للتحديث ←</span></div>`); }
+        Object.keys(byD).sort().map(d=>`<a href="#" data-sgo="${esc(d)}" style="color:inherit;font-weight:800">${esc(d.split('-').reverse().slice(0,2).join('/'))}: ${byD[d].map(x=>esc(x.duty)).join('، ')}</a>`).join(' · ')+` <div style="margin-top:10px"><span class="bbtn sm" style="display:inline-block">📝 فتح السجل للتحديث ←</span></div></div>`); }
     { const sa=(typeof specAlert==='function')?(()=>{ try{ return specAlert(); }catch(_){ return ''; } })():''; if(sa) info.push(sa); }
     if(staleN) info.push(`<div class="bwarn">⚠️ ${staleN} واجب فيه كابتن انرسل له المسار ثم تغيّر الروستر وما عاد في الواجب — اضغط «⚠️ تغيّر بعد الإرسال» وبلّغهم بالإلغاء.</div>`);
     if(ROSTER&&!ROSTER.__n) info.push('<div class="bwarn">⚠️ ما فيه روستر مرفوع لهذا التاريخ — الواجبات تطلع «لا يعمل اليوم» لين يترفع.</div>');
@@ -3097,8 +3097,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function specAlert(){
     const L0=specMine(); if(!L0.length) return '';
     const out=L0.filter(x=>!x.backAt);
-    return `<div class="bwarn" data-spgo="1" style="border-color:#0d9488;cursor:pointer" title="فتح سجل المهام الخاصة">🚌 <b>${L0.length} ${L0.length===1?'مهمة خاصة / اختبار حافلة':'مهام خاصة / اختبار حافلات'}</b> اليوم`
-      +(out.length?` — <b>${out.length} خارج الكراج</b>: ${out.map(x=>esc(x.bus)).join('، ')}`:' — كلها عادت ✅')+` <span class="bbtn sm" style="margin-inline-start:8px">📝 فتح السجل ←</span></div>`;
+    return `<div class="bwarn" data-spgo="1" style="border-color:#0d9488;background:color-mix(in srgb,#0d9488 14%,transparent);cursor:pointer" title="فتح سجل المهام الخاصة">🚌 <b>${L0.length} ${L0.length===1?'مهمة خاصة / اختبار حافلة':'مهام خاصة / اختبار حافلات'}</b> اليوم`
+      +(out.length?` — <b>${out.length} خارج الكراج</b>: ${out.map(x=>esc(x.bus)).join('، ')}`:' — كلها عادت ✅')+` <div style="margin-top:10px"><span class="bbtn sm" style="display:inline-block">📝 فتح السجل ←</span></div></div>`;
   }
   function drawSpecs(){ const box=$('bSpec'); if(box) box.innerHTML=''; const lg=document.getElementById('spLogList'); if(lg) lg.innerHTML=specMine().map(specItem).join('')||'<div class="bmsg">ما فيه مهام خاصة مسجّلة في هذا اليوم.</div>'; }
   function specLog(){
