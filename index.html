@@ -2645,7 +2645,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return `<div style="border:1px solid #dc2626;background:rgba(220,38,38,.08);border-radius:10px;padding:6px 8px;margin-top:6px">
       <div style="color:#dc2626;font-weight:700;font-size:13px">${finesHead(p,it)}</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;font-size:12.5px;font-weight:600">
-        <input type="checkbox" data-fnok="${esc(iq)}" data-duty="${esc(it.duty)}" ${p.noted?'checked':''} style="width:18px;height:18px">
+        <input type="checkbox" data-fnok="${esc(iq)}" data-duty="${esc(it.duty)}" ${p.noted?'checked':''}${p.notSent&&finesCanSend(it)?' disabled title="أرسل المخالفات أولاً"':''} style="width:18px;height:18px">
         ${p.noted?`✅ تم التنبيه والتحدث مع الكابتن — ${esc(p.noted.by)} · ${esc(p.noted.at)}`:'شفت التنبيه وتحدثت مع الكابتن عن المخالفات'}</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
       ${p.notSent&&finesCanSend(it)?`<button class="bbtn sm wa" data-fnsend="${esc(iq)}" data-duty="${esc(it.duty)}">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}
@@ -2690,6 +2690,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         </div>
         <label class="bnote" style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-weight:700"><input type="checkbox" id="fnTalk"> شفت التنبيه وتحدثت مع الكابتن عن المخالفات${must?' (مطلوب قبل إرسال جدول الرحلة)':''}</label></div>`;
       m.dataset.fines=must?'1':'';
+      if(finesCanSend(it)&&p.notSent){ const t=box.querySelector('#fnTalk'); t.disabled=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" style="color:#dc2626">(تنفتح بعد إرسال المخالفات)</span>'); }
       if(p.noted){ const t=box.querySelector('#fnTalk'); t.checked=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" id="fnBy">('+esc(p.noted.by)+' · '+esc(p.noted.at)+')</span>'); }
       const rs=box.querySelector('#fnResend'); if(rs) rs.onclick=()=>{ const d=window.waDigits?waDigits(num.value):num.value.replace(/\D/g,'');
         waGo(d,'السيد/ '+(p.name||'')+'\nلديك '+p.count+' مخالفة مرورية بانتظار إقرارك أو اعتراضك حتى '+dl+':\n'+FINES_OBJ+encodeURIComponent(p.token)+'\n\nYou have '+p.count+' traffic violation(s) awaiting your acknowledgement or objection. Please open the link above.',isMobile?'wa':m.querySelector('#bmHow').value); };
@@ -2749,6 +2750,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(lang===langOf(iq)) delete langPref[iq]; else langPref[iq]=lang; try{ localStorage.setItem(LANG_KEY,JSON.stringify(langPref)); }catch(_){} };
     m.querySelector('#bmGo').onclick=async()=>{
       if(!ok()) return;
+      if(kind==='card'&&typeof it!=='undefined'&&finesCanSend(it)&&FINES[iq]&&FINES[iq].notSent){ alert('الكابتن عليه '+FINES[iq].notSent+' مخالفة مرورية ما انرسلت له.\nأرسلها له أولاً من زر «📤 إرسال المخالفات للكابتن»، وتحدّث معه وضع العلامة — بعدها ينفتح إرسال جدول الرحلة.'); return; }
       if(m.dataset.fines==='1' && !(m.querySelector('#fnTalk')||{}).checked){ alert('الكابتن عليه مخالفات مرورية — تحدّث معه وضع علامة «شفت التنبيه وتحدثت مع الكابتن» أولاً'); return; }
       const d=window.waDigits?waDigits(num.value):num.value.replace(/\D/g,'');
       if(m.querySelector('#bmSave').checked && saveL.style.display!=='none'){ if(same(d,orig)) delete WAFIX[iq]; else WAFIX[iq]=d; try{ localStorage.setItem('nwBoardWa',JSON.stringify(WAFIX)); }catch(e){} }   // التعديل لهالمرة بس، إلا لو اختار الحفظ
