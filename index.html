@@ -2741,7 +2741,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function finesAlert(m,it,iq,kind,num){
     if(!finesG(it)) return;
     const box=document.createElement('div'); m.firstElementChild.insertBefore(box,m.firstElementChild.children[2]||null);
-    finesPending([iq]).then(D=>{ const p=D[iq]; if(!m.isConnected) return; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))){ if(p) FINES[iq]=p; else delete FINES[iq]; return; } FINES[iq]=p;
+    // جدول الرحلة ما ينرسل قبل ما يخلص فحص المخالفات (كان فيه سباق: الضغط السريع قبل ما يرجع الفحص يتخطى القفل)
+    if(kind==='card'){ const c=FINES[iq]; m.dataset.fines=(c&&(c.count||(c.notSent&&finesCanSend(it)))&&!c.noted)?'1':'wait'; }
+    finesPending([iq]).catch(()=>({[iq]:FINES[iq]})).then(D=>{ const p=D&&D[iq]; if(!m.isConnected) return; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))){ if(p) FINES[iq]=p; else delete FINES[iq]; m.dataset.fines=''; return; } FINES[iq]=p;
       const dl=String(p.deadline||'').replace('T',' ').slice(0,16), must=kind==='card';
       box.innerHTML=`<div style="border:2px solid #dc2626;background:rgba(220,38,38,.08);border-radius:12px;padding:10px 12px;margin:0 0 10px">
         <b style="color:#dc2626">${finesHead(p,it)}</b>
@@ -2814,6 +2816,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     m.querySelector('#bmGo').onclick=async()=>{
       if(!ok()) return;
       if(kind==='card'&&typeof it!=='undefined'&&finesCanSend(it)&&FINES[iq]&&FINES[iq].notSent){ alert('الكابتن عليه '+FINES[iq].notSent+' مخالفة مرورية ما انرسلت له.\nأرسلها له أولاً من زر «📤 إرسال المخالفات للكابتن»، وتحدّث معه وضع العلامة — بعدها ينفتح إرسال جدول الرحلة.'); return; }
+      if(m.dataset.fines==='wait'){ alert('لحظة — جاري التحقق من مخالفات الكابتن المرورية، حاول مرة ثانية بعد ثواني.'); return; }
       if(m.dataset.fines==='1' && !(m.querySelector('#fnTalk')||{}).checked){ alert('الكابتن عليه مخالفات مرورية — تحدّث معه وضع علامة «شفت التنبيه وتحدثت مع الكابتن» أولاً'); return; }
       const d=window.waDigits?waDigits(num.value):num.value.replace(/\D/g,'');
       if(m.querySelector('#bmSave').checked && saveL.style.display!=='none'){ if(same(d,orig)) delete WAFIX[iq]; else WAFIX[iq]=d; try{ localStorage.setItem('nwBoardWa',JSON.stringify(WAFIX)); }catch(e){} }   // التعديل لهالمرة بس، إلا لو اختار الحفظ
