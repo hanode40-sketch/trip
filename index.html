@@ -2316,7 +2316,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const OPS_QR=[['🚦 زحمة',0],['🔧 عطل الحافلة',5],['🏢 تأخر الخروج من الكراج',4],['👥 الركاب',7],['🌧️ الطقس',1],['🚧 حادث / نقطة تفتيش',2],['أخرى',8]];
   function opsNext(t,s){ const S=s.S,R=s.R,n=S.length, r0=R[0]||{};
     if(!(r0.dep||r0.skip)) return {kind:'dep',i:0};
-    for(let i=1;i<n;i++){ const r=R[i]||{}; if(r.skip) continue; if(!r.arr) return {kind:'arr',i}; if(i<n-1&&!r.dep) return {kind:'dep',i}; }
+    if(!((R[n-1]||{}).arr)) return {kind:'arr',i:n-1};      // بعد المغادرة: الوصول للمحطة الأخيرة مباشرة (المحطات اللي بالنص اختيارية)
     return (OPS.trips[t.trip]||{}).depIn?null:{kind:'depot'}; }
   function opsQuick(it,t,s,op){
     const nx=opsNext(t,s), tr=OPS.trips[t.trip]||{}, w=opsCanW(), a=`data-trip="${esc(t.trip)}" data-duty="${esc(it.duty)}"`;
@@ -2326,7 +2326,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const lbl=nx.kind==='dep'?`🚌 غادرت ${esc(st)} الآن`:nx.kind==='arr'?`📍 ${last?'وصلت المحطة الأخيرة':'وصلت'} ${esc(st)} الآن`:'🏁 الحافلة دخلت الكراج الآن';
       const sch=nx.kind==='dep'?s.S[nx.i].dep:nx.kind==='arr'?s.S[nx.i].arr:'';
       h+=`<button class="ops-go ops-go-${nx.kind}" data-qact="${nx.kind}" data-i="${nx.i??''}" ${a}>${lbl}</button>${sch?`<span class="bnote" style="margin:0">المجدول <b dir="ltr">${esc(sch)}</b></span>`:''}`;
-      if(nx.kind==='arr'&&!last) h+=`<button class="bbtn sm" data-qskip="${nx.i}" ${a}>⏭ ما وقف هنا</button>`; }
+      }
+    if(w&&s.S.length>2&&((s.R[0]||{}).dep||(s.R[0]||{}).skip)){ const sk=s.R.filter((r,i)=>r&&r.skip&&i>0&&i<s.S.length-1).length;
+      h+=`<button class="bbtn sm" data-qskips ${a}>⏭ محطات متخطاة${sk?` <b class="ops-bad">(${sk})</b>`:' (من أفاقي)'}</button>`; }
     const late=s.k==='late'||(s.d!=null&&s.d>10);
     if(late&&w){ h+=tr.reason?`<span class="bnote" style="margin:0">سبب التأخير: <b>${esc(tr.reason.split(' - ').pop())}</b></span>`
       :`<div class="ops-rq"><span class="ops-bad">⏱️ متأخرة — وش السبب؟</span>${OPS_QR.map(([l,k])=>`<button class="bchip" data-qreason="${k}" ${a}>${l}</button>`).join('')}</div>`; }
@@ -2359,6 +2361,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     b.disabled=true; b.textContent='جاري الحفظ...';
     try{ if(kind==='depot') await qTrip(it,t,{depIn:now}); else await qStop(it,t,s,i,kind==='arr'?{arr:now}:{dep:now}); }catch(e){ qErr(e); }
     drawOps(); }
+  /* المحطات المتخطاة (يعرفونها من برنامج التتبع أفاقي): اختيار من المحطات اللي بالنص */
+  function opsSkipModal(b){ const it=dayItems().find(x=>x.duty===b.dataset.duty), t=it&&it.trips.find(x=>x.trip===b.dataset.trip); if(!t) return;
+    const s=legState(it,t), mid=s.S.map((st,i)=>({st,i})).slice(1,-1), was={}; mid.forEach(x=>{ was[x.i]=!!((s.R[x.i]||{}).skip); });
+    qModal(`⏭ المحطات المتخطاة — ${esc(t.trip)}`,`<div class="bnote" style="margin:0">اختر المحطات اللي ما وقف فيها الباص (حسب أفاقي)</div><div class="ops-yn" style="flex-direction:column">${mid.map(x=>`<button class="bchip${was[x.i]?' on':''}" data-sk="${x.i}" style="text-align:start">${esc(x.st.st)}</button>`).join('')}</div>`,'✓ حفظ',
+      async m=>{ for(const x of mid){ const on=m.querySelector('[data-sk="'+x.i+'"]').classList.contains('on'); if(on!==was[x.i]) await qStop(it,t,s,x.i,{skip:on}); } });
+    const box=document.querySelector('.bmodal:last-child .ops-yn'); if(box) box.onclick=e=>{ const x=e.target.closest('[data-sk]'); if(x) x.classList.toggle('on'); }; }
   async function opsTripSave(box,btn){ const rec={date:$('bDate').value,trip:box.dataset.optrip,duty:box.dataset.duty};
     box.querySelectorAll('[data-tf]').forEach(e=>{ rec[e.dataset.tf]=e.value; }); btn.disabled=true; btn.textContent='جاري الحفظ...';
     try{ const j=await auth.call('opsTrip',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.trips[rec.trip]=Object.assign(rec,{by:j.by,at:j.at}); }
@@ -2396,6 +2404,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bList').addEventListener('click',e=>{ if(!OPS_MODE) return; const b=e.target.closest('[data-tsave]'); if(b) opsTripSave(b.closest('[data-optrip]'),b); });
   $('bList').addEventListener('click',async e=>{ if(!OPS_MODE) return;
     const qa=e.target.closest('[data-qact]'); if(qa){ opsQuickAct(qa); return; }
+    const qs=e.target.closest('[data-qskips]'); if(qs){ opsSkipModal(qs); return; }
     const dt=e.target.closest('[data-qdet]'); if(dt){ const k=dt.dataset.qdet; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); return; }
     const x=e.target.closest('[data-qskip],[data-qreason]'); if(!x) return;
     const it=dayItems().find(v=>v.duty===x.dataset.duty), t=it&&it.trips.find(v=>v.trip===x.dataset.trip); if(!t) return; x.disabled=true;
