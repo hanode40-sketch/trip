@@ -1641,6 +1641,7 @@ applyUILang();
   #bBoard.ops-mode .bpanel>:not(.bbar):not(#bDw){display:none}
   #bBoard.ops-mode #bMon,#bBoard.ops-mode #bDayXls,#bBoard.ops-mode #bAdm,#bBoard.ops-mode #bXNew{display:none!important}
   .ops-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .ops-tf{margin-top:12px;border-top:1px dashed var(--nw-line,#e2e8f0);padding-top:8px}.ops-tg{font-weight:700;font-size:13px;margin:8px 0 4px}.ops-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.ops-f{display:flex;flex-direction:column;gap:3px;font-size:12px}.ops-f span{color:var(--nw-muted,#64748b)}.ops-f input,.ops-f select{padding:7px 8px;border:1px solid var(--nw-line,#cbd5e1);border-radius:8px;font:inherit;font-size:14px;background:var(--nw-card,#fff);color:inherit;min-width:0}
   .ops-c{margin:10px 0;background:var(--nw-card,#fff);border:1px solid var(--nw-line,#e2e8f0);border-radius:12px;padding:0;overflow:hidden;border-inline-start:6px solid #94a3b8}.ops-c.ops-run{border-inline-start-color:#16a34a}.ops-c.ops-late{border-inline-start-color:#dc2626}.ops-c.ops-done{border-inline-start-color:#2563eb;opacity:.85}
   .ops-h{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer}
   .ops-st{font-weight:800;font-size:13px}.ops-ok{color:#16a34a;font-weight:700;font-size:12px}.ops-warn{color:#d97706;font-weight:700;font-size:12px}.ops-bad{color:#dc2626;font-weight:700;font-size:12px}
@@ -1987,11 +1988,16 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(t==='locs') drawLocs();
     try{ localStorage.setItem('nwTripTab',t); }catch(e){}
   }
-  document.querySelector('.btabs').onclick=e=>{ const b=e.target.closest('[data-bt]'); if(b&&(canUp||b.dataset.bt!=='manual')) tab(b.dataset.bt); };
+  document.querySelector('.btabs').onclick=e=>{ const b=e.target.closest('[data-bt]'); if(b&&b.style.display!=='none'&&(canUp||b.dataset.bt!=='manual')) tab(b.dataset.bt); };
   if(!canUp){ const mb=document.querySelector('[data-bt="manual"]'); if(mb) mb.remove(); }   // الإرسال اليدوي للمدير والمشرف فقط
   if(wrap) wrap.parentNode.insertBefore($('bWrap'),wrap);
   $('bWrap').style.display='';
-  try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){}   // غرفة العمليات مخفية مؤقتاً
+  // غرفة العمليات مخفية — قيد البناء: تظهر للمدير بس، وبعد فتح الصفحة مرة بـ ?ops=1 (يتذكرها المتصفح). ?ops=0 يخفيها
+  const OPS_PREVIEW=(()=>{ const isM=auth.role==='مدير'||auth.role==='مدير تنفيذي'; let f=''; try{ const q=new URLSearchParams(location.search).get('ops');
+      if(q==='1') localStorage.setItem('nwOpsPreview','1'); if(q==='0') localStorage.removeItem('nwOpsPreview'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
+    return isM&&f==='1'; })();
+  if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ غرفة العمليات (تجريبي)'; } }
+  else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
   tab((()=>{ const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());
 
   /* ---------- الجدول ---------- */
@@ -2230,12 +2236,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   }
 
   /* ================= غرفة العمليات: الوصول/المغادرة الفعلية والركاب لكل محطة + الأعطال (المعلومة من مرحّل المحطة عبر اللاسلكي) ================= */
-  let OPS={stops:{},issues:[]}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
+  let OPS={stops:{},issues:[],trips:{}}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
   const opsCanW=()=>!document.documentElement.classList.contains('nw-ro');
   const opsKey=(trip,seq)=>trip+'|'+seq;
   async function opsLoad(force){ const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
-    try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} }
+    try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{}}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} }
   const nowHM=()=>{ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
   const dMin=(a,b)=>{ const x=mins(a), y=mins(b); if(x==null||y==null) return null; let d=x-y; if(d<-720) d+=1440; if(d>720) d-=1440; return d; };
   const dTag=d=>d==null?'':d<=0?`<span class="ops-ok">${d<0?'مبكر '+(-d)+' د':'في الوقت'}</span>`:`<span class="${d>10?'ops-bad':'ops-warn'}">متأخر ${d} د</span>`;
@@ -2280,9 +2286,34 @@ html.nw-ro [data-fnok]{pointer-events:none}
         ${op?`<div class="ops-b"><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>#</th><th>المحطة (المجدول)</th><th>الوصول الفعلي</th><th>المغادرة الفعلية</th><th>ركوب</th><th>نزول</th><th>داخل الباص</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
           <div style="margin-top:8px">${iss.map(i=>`<div class="ops-i ${i.status==='مفتوح'?'open':''}">⚠️ <b>${esc(i.kind)}</b>${i.station?' — '+esc(i.station):''} · ${esc(i.note)} <span class="bnote" style="margin:0">(${esc(i.by)} · ${esc(String(i.at).slice(11,16))} · ${esc(i.status)})</span>
               ${opsCanW()&&i.status==='مفتوح'?`<button class="bbtn sm" data-isolve="${esc(i.id)}">✓ تم الحل</button>`:''}</div>`).join('')}
-            ${opsCanW()?`<button class="bbtn" data-issnew="${esc(t.trip)}" data-duty="${esc(it.duty)}" style="border-color:#dc2626;margin-top:6px">⚠️ تسجيل عطل / مشكلة</button>`:''}</div></div>`:''}</div>`; });
+            ${opsCanW()?`<button class="bbtn" data-issnew="${esc(t.trip)}" data-duty="${esc(it.duty)}" style="border-color:#dc2626;margin-top:6px">⚠️ تسجيل عطل / مشكلة</button>`:''}</div>
+          ${opsTripForm(it,t,s)}</div>`:''}</div>`; });
     $('bList').innerHTML=h;
   }
+  /* بيانات الرحلة (باقي أعمدة ملف Trip Control): سبب التأخير · الراديو · الكراج · الاعتمادات — تنحفظ بزر وحد */
+  const OPS_REASONS=['External: Traffic Jam - الازدحام المروري','External: Weather - الطقس','External: Accident on road - حادث على الطريق','External: Checkpoint - نقطة تفتيش',
+    'Internal: Late dispatch - تأخر الخروج من الكراج','Internal: Bus breakdown - عطل الحافلة','Internal: Driver - السائق','Internal: Passengers / Boarding - الركاب والصعود','أخرى - Other'];   // مؤقتة: تتبدل بقائمة ملفهم
+  function opsTripForm(it,t,s){
+    const r=OPS.trips[t.trip]||{}, dis=opsCanW()?'':' disabled', late=s.k==='late'||(s.R.some(x=>x&&(x.arr||x.dep))&&s.lbl&&/متأخر/.test(s.lbl));
+    const yn=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><select data-tf="${f}"${dis}><option value=""></option><option value="YES"${r[f]==='YES'?' selected':''}>YES</option><option value="NO"${r[f]==='NO'?' selected':''}>NO</option></select></label>`;
+    const tm=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><input type="time" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
+    const nu=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><input type="number" min="0" max="999" inputmode="numeric" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
+    const tx=(f,lbl,w)=>`<label class="ops-f"${w?' style="grid-column:1/-1"':''}><span>${lbl}</span><input type="text" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
+    const rs=OPS_REASONS.includes(r.reason)||!r.reason?OPS_REASONS:[r.reason].concat(OPS_REASONS);
+    return `<div class="ops-tf" data-optrip="${esc(t.trip)}" data-duty="${esc(it.duty)}">
+      <div class="ops-tg">🎙️ الراديو — قبل المغادرة</div><div class="ops-g">${tm('depOut','الخروج من الكراج')}${yn('wheel','الويلشير')}${yn('info','شاشة العرض')}${nu('manDep','مانيفست المغادرة')}</div>
+      <div class="ops-tg">⏱️ التأخير (CDC)${late?' <span class="ops-bad">الرحلة متأخرة</span>':''}</div><div class="ops-g">
+        <label class="ops-f" style="grid-column:span 2"><span>السبب</span><select data-tf="reason"${dis}><option value=""></option>${rs.map(x=>`<option${r.reason===x?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
+        ${tx('comm','التواصل مع السائق')}${tx('rdesc','وصف التأخير',1)}</div>
+      <div class="ops-tg">🏁 الوصول والكراج</div><div class="ops-g">${nu('manArr','مانيفست الوصول')}${tm('depIn','الدخول للكراج')}${tx('busSt','حالة الحافلة')}</div>
+      <div class="ops-tg">✅ الاعتمادات</div><div class="ops-g">${yn('approve','اعتماد التغيير')}${yn('roster','مراجعة الروستر')}${tx('note','ملاحظات',1)}</div>
+      ${opsCanW()?`<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="bbtn" data-tsave style="border-color:#2563eb">💾 حفظ بيانات الرحلة</button><span class="bnote" style="margin:0">${r.by?'آخر حفظ: '+esc(r.by)+' · '+esc(String(r.at||'').slice(11,16)):''}</span></div>`:''}</div>`;
+  }
+  async function opsTripSave(box,btn){ const rec={date:$('bDate').value,trip:box.dataset.optrip,duty:box.dataset.duty};
+    box.querySelectorAll('[data-tf]').forEach(e=>{ rec[e.dataset.tf]=e.value; }); btn.disabled=true; btn.textContent='جاري الحفظ...';
+    try{ const j=await auth.call('opsTrip',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.trips[rec.trip]=Object.assign(rec,{by:j.by,at:j.at}); }
+    catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية غرفة العمليات':e.message||'تأكد من النت')); }
+    drawOps(); }
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
     const rec={date:$('bDate').value,trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:old.note||''};
     tr.style.opacity='.6';
@@ -2309,10 +2340,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const ni=e.target.closest('[data-issnew]'); if(ni){ opsIssueModal(ni.dataset.issnew,ni.dataset.duty); return; }
     const sv=e.target.closest('[data-isolve]'); if(sv){ const i=OPS.issues.find(x=>x.id===sv.dataset.isolve); if(!i) return; sv.disabled=true;
       auth.call('opsIssue',Object.assign({},i,{status:'تم الحل'})).then(j=>{ if(j&&j.ok) i.status='تم الحل'; drawOps(); }); return; }
-    if(e.target.closest('input,button,select,a,table')) return;
+    if(e.target.closest('input,button,select,a,table,label,.ops-tf')) return;
     const o=e.target.closest('[data-opsopen]'); if(o){ const k=o.dataset.opsopen; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); } });
   $('bList').addEventListener('change',e=>{ if(!OPS_MODE) return; const i=e.target.closest('[data-f]'); if(i) opsSaveRow(i.closest('tr')); });
-  setInterval(()=>{ if(OPS_MODE&&document.visibilityState==='visible'&&!document.activeElement.closest('#bList input')) opsLoad(true); },60e3);
+  $('bList').addEventListener('click',e=>{ if(!OPS_MODE) return; const b=e.target.closest('[data-tsave]'); if(b) opsTripSave(b.closest('[data-optrip]'),b); });
+  setInterval(()=>{ if(OPS_MODE&&document.visibilityState==='visible'&&!document.activeElement.closest('#bList input,#bList select')&&!opsDirty()) opsLoad(true); },60e3);
+  function opsDirty(){ return [...document.querySelectorAll('[data-optrip]')].some(b=>[...b.querySelectorAll('[data-tf]')].some(e=>{ const r=OPS.trips[b.dataset.optrip]||{}; return String(e.value||'')!==String(r[e.dataset.tf]||''); })); }
   function draw(){ try{ drawSpecs(); }catch(_){}
     if(OPS_MODE&&SCHED&&SCHED.length){ opsLoad(); drawOps(); return; }
     if(!SCHED||!SCHED.length){
