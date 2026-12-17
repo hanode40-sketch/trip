@@ -2703,6 +2703,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function finesHead(p,it){ const dl=String(p.deadline||'').replace('T',' ').slice(0,16), L=[];
     if(p.notSent&&finesCanSend(it)) L.push(`🟠 عليه ${p.notSent} مخالفة مرورية لم تُرسل له بعد — أرسلها له من الزر تحت`);
     if(p.count) L.push(`⚠️ عليه ${p.count} مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى <span dir="ltr">${esc(dl)}</span>`);
+    if(p.count&&p.opened!==undefined) L.push(p.opened?`<span style="color:#16a34a">👁 فتح الكابتن رابط المخالفات وتحقق بصورته — <span dir="ltr">${esc(p.opened)}</span></span>`:'<span style="color:#b45309">👁 الكابتن ما فتح رابط المخالفات للحين</span>');
     return L.join('<br>'); }
   // علامة «تحدثت مع الكابتن» صالحة لنفس الرحلة (الواجب + التاريخ) بس — كل رحلة جديدة لازم المرحّل يشيك من جديد إلى ما يقرّ الكابتن بكل المخالفات
   const fKey=it=>it.duty+'|'+it.date;
