@@ -75,6 +75,7 @@ if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://
   }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="stop-coords.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 /* ---- فتح واتساب موحّد: الكمبيوتر = التطبيق مباشرة أو واتساب ويب (بدون صفحة api.whatsapp.com)، الجوال = الرابط العادي ---- */
@@ -1147,6 +1148,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
     const st0=document.getElementById('cv-status'); st0.textContent='⏳ جاري تحميل جدول الرحلة… Loading';
     try{
       const html=await fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()), api=(html.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1];
+      window.__tcApi=api; window.__tcId=cid;
       const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
       if(!j||!j.ok||!j.data) throw 0;
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
@@ -1190,6 +1192,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
           ${s[1]?`<a href="${esc(s[1])}" target="_blank" rel="noopener" style="flex:none;font-size:13px;font-weight:600;color:#fff;background:#1a73e8;border-radius:8px;padding:6px 12px;text-decoration:none">الموقع · Map</a>`:''}
         </div>`).join(''):`<div style="font-size:14px">${esc(g.start)} → ${esc(g.end)}</div>`}
       </div>`).join('');
+    if(window.__tcId&&typeof captInit==='function') captInit(groups,D);
   })();
   if(!D.ex&&!DUTY_INDEX[code]){ st.textContent='⚠️ لا يوجد جدول رحلة لهذه الوردية — No card for this shift'; st.style.color='var(--text-danger)'; return; }
   let res=null;
@@ -1213,6 +1216,52 @@ send2Btn.addEventListener('click',()=>openChooser(2));
 })();
 
 applyUILang();
+
+/* ===== الكابتن يسجّل من رابط جدول الرحلة: «بدأت» عند أول محطة و«وصلت» عند كل محطة، مع موقعه =====
+   موقع المحطة الجاية يتفعّل بعد تسجيل اللي قبلها (قفل ناعم: يقدر يفتحه بعد تأكيد، وينحسب «بدون تسجيل»).
+   لو النت ضعيف: التسجيل ينحفظ في الجوال ويرسل نفسه لاحقاً. التسجيل مبدئي — غرفة العمليات تعتمده. */
+function captInit(groups,D){
+  const id=window.__tcId, api=window.__tcApi, box=document.getElementById('cv-stops'); if(!id||!api||!box) return;
+  const QK='tcq_'+id, EK='tce_'+id, ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'[]')||[]; }catch(_){ return []; } }, sv=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
+  let EV=ld(EK);                                   // [{trip,seq,kind,at}]
+  const has=(t,i,k)=>EV.some(e=>e.trip===t&&e.seq===i&&e.kind===k);
+  const T={start:'🚌 بدأت الرحلة · Start · سفر شروع',arr:'✅ وصلت · Arrived · پہنچ گیا',done:'✓ تم · Done',
+    safe:'⚠️ سجّل قبل ما تتحرك وبعد ما توقف — لا تستخدم الجوال وأنت تسوق · Tap only when the bus is stopped — never while driving · گاڑی چلاتے وقت فون استعمال نہ کریں',
+    lock:'سجّل وصولك للمحطة السابقة أولاً · Register arrival first · پہلے پچھلے اسٹاپ پر پہنچنے کا اندراج کریں',
+    ask:'ما سجّلت وصولك للمحطة السابقة.\nYou did not register your arrival at the previous stop.\n\nتفتح الموقع على أي حال؟ · Open the map anyway?'};
+  const dist=(name,la,ln)=>{ const c=(window.STOP_XY||{})[name]; if(!c||la==null) return null; const R=6371e3,r=Math.PI/180,dl=(c[0]-la)*r,dn=(c[1]-ln)*r,a=Math.sin(dl/2)**2+Math.cos(la*r)*Math.cos(c[0]*r)*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(a))); };
+  const gps=()=>new Promise(res=>{ if(!navigator.geolocation) return res(null); let done=0; const t=setTimeout(()=>{ if(!done){ done=1; res(null); } },9000);
+    navigator.geolocation.getCurrentPosition(p=>{ if(done) return; done=1; clearTimeout(t); res(p.coords); },()=>{ if(done) return; done=1; clearTimeout(t); res(null); },{enableHighAccuracy:true,timeout:8500,maximumAge:30000}); });
+  const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:JSON.stringify(Object.assign({action:'tcEvt',id},ev))}).then(r=>r.json()); return !!(j&&(j.ok||j.error==='OUT_OF_TIME'||j.error==='BAD_DATA')); }catch(_){ return false; } };
+  const flush=async()=>{ let q=ld(QK); if(!q.length) return; const rest=[]; for(const ev of q){ if(!(await send(ev))) rest.push(ev); } sv(QK,rest); };
+  async function rec(g,i,kind,btn){
+    if(btn){ btn.disabled=true; btn.textContent='⏳ ...'; }
+    const now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'), c=kind==='map'?null:await gps(), st=(g.stops[i]||[])[0]||'';
+    const ev={trip:g.code,seq:i,kind,station:st,dt:hm,lat:c?c.latitude:'',lng:c?c.longitude:'',acc:c?c.accuracy:'',dist:c?dist(st,c.latitude,c.longitude):''};
+    EV.push({trip:g.code,seq:i,kind,at:hm}); sv(EK,EV); paint();
+    if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); }
+  }
+  function paint(){
+    const gEls=[...box.children].filter(x=>!x.classList.contains('cpt-note')); let active=false;
+    groups.forEach((g,gi)=>{ const ge=gEls[gi]; if(!ge||!g.stops) return; const rows=[...ge.children].slice(2), n=g.stops.length;
+      let nx=null; if(!has(g.code,0,'dep')) nx=0; else { for(let i=1;i<n;i++){ if(!has(g.code,i,'arr')){ nx=i; break; } } }
+      rows.forEach((row,i)=>{ let b=row.querySelector('.cpt-b'); if(!b){ b=document.createElement('div'); b.className='cpt-b'; b.style.cssText='width:100%;margin-top:6px'; row.style.flexWrap='wrap'; row.appendChild(b); }
+        const done=i===0?has(g.code,0,'dep'):has(g.code,i,'arr'), isNx=!active&&nx===i;
+        b.innerHTML=done?`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2((EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'))||{}).at||'')}</span>`
+          :isNx?`<button type="button" style="width:100%;font:inherit;font-size:17px;font-weight:700;padding:14px;border:0;border-radius:12px;background:${i===0?'#16a34a':'#2563eb'};color:#fff">${i===0?T.start:T.arr}</button>`:'';
+        b.style.display=b.innerHTML?'':'none';
+        const bt=b.querySelector('button'); if(bt) bt.onclick=()=>rec(g,i,i===0?'dep':'arr',bt);
+        const a=row.querySelector('a[href]'); if(a){ const open=i===0||(i===1?has(g.code,0,'dep'):has(g.code,i-1,'arr'));
+          a.style.opacity=open?'1':'.4'; a.title=open?'':T.lock;
+          a.onclick=open?null:(e=>{ e.preventDefault(); if(confirm(T.ask)){ rec(g,i-1,'map'); window.open(a.href,'_blank'); } }); } });
+      if(nx!=null) active=true; });
+  }
+  const esc2=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const note=document.createElement('div'); note.className='cpt-note'; note.style.cssText='background:#FEF3C7;color:#92400E;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px;line-height:1.6'; note.textContent=T.safe; box.prepend(note);
+  paint(); flush(); window.addEventListener('online',flush);
+  fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
+    (j.items||[]).forEach(e=>{ if(!has(e.trip,e.seq,e.kind)){ EV.push(e); ch=true; } }); if(ch){ sv(EK,EV); paint(); } }).catch(()=>{});
+}
 </script>
 
 <!-- ================= تأكيد المرحّل إن الكابتن صحيح (قبل أي إرسال) ================= -->
@@ -1641,7 +1690,7 @@ applyUILang();
   #bBoard.ops-mode .bpanel>:not(.bbar):not(#bDw){display:none}
   #bBoard.ops-mode #bMon,#bBoard.ops-mode #bDayXls,#bBoard.ops-mode #bAdm,#bBoard.ops-mode #bXNew{display:none!important}
   .ops-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
-  .ops-q{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--nw-line,#e2e8f0)}.ops-go{font:inherit;font-size:17px;font-weight:700;padding:12px 20px;min-height:50px;border-radius:12px;border:0;background:#16a34a;color:#fff;cursor:pointer}.ops-go:disabled{opacity:.6}.ops-go-arr{background:#2563eb}.ops-go-depot{background:#475569}.ops-rq{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.ops-yn{display:flex;gap:8px}.ops-yn .bchip{flex:1;font-size:16px;padding:10px}
+  .ops-cap{width:100%;font-size:13px;background:#eff6ff;border-radius:8px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ops-q{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--nw-line,#e2e8f0)}.ops-go{font:inherit;font-size:17px;font-weight:700;padding:12px 20px;min-height:50px;border-radius:12px;border:0;background:#16a34a;color:#fff;cursor:pointer}.ops-go:disabled{opacity:.6}.ops-go-arr{background:#2563eb}.ops-go-depot{background:#475569}.ops-rq{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.ops-yn{display:flex;gap:8px}.ops-yn .bchip{flex:1;font-size:16px;padding:10px}
   .ops-tf{margin-top:12px;border-top:1px dashed var(--nw-line,#e2e8f0);padding-top:8px}.ops-tg{font-weight:700;font-size:13px;margin:8px 0 4px}.ops-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.ops-f{display:flex;flex-direction:column;gap:3px;font-size:12px}.ops-f span{color:var(--nw-muted,#64748b)}.ops-f input,.ops-f select{padding:7px 8px;border:1px solid var(--nw-line,#cbd5e1);border-radius:8px;font:inherit;font-size:14px;background:var(--nw-card,#fff);color:inherit;min-width:0}
   .ops-c{margin:10px 0;background:var(--nw-card,#fff);border:1px solid var(--nw-line,#e2e8f0);border-radius:12px;padding:0;overflow:hidden;border-inline-start:6px solid #94a3b8}.ops-c.ops-run{border-inline-start-color:#16a34a}.ops-c.ops-late{border-inline-start-color:#dc2626}.ops-c.ops-done{border-inline-start-color:#2563eb;opacity:.85}
   .ops-h{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer}
@@ -2237,12 +2286,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   }
 
   /* ================= غرفة العمليات: الوصول/المغادرة الفعلية والركاب لكل محطة + الأعطال (المعلومة من مرحّل المحطة عبر اللاسلكي) ================= */
-  let OPS={stops:{},issues:[],trips:{}}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
+  let OPS={stops:{},issues:[],trips:{},capt:[]}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
   const opsCanW=()=>!document.documentElement.classList.contains('nw-ro');
   const opsKey=(trip,seq)=>trip+'|'+seq;
   async function opsLoad(force){ const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
-    try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{}}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} }
+    try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} }
   const nowHM=()=>{ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
   const dMin=(a,b)=>{ const x=mins(a), y=mins(b); if(x==null||y==null) return null; let d=x-y; if(d<-720) d+=1440; if(d>720) d-=1440; return d; };
   const dTag=d=>d==null?'':d<=0?`<span class="ops-ok">${d<0?'مبكر '+(-d)+' د':'في الوقت'}</span>`:`<span class="${d>10?'ops-bad':'ops-warn'}">متأخر ${d} د</span>`;
@@ -2329,6 +2378,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
       }
     if(w&&s.S.length>2&&((s.R[0]||{}).dep||(s.R[0]||{}).skip)){ const sk=s.R.filter((r,i)=>r&&r.skip&&i>0&&i<s.S.length-1).length;
       h+=`<button class="bbtn sm" data-qskips ${a}>⏭ محطات متخطاة${sk?` <b class="ops-bad">(${sk})</b>`:' (من أفاقي)'}</button>`; }
+    const C=(OPS.capt||[]).filter(x=>x.trip===t.trip), cg=(k,i)=>C.filter(x=>x.kind===k&&x.seq===i).pop(), n1=s.S.length-1;
+    const ctag=x=>x.dist===''||x.dist==null?'<span class="bnote" style="margin:0">❔ بدون موقع</span>':+x.dist<=500?'<span class="ops-ok">✅ عند المحطة</span>':`<span class="ops-bad">⚠️ بعيد ${+x.dist>=1000?(x.dist/1000).toFixed(1)+' كم':x.dist+' م'}</span>`;
+    if(C.length){ const cd=cg('dep',0), ca=cg('arr',n1), mid=C.filter(x=>x.kind==='arr'&&x.seq>0&&x.seq<n1).length, mp=C.filter(x=>x.kind==='map').length, r0=s.R[0]||{}, rl=s.R[n1]||{};
+      h+=`<div class="ops-cap">📱 <b>الكابتن:</b>
+        ${cd?`بدأ <b dir="ltr">${esc(cd.at)}</b> ${ctag(cd)}${w&&!r0.dep?` <button class="bbtn sm" data-qcap="dep" data-at="${esc(cd.at)}" ${a}>✓ اعتمد</button>`:''}`:'ما سجّل البداية'}
+        ${mid?` · سجّل ${mid} محطة بالطريق`:''}${mp?` · <span class="ops-bad">فتح موقع ${mp} محطة بدون تسجيل</span>`:''}
+        ${ca?` · وصل <b dir="ltr">${esc(ca.at)}</b> ${ctag(ca)}${w&&!rl.arr?` <button class="bbtn sm" data-qcap="arr" data-at="${esc(ca.at)}" ${a}>✓ اعتمد</button>`:''}`:''}</div>`; }
     const late=s.k==='late'||(s.d!=null&&s.d>10);
     if(late&&w){ h+=tr.reason?`<span class="bnote" style="margin:0">سبب التأخير: <b>${esc(tr.reason.split(' - ').pop())}</b></span>`
       :`<div class="ops-rq"><span class="ops-bad">⏱️ متأخرة — وش السبب؟</span>${OPS_QR.map(([l,k])=>`<button class="bchip" data-qreason="${k}" ${a}>${l}</button>`).join('')}</div>`; }
@@ -2405,6 +2461,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bList').addEventListener('click',async e=>{ if(!OPS_MODE) return;
     const qa=e.target.closest('[data-qact]'); if(qa){ opsQuickAct(qa); return; }
     const qs=e.target.closest('[data-qskips]'); if(qs){ opsSkipModal(qs); return; }
+    const qc=e.target.closest('[data-qcap]'); if(qc){ const it=dayItems().find(v=>v.duty===qc.dataset.duty), t=it&&it.trips.find(v=>v.trip===qc.dataset.trip); if(!t) return; qc.disabled=true;
+      const s=legState(it,t); try{ await qStop(it,t,s,qc.dataset.qcap==='dep'?0:s.S.length-1,qc.dataset.qcap==='dep'?{dep:qc.dataset.at}:{arr:qc.dataset.at}); }catch(er){ qErr(er); } drawOps(); return; }
     const dt=e.target.closest('[data-qdet]'); if(dt){ const k=dt.dataset.qdet; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); return; }
     const x=e.target.closest('[data-qskip],[data-qreason]'); if(!x) return;
     const it=dayItems().find(v=>v.duty===x.dataset.duty), t=it&&it.trips.find(v=>v.trip===x.dataset.trip); if(!t) return; x.disabled=true;
