@@ -2633,10 +2633,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
         rem:(n,dl)=>'Anda memiliki '+n+' pelanggaran lalu lintas yang menunggu pengakuan atau keberatan Anda sampai '+dl+':'}
   };
   /* o: {name, items:[{vno,descAr,descEn,dateG,amount}], total, pdfUrl, link, hours, dl} */
-  function finesSendMsg(lang,o){ const X=FMSG[lang]||FMSG.en, its=o.items||[];
+  function finesSendMsg(lang,o){ const X=FMSG[lang]||FMSG.en, its=o.items||[]; o.link=o.link+(o.link.indexOf('?')>-1?'&':'?')+'l='+lang;
     const lines=its.map((v,i)=>(i+1)+') '+v.vno+' — '+(lang==='ar'?v.descAr:(v.descEn||v.descAr))+' — '+String(v.dateG||'').slice(0,10)+(v.amount!=null&&v.amount!==''?' — '+v.amount+' '+X.cur:''));
     return X.hi(o.name)+'\n'+X.rec(its.length,o.total)+'\n'+lines.join('\n')+(o.pdfUrl?'\n\n'+X.pdf+'\n'+o.pdfUrl:'')+'\n\n'+X.act(o.hours,o.dl)+'\n'+o.link+'\n'+X.fx; }
-  function finesRemMsg(lang,o){ const X=FMSG[lang]||FMSG.en; return X.hi(o.name)+'\n'+X.rem(o.count,o.dl)+'\n'+o.link; }
+  function finesRemMsg(lang,o){ const X=FMSG[lang]||FMSG.en; o.link=o.link+(o.link.indexOf('?')>-1?'&':'?')+'l='+lang; return X.hi(o.name)+'\n'+X.rem(o.count,o.dl)+'\n'+o.link; }
   const LANG_KEY='nwMsgLang';   // اختيار يدوي للغة كابتن معيّن (يتذكره هذا الجهاز)
   const langPref=JSON.parse(localStorage.getItem(LANG_KEY)||'{}');
   function dateTxt(d,lang){ try{ return new Date(d+'T12:00:00').toLocaleDateString((ML[lang]||ML.en).loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return d; } }
