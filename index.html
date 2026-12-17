@@ -2704,12 +2704,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(p.notSent&&finesCanSend(it)) L.push(`🟠 عليه ${p.notSent} مخالفة مرورية لم تُرسل له بعد — أرسلها له من الزر تحت`);
     if(p.count) L.push(`⚠️ عليه ${p.count} مخالفة مرورية بانتظار إقراره أو اعتراضه — حتى <span dir="ltr">${esc(dl)}</span>`);
     return L.join('<br>'); }
+  // علامة «تحدثت مع الكابتن» صالحة لنفس الرحلة (الواجب + التاريخ) بس — كل رحلة جديدة لازم المرحّل يشيك من جديد إلى ما يقرّ الكابتن بكل المخالفات
+  const fKey=it=>it.duty+'|'+it.date;
+  const notedOf=(p,it)=>(p&&p.noted&&p.noted.duty===fKey(it))?p.noted:null;
   function finesRow(it,iq){ const p=FINES[iq]; if(!finesG(it)||!p||!(p.count||(p.notSent&&finesCanSend(it)))) return '';
     return `<div style="border:1px solid #dc2626;background:rgba(220,38,38,.08);border-radius:10px;padding:6px 8px;margin-top:6px">
       <div style="color:#dc2626;font-weight:700;font-size:13px">${finesHead(p,it)}</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;font-size:12.5px;font-weight:600">
-        <input type="checkbox" data-fnok="${esc(iq)}" data-duty="${esc(it.duty)}" ${p.noted?'checked':''}${p.notSent&&finesCanSend(it)?' disabled title="أرسل المخالفات أولاً"':''} style="width:18px;height:18px">
-        ${p.noted?`✅ تم التنبيه والتحدث مع الكابتن — ${esc(p.noted.by)} · ${esc(p.noted.at)}`:'شفت التنبيه وتحدثت مع الكابتن عن المخالفات'}</label>
+        <input type="checkbox" data-fnok="${esc(iq)}" data-duty="${esc(fKey(it))}" ${notedOf(p,it)?'checked':''}${p.notSent&&finesCanSend(it)?' disabled title="أرسل المخالفات أولاً"':''} style="width:18px;height:18px">
+        ${notedOf(p,it)?`✅ تم التنبيه والتحدث مع الكابتن — ${esc(p.noted.by)} · ${esc(p.noted.at)}`:'شفت التنبيه وتحدثت مع الكابتن عن المخالفات'+(p.noted?' <span style="opacity:.7;font-weight:400">(لهذه الرحلة)</span>':'')}</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
       ${p.notSent&&finesCanSend(it)?`<button class="bbtn sm wa" data-fnsend="${esc(iq)}" data-duty="${esc(it.duty)}">📤 إرسال المخالفات للكابتن (${p.notSent})</button>`:''}
       ${p.token?`<button class="bbtn sm" data-fnlink="${esc(iq)}">📲 رابط المخالفات</button>`:''}
@@ -2717,7 +2720,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   async function finesNote(iq,duty){ const p=FINES[iq]; if(!p) return;
     try{ const r=await fetch(FINES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
         body:JSON.stringify(window.NWAuth.attach({action:'pendingNote',iqama:iq,duty,vnos:p.vnos||p.items.map(x=>x.vno).join(',')}))}); const j=await r.json();
-      if(j&&j.ok){ p.noted={by:j.by||auth.name||'',at:j.at||''}; } else alert('ما انحفظ التأكيد: '+((j&&(j.message||j.error))||''));
+      if(j&&j.ok){ p.noted={by:j.by||auth.name||'',at:j.at||'',duty}; } else alert('ما انحفظ التأكيد: '+((j&&(j.message||j.error))||''));
     }catch(e){ alert('ما انحفظ التأكيد — تأكد من الاتصال'); } draw(); }
   async function finesUnnote(iq,duty){ const p=FINES[iq]; if(!p) return false;
     if(!confirm('إلغاء علامة «تم التنبيه والتحدث مع الكابتن»؟\nبعد الإلغاء ما ينفتح إرسال جدول الرحلة إلا بوضع العلامة من جديد.')){ draw(); return false; }
@@ -2742,7 +2745,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!finesG(it)) return;
     const box=document.createElement('div'); m.firstElementChild.insertBefore(box,m.firstElementChild.children[2]||null);
     // جدول الرحلة ما ينرسل قبل ما يخلص فحص المخالفات (كان فيه سباق: الضغط السريع قبل ما يرجع الفحص يتخطى القفل)
-    if(kind==='card'){ const c=FINES[iq]; m.dataset.fines=(c&&(c.count||(c.notSent&&finesCanSend(it)))&&!c.noted)?'1':'wait'; }
+    if(kind==='card'){ const c=FINES[iq]; m.dataset.fines=(c&&(c.count||(c.notSent&&finesCanSend(it)))&&!notedOf(c,it))?'1':'wait'; }
     finesPending([iq]).catch(()=>({[iq]:FINES[iq]})).then(D=>{ const p=D&&D[iq]; if(!m.isConnected) return; if(!p||!(p.count||(p.notSent&&finesCanSend(it)))){ if(p) FINES[iq]=p; else delete FINES[iq]; m.dataset.fines=''; return; } FINES[iq]=p;
       const dl=String(p.deadline||'').replace('T',' ').slice(0,16), must=kind==='card';
       box.innerHTML=`<div style="border:2px solid #dc2626;background:rgba(220,38,38,.08);border-radius:12px;padding:10px 12px;margin:0 0 10px">
@@ -2756,13 +2759,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <label class="bnote" style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-weight:700"><input type="checkbox" id="fnTalk"> شفت التنبيه وتحدثت مع الكابتن عن المخالفات${must?' (مطلوب قبل إرسال جدول الرحلة)':''}</label></div>`;
       m.dataset.fines=must?'1':'';
       if(finesCanSend(it)&&p.notSent){ const t=box.querySelector('#fnTalk'); t.disabled=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" style="color:#dc2626">(تنفتح بعد إرسال المخالفات)</span>'); }
-      if(p.noted){ const t=box.querySelector('#fnTalk'); t.checked=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" id="fnBy">('+esc(p.noted.by)+' · '+esc(p.noted.at)+')</span>'); }
+      if(notedOf(p,it)){ const t=box.querySelector('#fnTalk'); t.checked=true; t.parentElement.insertAdjacentHTML('beforeend',' <span class="bnote" id="fnBy">('+esc(p.noted.by)+' · '+esc(p.noted.at)+')</span>'); }
       const rs=box.querySelector('#fnResend'); if(rs) rs.onclick=()=>{ const d=window.waDigits?waDigits(num.value):num.value.replace(/\D/g,'');
         waGo(d,finesRemMsg((m.querySelector('#bmLang')||{}).value||langPref[iq]||langOf(iq),{name:p.name||'',count:p.count,dl,link:FINES_OBJ+encodeURIComponent(p.token)}),isMobile?'wa':m.querySelector('#bmHow').value); };
       const fs=box.querySelector('#fnSend'); if(fs) fs.onclick=async()=>{ await finesSend(iq,it.duty,fs,num.value); if(m.isConnected){ box.remove(); finesAlert(m,it,iq,kind,num); } };
       box.querySelector('#fnTalk').onchange=async e=>{ const t=e.target; t.disabled=true;
-        if(t.checked){ await finesNote(iq,it.duty); t.checked=!!(FINES[iq]&&FINES[iq].noted); }
-        else { const ok=await finesUnnote(iq,it.duty); if(ok){ const b=box.querySelector('#fnBy'); if(b) b.remove(); } else t.checked=true; }
+        if(t.checked){ await finesNote(iq,fKey(it)); t.checked=!!notedOf(FINES[iq],it); }
+        else { const ok=await finesUnnote(iq,fKey(it)); if(ok){ const b=box.querySelector('#fnBy'); if(b) b.remove(); } else t.checked=true; }
         t.disabled=false; };
     });
   }
