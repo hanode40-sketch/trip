@@ -2059,6 +2059,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(CUR){ pickSched(); buildDuties(); }
     const my=++LOADING; $('bList').innerHTML='<div class="bmsg">جاري تحميل الروستر وحالة الإرسال...</div>';
     try{
+      // كل الطلبات تنطلق مع بعض (كانت ورا بعض: الروستر ← الإسناد/المهام الخاصة ← الاطلاع ← المخالفات = 4 انتظارات)
+      var pSide=Promise.all([loadSupports(date), loadSpecs(date)]), pAck=auth.call('ackList',{date}).catch(()=>null);
       const [r,s]=await Promise.all([auth.call('rosterGet',{date}), auth.call('routeDay',{date}), loadSched()]);
       if(my!==LOADING) return;
       ROSTER={}; ((r&&r.ok&&r.rows)||[]).forEach(x=>{ const k=nk(x[0]), v=[String(x[1]||''),String(x[2]||'')]; ROSTER[k]=v;
@@ -2073,13 +2075,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
       ROSTER.__sig=((r&&r.at)||'')+'|'+((r&&r.rows)||[]).length+'|'+((r&&r.subs)||[]).length+'|'+((r&&r.extras)||[]).length; { const b=$('bRosterNew'); if(b) b.remove(); }
       SENT={}; ((s&&s.ok&&s.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SENT[k]=SENT[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
       BUSES=(s&&s.ok&&s.buses)||{}; MATES=(s&&s.ok&&s.mates)||{};
-      await Promise.all([loadSupports(date), loadSpecs(date)]); if(my!==LOADING) return;
+      var pFines=null; try{ const iqs=[...new Set(dayItems().flatMap(it=>it.drivers||[]))]; if(iqs.length) pFines=finesPending(iqs).catch(()=>null); }catch(_){}
+      await pSide; if(my!==LOADING) return;
       $('bSupNew').style.display=SUP_OK?'':'none'; if(!REP_DONE){ REP_DONE=1; repHash(); }
     }catch(e){ if(my===LOADING) $('bList').innerHTML='<div class="bmsg">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
     draw();
     OPS_LOADED=''; if(OPS_MODE) opsLoad(true);
-    try{ const ak=await auth.call('ackList',{date}); if(my===LOADING&&ak&&ak.ok){ ACKS={}; (ak.items||[]).forEach(x=>{ ACKS[x.duty+'|'+x.iqama]=x.at; }); draw(); } }catch(_){}
-    try{ const iqs=[...new Set(dayItems().flatMap(it=>it.drivers||[]))]; FINES={}; if(iqs.length){ FINES=await finesPending(iqs); if(my===LOADING) draw(); } }catch(_){}
+    try{ const ak=await pAck; if(my===LOADING&&ak&&ak.ok){ ACKS={}; (ak.items||[]).forEach(x=>{ ACKS[x.duty+'|'+x.iqama]=x.at; }); draw(); } }catch(_){}
+    try{ FINES={}; if(pFines){ FINES=(await pFines)||{}; if(my===LOADING) draw(); } }catch(_){}
   }
   function dayItems(){
     const date=$('bDate').value, out=[];
