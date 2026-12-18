@@ -819,7 +819,8 @@ function cardLink(D){
   if(TC_ON){
     const P=p=>p?{name:p.name||'',iqama:p.iqama||'',mobile:localMobile(p.mobile)}:null;
     const data={code:D.code||'',trip:D.trip||'',date:D.date||'',bus:D.bus||'',p1:P(D.p1),p2:P(D.p2)}; if(D.ex) data.ex=D.ex;
-    if(Array.isArray(D.legs)&&D.legs.length) data.legs=D.legs;          // كل رحلات الواجب [رمز الرحلة، وقت المغادرة] — عشان الرابط يعرضها كلها
+    if(Array.isArray(D.legs)&&D.legs.length) data.legs=D.legs;
+    if(D.to) data.to=String(D.to);                                     // الكابتن اللي انرسل له الرابط — رابط مستقل لكل كابتن عشان نعرف مين سجّل          // كل رحلات الواجب [رمز الرحلة، وقت المغادرة] — عشان الرابط يعرضها كلها
     const k=JSON.stringify(data); let id=TC_IDS[k];
     if(!id){ id=TC_IDS[k]=tcId(); NWAuth.call('tcSave',{id,data}).then(j=>{ if(!j||!j.ok) delete TC_IDS[k]; }).catch(()=>{ delete TC_IDS[k]; }); }
     return location.origin+location.pathname+'?c='+id;
@@ -2975,7 +2976,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const r=DRV[iq]||[];
     let lang=langPref[iq]||langOf(iq);
     const mk=l=>{ if(kind==='card'){ const P=cardPeople(it);
-        const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it),legs:it.trips.map(t=>[t.trip,t.t0||''])}))||'';
+        const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it),legs:it.trips.map(t=>[t.trip,t.t0||'']),to:iq}))||'';
         return (ML[l]||ML.en).card(r[1]||'',it.duty,dateTxt(it.date,l),link); } return compose(it,iq,l); };
     let text;
     const PH=phonesOf(iq), orig=(PH.find(x=>x.wa)||PH[0]||{d:''}).d, origShow=window.waShow?waShow(orig):orig;
