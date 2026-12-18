@@ -2379,7 +2379,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(w&&s.S.length>2&&((s.R[0]||{}).dep||(s.R[0]||{}).skip)){ const sk=s.R.filter((r,i)=>r&&r.skip&&i>0&&i<s.S.length-1).length;
       h+=`<button class="bbtn sm" data-qskips ${a}>⏭ محطات متخطاة${sk?` <b class="ops-bad">(${sk})</b>`:' (من أفاقي)'}</button>`; }
     const C=(OPS.capt||[]).filter(x=>x.trip===t.trip), cg=(k,i)=>C.filter(x=>x.kind===k&&x.seq===i).pop(), n1=s.S.length-1;
-    const ctag=x=>x.dist===''||x.dist==null?'<span class="bnote" style="margin:0">❔ بدون موقع</span>':+x.dist<=500?'<span class="ops-ok">✅ عند المحطة</span>':`<span class="ops-bad">⚠️ بعيد ${+x.dist>=1000?(x.dist/1000).toFixed(1)+' كم':x.dist+' م'}</span>`;
+    const ctag=x=>x.dist===''||x.dist==null||!+x.lat?'<span class="bnote" style="margin:0">❔ بدون موقع</span>':+x.dist<=500?'<span class="ops-ok">✅ عند المحطة</span>':`<span class="ops-bad">⚠️ بعيد ${+x.dist>=1000?(x.dist/1000).toFixed(1)+' كم':x.dist+' م'}</span>`;
     if(C.length){ const cd=cg('dep',0), ca=cg('arr',n1), mid=C.filter(x=>x.kind==='arr'&&x.seq>0&&x.seq<n1).length, mp=C.filter(x=>x.kind==='map').length, r0=s.R[0]||{}, rl=s.R[n1]||{};
       h+=`<div class="ops-cap">📱 <b>الكابتن:</b>
         ${cd?`بدأ <b dir="ltr">${esc(cd.at)}</b> ${ctag(cd)}${w&&!r0.dep?` <button class="bbtn sm" data-qcap="dep" data-at="${esc(cd.at)}" ${a}>✓ اعتمد</button>`:''}`:'ما سجّل البداية'}
