@@ -1267,7 +1267,22 @@ function captInit(groups,D){
         if(a){ a.style.display=mine&&i===j+1?'none':''; a.onclick=e=>{ if(!(i===0||reg(g.code,i-1))){ e.preventDefault(); recOpen(g,i,'map',a.href); } }; }   // فتح موقع بدون تسجيل اللي قبله: يتسجّل «map»
       }); });
   }
-  const note=document.createElement('div'); note.className='cpt-note'; note.style.cssText='background:#FEF3C7;color:#92400E;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px;line-height:1.6'; note.textContent=T.safe; box.prepend(note);
+  // تنبيه إلزامي: عربي + إنجليزي دائماً، ولغة ثالثة يختارها الكابتن (تنحفظ في جواله)
+  const WARN={
+    ar:'⚠️ <b>تنبيه مهم:</b> يجب عليك الضغط على الزر عند وصولك لكل محطة وأنت في موقع المحطة المحدد. في حال تجاهل الضغط أو الضغط في غير موقع المحطة، سيتم احتساب المحطة <b>«سكيب» (تخطّي)</b> وسيتم محاسبتك.<br>🚫 لا تستخدم الجوال أثناء القيادة — اضغط والحافلة واقفة.',
+    en:'⚠️ <b>Important:</b> You must tap the button at every stop while you are at the stop location. If you ignore it or tap away from the stop, the stop will be counted as <b>SKIPPED</b> and you will be held accountable.<br>🚫 Do not use the phone while driving — tap only when the bus is stopped.',
+    ur:'⚠️ <b>اہم ہدایت:</b> ہر اسٹاپ پر پہنچ کر، اسٹاپ کی جگہ پر ہوتے ہوئے بٹن دبانا لازمی ہے۔ اگر آپ نے بٹن نہیں دبایا یا اسٹاپ سے دور دبایا تو اسٹاپ <b>«اسکپ»</b> شمار ہوگا اور آپ سے باز پرس کی جائے گی۔<br>🚫 گاڑی چلاتے وقت فون استعمال نہ کریں — بس رکی ہو تب بٹن دبائیں۔',
+    hi:'⚠️ <b>ज़रूरी सूचना:</b> हर स्टॉप पर पहुँचकर, स्टॉप की जगह पर रहते हुए बटन दबाना ज़रूरी है। अगर आपने बटन नहीं दबाया या स्टॉप से दूर दबाया, तो स्टॉप <b>«स्किप»</b> माना जाएगा और आपसे जवाब माँगा जाएगा।<br>🚫 गाड़ी चलाते समय फ़ोन का इस्तेमाल न करें — बस रुकी हो तभी बटन दबाएँ।',
+    id:'⚠️ <b>Penting:</b> Anda wajib menekan tombol di setiap halte saat berada di lokasi halte. Jika tidak ditekan atau ditekan di luar lokasi halte, halte akan dihitung <b>SKIP</b> dan Anda akan dimintai pertanggungjawaban.<br>🚫 Jangan gunakan ponsel saat mengemudi — tekan hanya saat bus berhenti.'};
+  let L3=''; try{ L3=localStorage.getItem('tcWarnL')||''; }catch(_){}
+  if(!WARN[L3]||L3==='ar'||L3==='en'){ const nl=(navigator.language||'').slice(0,2); L3=['ur','hi','id'].includes(nl)?nl:'ur'; }
+  const note=document.createElement('div'); note.className='cpt-note';
+  note.style.cssText='background:#FEF2F2;color:#7F1D1D;border:2px solid #DC2626;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:12px;line-height:1.7';
+  const paintNote=()=>{ note.innerHTML=`<div dir="rtl">${WARN.ar}</div><hr style="border:0;border-top:1px solid #FCA5A5;margin:8px 0"><div dir="ltr" style="text-align:left">${WARN.en}</div><hr style="border:0;border-top:1px solid #FCA5A5;margin:8px 0">
+      <div style="display:flex;gap:6px;justify-content:center;margin-bottom:6px">${[['ur','اردو'],['hi','हिन्दी'],['id','Indonesia']].map(([k,l])=>`<button type="button" data-wl="${k}" style="font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid #DC2626;background:${k===L3?'#DC2626':'#fff'};color:${k===L3?'#fff':'#7F1D1D'}">${l}</button>`).join('')}</div>
+      <div dir="${L3==='ur'?'rtl':'ltr'}" style="text-align:${L3==='ur'?'right':'left'}">${WARN[L3]}</div>`;
+    note.querySelectorAll('[data-wl]').forEach(b=>b.onclick=()=>{ L3=b.dataset.wl; try{ localStorage.setItem('tcWarnL',L3); }catch(_){} paintNote(); }); };
+  paintNote(); box.prepend(note);
   paint(); flush(); window.addEventListener('online',flush);
   fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
     (j.items||[]).forEach(e=>{ if(e.kind!=='map'&&!has(e.trip,e.seq,e.kind)){ EV.push(e); ch=true; } }); if(ch){ sv(EK,EV); paint(); } }).catch(()=>{});
