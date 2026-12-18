@@ -811,7 +811,15 @@ async function getDuty(){
 function downloadDuty(d){ const a=document.createElement('a'); a.href=URL.createObjectURL(d.blob); a.download=d.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
 const dutyShare2Btn=document.getElementById('duty-share2-btn');
 /* الرابط القصير: بيانات الجدول تنحفظ في الخادم برقم عشوائي (?c=…) — ما يظهر في الرابط إقامة ولا جوال */
-let TC_ON=false; const TC_IDS={};
+let TC_ON=false; const TC_IDS={}, TC_ST={}, TC_DATA={};   // TC_ST: حالة حفظ كل رابط في النظام (ok/pend/fail) — ما نرسل رابط ما انحفظ
+function tcPut(id,data){ TC_ST[id]='pend'; TC_DATA[id]=data;
+  return NWAuth.call('tcSave',{id,data}).then(j=>{ TC_ST[id]=j&&j.ok?'ok':'fail'; return TC_ST[id]==='ok'; }).catch(()=>{ TC_ST[id]='fail'; return false; }); }
+// قبل الإرسال: كل روابط جدول الرحلة اللي في الرسالة لازم تكون محفوظة. يرجع true لو جاهزة الحين (نرسل مباشرة)
+async function tcReady(text){ const ids=[...String(text).matchAll(/[?&]c=([A-Za-z0-9]{10})/g)].map(m=>m[1]).filter(id=>TC_DATA[id]);
+  if(ids.every(id=>TC_ST[id]==='ok')) return true;
+  for(const id of ids){ if(TC_ST[id]==='ok') continue; for(let t=0;t<3&&TC_ST[id]!=='ok';t++){ if(TC_ST[id]==='pend') await new Promise(r=>setTimeout(r,1500)); else await tcPut(id,TC_DATA[id]); } }
+  if(ids.every(id=>TC_ST[id]==='ok')){ alert('✓ رابط جدول الرحلة جاهز — اضغط إرسال مرة ثانية'); return false; }
+  alert('⚠️ ما قدرنا نحفظ رابط جدول الرحلة في النظام — تأكد من النت وحاول مرة ثانية (ما انرسل شي)'); return false; }
 if(!/[?&](card|c)=/.test(location.search)) (function tcProbe(n){ if(window.NWAuth&&NWAuth.call){ NWAuth.call('tcSave',{probe:1}).then(j=>{ TC_ON=!!(j&&j.ok); if(!TC_ON) setTimeout(()=>tcProbe(0),60000); }).catch(()=>setTimeout(()=>tcProbe(0),60000)); } else if(n<40) setTimeout(()=>tcProbe(n+1),250); })(0);
 function tcId(){ const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r=new Uint8Array(10); crypto.getRandomValues(r); return Array.from(r,x=>a[x%a.length]).join(''); }
 function cardLink(D){
@@ -822,7 +830,7 @@ function cardLink(D){
     if(Array.isArray(D.legs)&&D.legs.length) data.legs=D.legs;
     if(D.to) data.to=String(D.to);                                     // الكابتن اللي انرسل له الرابط — رابط مستقل لكل كابتن عشان نعرف مين سجّل          // كل رحلات الواجب [رمز الرحلة، وقت المغادرة] — عشان الرابط يعرضها كلها
     const k=JSON.stringify(data); let id=TC_IDS[k];
-    if(!id){ id=TC_IDS[k]=tcId(); NWAuth.call('tcSave',{id,data}).then(j=>{ if(!j||!j.ok) delete TC_IDS[k]; }).catch(()=>{ delete TC_IDS[k]; }); }
+    if(!id){ id=TC_IDS[k]=tcId(); tcPut(id,data); }
     return location.origin+location.pathname+'?c='+id;
   }
   const q=new URLSearchParams({card:D.code,t:D.trip||'',d:D.date||'',b:D.bus||''});
@@ -1077,7 +1085,7 @@ function closeWa(){ waModal.style.display='none'; waTarget=null; waKind='msg'; }
 waMobile.addEventListener('input',validWa);
 document.getElementById('wa-cancel').addEventListener('click',closeWa);
 waModal.addEventListener('click',e=>{ if(e.target===waModal) closeWa(); });
-waOk.addEventListener('click',()=>{
+waOk.addEventListener('click',async()=>{
   if(!validWa()||!waTarget) return;
   const W=WA_TXT[UI_LANG], which=waTarget, num=waDigits(waMobile.value);
   // حفظ رقم الواتساب المؤكَّد (رقم الاتصال يبقى كما هو)
@@ -1087,6 +1095,7 @@ waOk.addEventListener('click',()=>{
   const drvSel=which===2?driver2:selectedDriver;
   if(waKind==='card'){
     text=cardMsg(drvSel,msgLangFor(drvSel),cardLink(currentDutyData()));
+    if(!(await tcReady(text))) return;    // الرابط لازم ينحفظ في النظام قبل الإرسال
     waGo(num,text);
     nwLogSend('إرسال بطاقة جدول رحلة', drvSel);
     closeWa(); dutyStatus.textContent=W.cardSent; dutyStatus.style.color='var(--text-success)'; return;
@@ -3046,6 +3055,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(m.querySelector('#bmSave').checked && saveL.style.display!=='none'){ if(same(d,orig)) delete WAFIX[iq]; else WAFIX[iq]=d; try{ localStorage.setItem('nwBoardWa',JSON.stringify(WAFIX)); }catch(e){} }   // التعديل لهالمرة بس، إلا لو اختار الحفظ
       const how=m.querySelector('#bmHow').value, tx=encodeURIComponent(m.querySelector('#bmTxt').value);
       if(!isMobile) waHowSet(how);
+      if(!(await tcReady(m.querySelector('#bmTxt').value))) return;    // الرابط ما انحفظ بعد — ما نرسل رابط ميت
       waGo(d,m.querySelector('#bmTxt').value,isMobile?'wa':how);
       m.remove();
       const k=it.duty+'|'+iq, row={kind:kind==='card'?'بطاقة':'مسار',by:auth.name||'',at:'الحين…'};
