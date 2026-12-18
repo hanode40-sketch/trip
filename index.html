@@ -1296,8 +1296,10 @@ function captInit(groups,D){
     note.querySelectorAll('[data-wl]').forEach(b=>b.onclick=()=>{ L3=b.dataset.wl; try{ localStorage.setItem('tcWarnL',L3); }catch(_){} paintNote(); }); };
   paintNote(); box.prepend(note);
   paint(); flush(); window.addEventListener('online',flush);
-  fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
+  // تسجيلات الواجب من النظام (من أي رابط — الكابتن الثاني يكمل من حيث وصل الأول). تتحدث كل ما يرجع الكابتن للصفحة
+  const pull=()=>fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
     (j.items||[]).forEach(e=>{ if(e.kind!=='map'&&!has(e.trip,e.seq,e.kind)){ EV.push(e); ch=true; } }); if(ch){ sv(EK,EV); paint(); } }).catch(()=>{});
+  pull(); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ flush(); pull(); } });
 }
 </script>
 
