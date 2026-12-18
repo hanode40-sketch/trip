@@ -2311,7 +2311,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     m.querySelector('[data-rswap]').onclick=()=>go({swap:true});
     m.querySelector('[data-rsave]').onclick=()=>{ const pref={}; m.querySelectorAll('[data-pf]').forEach(sl=>pref[sl.dataset.pf]=sl.value); go({pref}); };
   }
-  const busNeed=it=>!it.off&&!busOf(it);   // جدول الرحلة صار داخل رسالة المسار — الناقص هنا الحافلة بس
+  const busNeed=it=>!it.off&&(!busOf(it)||it.drivers.some(iq=>!sentOf(it,iq).some(x=>x.kind==='بطاقة')));   // حافلة ما تسكّنت أو الكابتن ما انبلغ برقمها
   // ورديتي تشمل رحلات تاريخ ثاني (مثل وردية الليل: رحلات بكرة الفجر) — نعدّها ونعرض زر الانتقال
   const OTHER={}; 
   function otherDayHint(c){
@@ -2734,9 +2734,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(it.off) return card(it);
     const B=BUS[busKey(it.bus)], op=NW_OPEN.has(it.duty), one=it.drivers.length===1?it.drivers[0]:'';
     const rOk=dutyDone(it), bOk=!!busOf(it), cOk=it.drivers.every(iq=>sentOf(it,iq).some(x=>x.kind==='بطاقة'));
-    const st={route:rOk?'dn':dutyOver(it)?'lt':'td', bus:bOk?'dn':'td'};   // جدول الرحلة صار داخل رسالة المسار — ما له خطوة لحاله
-    const nm={route:'المسار',bus:'الباص',card:'الجدول'};
-    const order=TASK==='bus'?['bus','route']:['route','bus'], nx=order.find(k=>st[k]!=='dn');
+    const st={route:rOk?'dn':dutyOver(it)?'lt':'td', bus:bOk?'dn':'td', card:cOk?'dn':bOk?'td':'wt'};   // card = إبلاغ الكابتن برقم الحافلة (رسالة قصيرة + الرابط)
+    const nm={route:'المسار',bus:'الباص',card:'إبلاغ الحافلة'};
+    const order=TASK==='bus'?['bus','card','route']:['route','bus','card'], nx=order.find(k=>st[k]!=='dn');
     const f=it.trips[0], l=it.trips[it.trips.length-1], rem=exitTs(it)-Date.now(), all3=!nx;
     const tag=all3?'<span class="tqtag" style="background:#dcfce7;color:#166534">✓ مكتمل</span>':rem>0?`<span class="tqtag ${rem<URG_H*3600e3?'r':'y'}">باقي ${left(rem)}</span>`:'';
     const cs=curShift(), mine=cs&&isMineT(it,cs), dt=mins(it.disp.dt);
@@ -2745,8 +2745,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const flags=(staleOpen(it)?' · <b style="color:#b45309">⚠️ تغيّر بعد الإرسال</b>':'')+(supOf(it).some(x=>x.status!=='closed')?' · <b style="color:#b91c1c">🛠 إسناد</b>':'')+(mine?' · <b style="color:#b45309">ورديتك</b>':'');
     let go='';
     if(nx==='route'&&one) go=`<button class="bbtn p tqgo" data-send="${esc(it.duty)}" data-iq="${esc(one)}">📤 أرسل المسار</button>`;
-    else if(nx==='card'&&one&&bOk) go=`<button class="bbtn p tqgo" data-card="${esc(it.duty)}" data-iq="${esc(one)}">🪪 أرسل جدول الرحلة</button>`;
-    else if(nx) go=`<button class="bbtn p tqgo" data-nwt="${esc(it.duty)}">${{route:'📤 أرسل المسار',bus:'🚌 سكّن الحافلة',card:'🪪 أرسل جدول الرحلة'}[nx]} ▾</button>`;
+    else if(nx==='card'&&one&&bOk) go=`<button class="bbtn p tqgo" data-card="${esc(it.duty)}" data-iq="${esc(one)}">🚌 أبلغ الكابتن برقم الحافلة</button>`;
+    else if(nx) go=`<button class="bbtn p tqgo" data-nwt="${esc(it.duty)}">${{route:'📤 أرسل المسار',bus:'🚌 سكّن الحافلة',card:'🚌 أبلغ برقم الحافلة'}[nx]} ▾</button>`;
     return `<div class="tqc${all3?' done':''}${mine&&!all3?' mine':''}" style="--bc:${B[0]}">
       <div class="tqh"><div class="tqhr"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${dt!=null&&dt>mins(it.disp.t0)?'<small>(الليلة اللي قبل)</small>':''}</span><span class="tqx">· ${esc(it.garage)}</span></div>
         <div class="tqhd"><b dir="ltr" style="unicode-bidi:isolate">${esc(it.duty)}</b> <span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span></div>${tag}</div>
@@ -2778,8 +2778,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
               return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — أرسله <b>${day} قبل ${hm}</b> (باقي ${left(h-Date.now())})</div><div class="s">من مهام ${sn?'وردية '+esc(sn):'الوردية المسؤولة'} (انتهت ${fmtTs(dl)}) — انتقل لورديتك</div>`; }
             const dp=depTs(it)-Date.now(); if(dp>0&&dp<URG_H*3600e3) return `<div class="bno">🔴 لم يُرسل — باقي ${left(dp)} على المغادرة · أرسله الحين</div>`;
             return `<div class="bno" style="color:#b45309">⏳ لم يُرسل — آخر موعد ${fmtTs(dl)} (باقي ${left(dl-Date.now())})</div>`; })()}
-          ${c.length?`<div class="s">🪪 جدول الرحلة انرسل ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-send="${esc(it.duty)}" data-iq="${esc(iq)}">${m.length?'↻ إعادة':'📤 إرسال المسار'}</button>${canSwap(it)?`<button class="bbtn sm" data-swap="${esc(it.duty)}" data-iq="${esc(iq)}" title="الكابتن متعذر؟ بدّله">🔁 تبديل</button>`:''}</div></div>`; }).join('');
+          ${c.length?`<div class="s">🚌 انبلغ برقم الحافلة ${esc(c[c.length-1].at)}</div>`:''}${finesRow(it,iq)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bbtn sm wa" data-send="${esc(it.duty)}" data-iq="${esc(iq)}">${m.length?'↻ إعادة':'📤 إرسال المسار'}</button><button class="bbtn sm ${!busOf(it)?'':c.length?'wa':'cd'}" data-card="${esc(it.duty)}" data-iq="${esc(iq)}" ${busOf(it)?(c.length?'title="انبلغ — اضغط لإعادة الإبلاغ (لو تغيّرت الحافلة)"':'title="الكابتن ما انبلغ برقم الحافلة"'):'disabled title="حدد رقم الحافلة أول"'}>${c.length?'✓ انبلغ بالحافلة':'🚌 أبلغ برقم الحافلة'}</button>${canSwap(it)?`<button class="bbtn sm" data-swap="${esc(it.duty)}" data-iq="${esc(iq)}" title="الكابتن متعذر؟ بدّله">🔁 تبديل</button>`:''}</div></div>`; }).join('');
     const viewBtn=(it.off?'':`<button class="bbtn sm" data-view="${esc(it.duty)}" style="margin-top:6px">🖼️ عرض جدول الرحلة</button>${SUP_OK?` <button class="bbtn sm" data-sadd="${esc(it.duty)}" style="margin-top:6px">🛠 حافلة إسناد</button>`:''}`)
       +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
         :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
@@ -2840,6 +2840,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const LANG_KEY='nwMsgLang';   // اختيار يدوي للغة كابتن معيّن (يتذكره هذا الجهاز)
   const langPref=JSON.parse(localStorage.getItem(LANG_KEY)||'{}');
   function dateTxt(d,lang){ try{ return new Date(d+'T12:00:00').toLocaleDateString((ML[lang]||ML.en).loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return d; } }
+  // رسالة قصيرة بعد تسكين الحافلة (الرابط نفسه يتحدث لحاله برقم الحافلة)
+  const BUSMSG={ar:(n,du,dt,b,l)=>'مرحباً '+n+'،\n🚌 حافلتك لواجب '+du+' بتاريخ '+dt+': *'+b+'*\n📍 المحطات والمواقع وزر التسجيل في رابط جدول الرحلة:\n'+l,
+    en:(n,du,dt,b,l)=>'Hello '+n+',\n🚌 Your bus for duty '+du+' on '+dt+': *'+b+'*\n📍 Stops, locations and the check-in button are in your trip schedule link:\n'+l,
+    ur:(n,du,dt,b,l)=>'السلام علیکم '+n+'،\n🚌 ڈیوٹی '+du+' ('+dt+') کے لیے آپ کی بس: *'+b+'*\n📍 اسٹاپس، لوکیشن اور بٹن ٹرپ شیڈول لنک میں ہیں:\n'+l,
+    hi:(n,du,dt,b,l)=>'नमस्ते '+n+',\n🚌 ड्यूटी '+du+' ('+dt+') के लिए आपकी बस: *'+b+'*\n📍 स्टॉप, लोकेशन और बटन ट्रिप शेड्यूल लिंक में हैं:\n'+l,
+    id:(n,du,dt,b,l)=>'Halo '+n+',\n🚌 Bus Anda untuk tugas '+du+' tanggal '+dt+': *'+b+'*\n📍 Halte, lokasi dan tombol check-in ada di tautan jadwal perjalanan:\n'+l};
   const LNK={ar:'📍 مواقع المحطات في رابط جدول الرحلة — افتحه واضغط الزر عند وصولك لكل محطة (إلزامي):',
     en:'📍 Stop locations are in your trip schedule link — open it and tap the button when you reach each stop (mandatory):',
     ur:'📍 اسٹاپس کی لوکیشن ٹرپ شیڈول لنک میں ہے — لنک کھولیں اور ہر اسٹاپ پر پہنچ کر بٹن دبائیں (لازمی):',
@@ -2986,12 +2992,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     let lang=langPref[iq]||langOf(iq);
     const mk=l=>{ if(kind==='card'){ const P=cardPeople(it);
         const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it),legs:it.trips.map(t=>[t.trip,t.t0||'']),to:iq}))||'';
-        return (ML[l]||ML.en).card(r[1]||'',it.duty,dateTxt(it.date,l),link); } return compose(it,iq,l); };
+        return (BUSMSG[l]||BUSMSG.en)(r[1]||'',it.duty,dateTxt(it.date,l),busFull(it),link); } return compose(it,iq,l); };
     let text;
     const PH=phonesOf(iq), orig=(PH.find(x=>x.wa)||PH[0]||{d:''}).d, origShow=window.waShow?waShow(orig):orig;
     if(kind==='card'&&!busOf(it)){ alert(L('حدد رقم الحافلة للواجب أول — جدول الرحلة ينرسل بعد تعيين الحافلة','Set the bus number for this duty first — the card is sent after the bus is assigned')); return; }
     text=mk(lang);
-    const m=modal(`<h3 style="margin:0 0 6px">${kind==='card'?'🪪 إرسال جدول الرحلة':'📤 إرسال المسار'} — ${esc(r[1]||iq)}</h3>
+    const m=modal(`<h3 style="margin:0 0 6px">${kind==='card'?'🚌 إبلاغ الكابتن برقم الحافلة':'📤 إرسال المسار'} — ${esc(r[1]||iq)}</h3>
       <div class="bnote" style="margin:0 0 10px">${esc(it.duty)} · ${esc(it.date)}</div>
       <label class="bnote" style="display:block;margin:0 0 6px;font-weight:700">اختر رقم الإرسال</label>
       ${(()=>{ const W=PH.find(x=>x.wa)||(PH.length>1?PH[1]:null), Cn=PH.find(x=>x!==W)||PH[0]||null, sh=d=>esc(window.waShow?waShow(d):d);
