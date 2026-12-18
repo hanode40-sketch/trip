@@ -819,6 +819,7 @@ function cardLink(D){
   if(TC_ON){
     const P=p=>p?{name:p.name||'',iqama:p.iqama||'',mobile:localMobile(p.mobile)}:null;
     const data={code:D.code||'',trip:D.trip||'',date:D.date||'',bus:D.bus||'',p1:P(D.p1),p2:P(D.p2)}; if(D.ex) data.ex=D.ex;
+    if(Array.isArray(D.legs)&&D.legs.length) data.legs=D.legs;          // كل رحلات الواجب [رمز الرحلة، وقت المغادرة] — عشان الرابط يعرضها كلها
     const k=JSON.stringify(data); let id=TC_IDS[k];
     if(!id){ id=TC_IDS[k]=tcId(); NWAuth.call('tcSave',{id,data}).then(j=>{ if(!j||!j.ok) delete TC_IDS[k]; }).catch(()=>{ delete TC_IDS[k]; }); }
     return location.origin+location.pathname+'?c='+id;
@@ -1154,6 +1155,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
       [x.p1,x.p2].forEach((p,i)=>{ if(p){ n.set('n'+(i+1),p.name||''); n.set('i'+(i+1),p.iqama||''); n.set('m'+(i+1),p.mobile||''); } });
       if(x.ex) n.set('x',JSON.stringify(x.ex));
+      if(Array.isArray(x.legs)) n.set('lg',JSON.stringify(x.legs));
       q=n;
     }catch(e){ st0.textContent='⚠️ الرابط غير صحيح أو تعذّر التحميل — تأكد من الإنترنت وأعد فتح الرابط'; st0.style.color='var(--text-danger)'; return; }
   }
@@ -1165,6 +1167,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
   const p=i=>q.get('n'+i)?{name:q.get('n'+i),iqama:q.get('i'+i)||'',mobile:q.get('m'+i)||''}:null;
   const D={code,trip:q.get('t')||'',date:q.get('d')||'',bus:q.get('b')||'',p1:p(1),p2:p(2)}; SCHED_DATE_OVERRIDE=D.date||null;
   try{ const x=q.get('x'); if(x){ const o=JSON.parse(x); if(o&&Array.isArray(o.stops)) D.ex=o; } }catch(_){}
+  try{ const lg=q.get('lg'); if(lg){ const o=JSON.parse(lg); if(Array.isArray(o)) D.legs=o.filter(l=>Array.isArray(l)&&/^[A-Za-z0-9\-]{3,30}$/.test(String(l[0]))).slice(0,12); } }catch(_){}
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   document.getElementById('cv-info').innerHTML=[D.trip&&('Trip: <b>'+esc(D.trip)+'</b>'),'Shift: <b>'+esc(code)+'</b>',D.date&&('Date: <b>'+esc(fmtDateDMY(D.date))+'</b>'),
     D.p1&&('Captain #1: '+esc(D.p1.name)),D.p2&&('Captain #2: '+esc(D.p2.name)),D.bus&&('Bus #: '+esc(D.bus))].filter(Boolean).join('<br>');
@@ -1181,8 +1184,16 @@ send2Btn.addEventListener('click',()=>openChooser(2));
     if(!tk&&D.trip) tk=Object.keys(TRIP_DB).find(k=>k.split(' + ')[0]===D.trip)||'';
     if(!tk) tk=Object.keys(TRIP_DB).find(k=>TRIP_DB[k].dutyCode===code)||'';
     const rec=TRIP_DB[tk]; if(!rec) return; D.trip=tk;
-    const groups=[{title:rec.ret?(isRound(rec)?'رحلة الذهاب · Outbound':'الرحلة الأولى · First trip'):'نقاط التوقف · Stops',code:D.trip.split(' + ')[0],time:rec.time,stops:routeStops(rec.dirKey,D.trip.split(' + ')[0]),start:rec.start,end:rec.end}];
-    if(rec.ret) groups.push({title:isRound(rec)?'رحلة العودة · Return':'الرحلة الثانية · Second trip',code:rec.ret.code,time:rec.ret.time,stops:routeStops(rec.ret.dirKey,rec.ret.code),start:rec.ret.start,end:rec.ret.end});
+    // كل رحلات الوردية (مو بس أول زوج): بعض الواجبات فيها 4 رحلات أو أكثر — نجمعها كلها بالترتيب حسب الوقت
+    const mm=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); return m?+m[1]*60+ +m[2]:null; };
+    let keys=Object.keys(TRIP_DB).filter(k=>k===tk||(rec.dutyCode&&TRIP_DB[k].dutyCode===rec.dutyCode)); if(!keys.includes(tk)) keys.unshift(tk);
+    const base=mm(rec.time); const ord=k=>{ let v=mm(TRIP_DB[k].time); if(v==null) return 9999; if(base!=null&&v<base-360) v+=1440; return v; };
+    keys.sort((x,y)=>ord(x)-ord(y));
+    const legs=[]; keys.forEach(k=>{ const R=TRIP_DB[k]; legs.push({code:k.split(' + ')[0],time:R.time,stops:routeStops(R.dirKey,k.split(' + ')[0]),start:R.start,end:R.end});
+      if(R.ret) legs.push({code:R.ret.code,time:R.ret.time,stops:routeStops(R.ret.dirKey,R.ret.code),start:R.ret.start,end:R.ret.end}); });
+    if(Array.isArray(D.legs)&&D.legs.length>1){ legs.length=0;      // الرابط فيه كل رحلات الواجب من جدول الرحلات — نعتمدها
+      D.legs.forEach(l=>{ const c=String(l[0]||''), S=routeStops(c.split('-').slice(0,2).join('-'),c); legs.push({code:c,time:l[1]||'',stops:S,start:S&&S[0]?S[0][0]:'',end:S&&S.length?S[S.length-1][0]:''}); }); }
+    const groups=legs.map((g,i)=>Object.assign(g,{title:legs.length===1?'نقاط التوقف · Stops':legs.length===2&&isRound(rec)?(i?'رحلة العودة · Return':'رحلة الذهاب · Outbound'):`الرحلة ${i+1} · Trip ${i+1}`}));
     document.getElementById('cv-stops').innerHTML=groups.map(g=>`
       <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff">
         <p style="margin:0;font-weight:700;font-size:15px;color:#1F3864">📍 ${esc(g.title)}</p>
@@ -2964,7 +2975,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const r=DRV[iq]||[];
     let lang=langPref[iq]||langOf(iq);
     const mk=l=>{ if(kind==='card'){ const P=cardPeople(it);
-        const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it)}))||'';
+        const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it),legs:it.trips.map(t=>[t.trip,t.t0||''])}))||'';
         return (ML[l]||ML.en).card(r[1]||'',it.duty,dateTxt(it.date,l),link); } return compose(it,iq,l); };
     let text;
     const PH=phonesOf(iq), orig=(PH.find(x=>x.wa)||PH[0]||{d:''}).d, origShow=window.waShow?waShow(orig):orig;
