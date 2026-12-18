@@ -1223,44 +1223,54 @@ applyUILang();
 function captInit(groups,D){
   const id=window.__tcId, api=window.__tcApi, box=document.getElementById('cv-stops'); if(!id||!api||!box) return;
   const QK='tcq_'+id, EK='tce_'+id, ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'[]')||[]; }catch(_){ return []; } }, sv=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
-  let EV=ld(EK);                                   // [{trip,seq,kind,at}]
-  const has=(t,i,k)=>EV.some(e=>e.trip===t&&e.seq===i&&e.kind===k);
-  const T={start:'🚌 بدأت الرحلة · Start · سفر شروع',arr:'✅ وصلت · Arrived · پہنچ گیا',done:'✓ تم · Done',
-    safe:'⚠️ سجّل قبل ما تتحرك وبعد ما توقف — لا تستخدم الجوال وأنت تسوق · Tap only when the bus is stopped — never while driving · گاڑی چلاتے وقت فون استعمال نہ کریں',
-    lock:'سجّل وصولك للمحطة السابقة أولاً · Register arrival first · پہلے پچھلے اسٹاپ پر پہنچنے کا اندراج کریں',
-    ask:'ما سجّلت وصولك للمحطة السابقة.\nYou did not register your arrival at the previous stop.\n\nتفتح الموقع على أي حال؟ · Open the map anyway?'};
-  const dist=(name,la,ln)=>{ const c=(window.STOP_XY||{})[name]; if(!c||la==null) return null; const R=6371e3,r=Math.PI/180,dl=(c[0]-la)*r,dn=(c[1]-ln)*r,a=Math.sin(dl/2)**2+Math.cos(la*r)*Math.cos(c[0]*r)*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(a))); };
-  const gps=()=>new Promise(res=>{ if(!navigator.geolocation) return res(null); let done=0; const t=setTimeout(()=>{ if(!done){ done=1; res(null); } },9000);
-    navigator.geolocation.getCurrentPosition(p=>{ if(done) return; done=1; clearTimeout(t); res(p.coords); },()=>{ if(done) return; done=1; clearTimeout(t); res(null); },{enableHighAccuracy:true,timeout:8500,maximumAge:30000}); });
-  const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:JSON.stringify(Object.assign({action:'tcEvt',id},ev))}).then(r=>r.json()); return !!(j&&(j.ok||j.error==='OUT_OF_TIME'||j.error==='BAD_DATA')); }catch(_){ return false; } };
-  const flush=async()=>{ let q=ld(QK); if(!q.length) return; const rest=[]; for(const ev of q){ if(!(await send(ev))) rest.push(ev); } sv(QK,rest); };
-  async function rec(g,i,kind,btn){
-    if(btn){ btn.disabled=true; btn.textContent='⏳ ...'; }
-    const now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'), c=kind==='map'?null:await gps(), st=(g.stops[i]||[])[0]||'';
-    const ev={trip:g.code,seq:i,kind,station:st,dt:hm,lat:c?c.latitude:'',lng:c?c.longitude:'',acc:c?c.accuracy:'',dist:c?dist(st,c.latitude,c.longitude):''};
-    EV.push({trip:g.code,seq:i,kind,at:hm}); sv(EK,EV); paint();
-    if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); }
-  }
+  let EV=ld(EK), POS=null;                          // EV: [{trip,seq,kind,at}] · POS: آخر موقع معروف للجوال
+  const has=(t,i,k)=>EV.some(e=>e.trip===t&&e.seq===i&&e.kind===k), reg=(t,i)=>i===0?has(t,0,'dep'):has(t,i,'arr');
+  const T={done:'✓',
+    safe:'⚠️ اضغط الأزرار والحافلة واقفة — لا تستخدم الجوال وأنت تسوق · Use only when the bus is stopped · گاڑی چلاتے وقت فون استعمال نہ کریں',
+    go:(a,b)=>`🚌 بدأت من ${a} — افتح موقع ${b}<br><small>Start & open next stop · سفر شروع</small>`,
+    nx:(a,b)=>`✅ وصلت ${a} — افتح موقع ${b}<br><small>Arrived & open next stop · پہنچ گیا</small>`,
+    end:a=>`🏁 وصلت ${a}<br><small>Arrived · پہنچ گیا</small>`};
+  const esc2=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const dist=(name,la,ln)=>{ const c=(window.STOP_XY||{})[name]; if(!c||la==null) return ''; const R=6371e3,r=Math.PI/180,dl=(c[0]-la)*r,dn=(c[1]-ln)*r,a=Math.sin(dl/2)**2+Math.cos(la*r)*Math.cos(c[0]*r)*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(a))); };
+  try{ if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ POS={c:p.coords,t:Date.now()}; },()=>{},{enableHighAccuracy:true,maximumAge:60000,timeout:20000}); }catch(_){}
+  const pos=()=>POS&&Date.now()-POS.t<5*60e3?POS.c:null;          // موقع أقدم من 5 دقائق ما نعتمده
+  const post=ev=>JSON.stringify(Object.assign({action:'tcEvt',id},ev));
+  const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:post(ev)}).then(r=>r.json()); return !!(j&&(j.ok||j.error==='OUT_OF_TIME'||j.error==='BAD_DATA')); }catch(_){ return false; } };
+  const flush=async()=>{ const q=ld(QK); if(!q.length) return; const rest=[]; for(const ev of q){ if(!(await send(ev))) rest.push(ev); } sv(QK,rest); };
+  function mk(g,i,kind){ const now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'), c=pos(), st=(g.stops[i]||[])[0]||'';
+    return {trip:g.code,seq:i,kind,station:st,dt:hm,lat:c?c.latitude:'',lng:c?c.longitude:'',acc:c?c.accuracy:'',dist:c?dist(st,c.latitude,c.longitude):''}; }
+  // تسجيل وفتح الخريطة بنفس الضغطة: الخريطة تنفتح فوراً، والتسجيل يطلع بـ sendBeacon (يوصل حتى لو الصفحة راحت للخلفية)
+  function recOpen(g,i,kind,url){ const ev=mk(g,i,kind);
+    if(kind!=='map'){ EV.push({trip:g.code,seq:i,kind,at:ev.dt}); sv(EK,EV); }
+    let ok=false; try{ ok=navigator.sendBeacon&&navigator.sendBeacon(api,new Blob([post(ev)],{type:'text/plain'})); }catch(_){}
+    if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); setTimeout(flush,1500); }
+    if(url) window.open(url,'_blank'); paint(); }
+  async function recEnd(g,i,btn){ btn.disabled=true; btn.textContent='⏳ ...';
+    if(!pos()) await new Promise(r=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; r(); },()=>r(),{enableHighAccuracy:true,timeout:8000,maximumAge:60000}); }catch(_){ r(); } });
+    const ev=mk(g,i,'arr'); EV.push({trip:g.code,seq:i,kind:'arr',at:ev.dt}); sv(EK,EV); paint();
+    if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); } }
+  const BTN='display:block;width:100%;font:inherit;font-size:16px;font-weight:700;line-height:1.4;padding:12px;border:0;border-radius:12px;color:#fff;text-align:center;text-decoration:none;cursor:pointer';
   function paint(){
     const gEls=[...box.children].filter(x=>!x.classList.contains('cpt-note')); let active=false;
-    groups.forEach((g,gi)=>{ const ge=gEls[gi]; if(!ge||!g.stops) return; const rows=[...ge.children].slice(2), n=g.stops.length;
-      let nx=null; if(!has(g.code,0,'dep')) nx=0; else { for(let i=1;i<n;i++){ if(!has(g.code,i,'arr')){ nx=i; break; } } }
-      rows.forEach((row,i)=>{ let b=row.querySelector('.cpt-b'); if(!b){ b=document.createElement('div'); b.className='cpt-b'; b.style.cssText='width:100%;margin-top:6px'; row.style.flexWrap='wrap'; row.appendChild(b); }
-        const done=i===0?has(g.code,0,'dep'):has(g.code,i,'arr'), isNx=!active&&nx===i;
-        b.innerHTML=done?`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2((EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'))||{}).at||'')}</span>`
-          :isNx?`<button type="button" style="width:100%;font:inherit;font-size:17px;font-weight:700;padding:14px;border:0;border-radius:12px;background:${i===0?'#16a34a':'#2563eb'};color:#fff">${i===0?T.start:T.arr}</button>`:'';
-        b.style.display=b.innerHTML?'':'none';
-        const bt=b.querySelector('button'); if(bt) bt.onclick=()=>rec(g,i,i===0?'dep':'arr',bt);
-        const a=row.querySelector('a[href]'); if(a){ const open=i===0||(i===1?has(g.code,0,'dep'):has(g.code,i-1,'arr'));
-          a.style.opacity=open?'1':'.4'; a.title=open?'':T.lock;
-          a.onclick=open?null:(e=>{ e.preventDefault(); if(confirm(T.ask)){ rec(g,i-1,'map'); window.open(a.href,'_blank'); } }); } });
-      if(nx!=null) active=true; });
+    groups.forEach((g,gi)=>{ const ge=gEls[gi]; if(!ge||!g.stops) return; const rows=[...ge.children].slice(2), n=g.stops.length, last=n-1;
+      let k=-1; for(let i=0;i<n;i++) if(reg(g.code,i)) k=i;               // آخر محطة مسجّلة
+      const j=k<0?0:k+1, mine=!active&&j<=last; if(j<=last) active=true;   // j: المحطة اللي ينتظر تسجيلها
+      rows.forEach((row,i)=>{ let b=row.querySelector('.cpt-b'); if(!b){ b=document.createElement('div'); b.className='cpt-b'; b.style.cssText='width:100%;margin-top:8px'; row.style.flexWrap='wrap'; row.appendChild(b); }
+        const a=row.querySelector('a[href]'), ev=EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'));
+        let html='';
+        if(ev) html=`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2(ev.at)}</span>`;
+        if(mine&&i===j+1&&a) html+=`<button type="button" class="cpt-go" style="${BTN};background:${j===0?'#16a34a':'#2563eb'}">${j===0?T.go(esc2(g.stops[0][0]),esc2(g.stops[i][0])):T.nx(esc2(g.stops[j][0]),esc2(g.stops[i][0]))}</button>`;
+        if(mine&&i===last&&j===last) html+=`<button type="button" class="cpt-end" style="${BTN};background:#16a34a">${T.end(esc2(g.stops[last][0]))}</button>`;
+        b.innerHTML=html; b.style.display=html?'':'none';
+        const go=b.querySelector('.cpt-go'); if(go) go.onclick=()=>recOpen(g,j,j===0?'dep':'arr',a.href);
+        const en=b.querySelector('.cpt-end'); if(en) en.onclick=()=>recEnd(g,last,en);
+        if(a){ a.style.display=mine&&i===j+1?'none':''; a.onclick=e=>{ if(!(i===0||reg(g.code,i-1))){ e.preventDefault(); recOpen(g,i,'map',a.href); } }; }   // فتح موقع بدون تسجيل اللي قبله: يتسجّل «map»
+      }); });
   }
-  const esc2=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const note=document.createElement('div'); note.className='cpt-note'; note.style.cssText='background:#FEF3C7;color:#92400E;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px;line-height:1.6'; note.textContent=T.safe; box.prepend(note);
   paint(); flush(); window.addEventListener('online',flush);
   fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
-    (j.items||[]).forEach(e=>{ if(!has(e.trip,e.seq,e.kind)){ EV.push(e); ch=true; } }); if(ch){ sv(EK,EV); paint(); } }).catch(()=>{});
+    (j.items||[]).forEach(e=>{ if(e.kind!=='map'&&!has(e.trip,e.seq,e.kind)){ EV.push(e); ch=true; } }); if(ch){ sv(EK,EV); paint(); } }).catch(()=>{});
 }
 </script>
 
