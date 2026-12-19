@@ -2576,7 +2576,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!BT&&FILTER==='busok') FILTER='miss';
     const n={busok:act.filter(it=>!busNeed(it)).length,bus:act.filter(busNeed).length,sup:supN,stale:staleN,miss:act.filter(it=>!dutyDone(it)).length, over:act.filter(dutyOver).length, done:act.filter(dutyDone).length, all:act.length, off:all.length-act.length};
     const lateN=act.reduce((a,it)=>a+it.drivers.filter(iq=>timing(it,iq)==='late').length,0);
-    $('bCnt').textContent=`${act.length} واجب · ${sentN} من ${drvN} كابتن وصلهم المسار`+(lateN?` · ${lateN} انرسل متأخر (بعد نهاية وردية التجهيز)`:'')+(all.length-act.length?` · ${all.length-act.length} واجب ما يشتغل/مو في الروستر`:'');
+    const nOff=all.length-act.length;
+    $('bCnt').textContent=UI_LANG==='en'
+      ? `${act.length} duties · ${sentN} of ${drvN} captains received the route`+(lateN?` · ${lateN} sent late (after the prep shift ended)`:'')+(nOff?` · ${nOff} duties not running / not in roster`:'')
+      : `${act.length} واجب · ${sentN} من ${drvN} كابتن وصلهم المسار`+(lateN?` · ${lateN} انرسل متأخر (بعد نهاية وردية التجهيز)`:'')+(nOff?` · ${nOff} واجب ما يشتغل/مو في الروستر`:'');
     $('bChips').innerHTML=(supN?[['sup','🛠 إسناد مفتوح']]:[]).concat(staleN?[['stale','⚠️ تغيّر بعد الإرسال']]:[]).concat(BT?[['bus','🚌 باص/جدول ناقص'],['busok','✓ تم التسكين والجدول'],['all','الكل'],['off','لا يعمل اليوم']]
       :(ROLES&&(ROLES.me==='bus'||ROLES.me==='both')?[['bus','🚌 باص/جدول ناقص']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']])).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
     const info=[];
