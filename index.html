@@ -1244,7 +1244,7 @@ applyUILang();
 function captInit(groups,D){
   const id=window.__tcId, api=window.__tcApi, box=document.getElementById('cv-stops'); if(!id||!api||!box) return;
   const QK='tcq_'+id, EK='tce_'+id, ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'[]')||[]; }catch(_){ return []; } }, sv=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
-  const applyU=L=>{ const o=[]; L.forEach(e=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].trip===e.trip&&o[i].seq===e.seq&&o[i].kind!=='map'){ o.splice(i,1); break; } } else if(e.kind!=='map') o.push(e); }); return o; };
+  const applyU=L=>{ const o=[]; L.forEach(e=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].trip===e.trip&&o[i].seq===e.seq&&(o[i].kind==='dep'||o[i].kind==='arr')){ o.splice(i,1); break; } } else if(e.kind==='dep'||e.kind==='arr') o.push(e); }); return o; };
   let EV=applyU(ld(EK)), POS=null;
   const UK='tcu_'+id; let UND=new Set(ld(UK));                // المحطات اللي انعمل لها تراجع (مرة وحدة بس لكل محطة)
   const NEAR=500, SKIP=1000, UNDO_MS=120e3, FAST_MS=120e3;
@@ -1265,10 +1265,11 @@ function captInit(groups,D){
     e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); },{enableHighAccuracy:true,maximumAge:60000,timeout:20000}); }catch(_){ GERR='na'; } };
   watch();
   const pos=()=>POS&&Date.now()-POS.t<5*60e3?POS.c:null;          // موقع أقدم من 5 دقائق ما نعتمده
-  // زر البداية يتفعّل قبل موعد مغادرة الرحلة بساعة (التاريخ من الرابط، والرحلات بعد منتصف الليل تنحسب لليوم اللي بعده)
+  // زر البداية يتفعّل قبل موعد مغادرة الرحلة بربع ساعة (التاريخ من الرابط، والرحلات بعد منتصف الليل تنحسب لليوم اللي بعده)
+  const OPEN_BEFORE=15;   // دقائق قبل المغادرة
   const mm=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); return m?+m[1]*60+ +m[2]:null; }, base=mm((groups[0]||{}).time);
   const openAt=g=>{ const t=mm(g.time); if(t==null||!/^\d{4}-\d{2}-\d{2}$/.test(D.date||'')) return null; const [y,mo,da]=D.date.split('-').map(Number);
-    const plus=base!=null&&t<base-360?1440:0; return new Date(y,mo-1,da,0,0,0).getTime()+(t+plus-60)*60e3; };
+    const plus=base!=null&&t<base-360?1440:0; return new Date(y,mo-1,da,0,0,0).getTime()+(t+plus-OPEN_BEFORE)*60e3; };
   // يوم فتح الزر: اليوم / بكرة / التاريخ — عشان الكابتن ما يفهم إن الموعد الليلة وهو بكرة
   const dDiff=ms=>{ const a=new Date(ms), b=new Date(); a.setHours(0,0,0,0); b.setHours(0,0,0,0); return Math.round((a-b)/864e5); };
   const dmy=ms=>{ const d=new Date(ms); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
@@ -1339,6 +1340,25 @@ function captInit(groups,D){
       <div dir="${L3==='ur'?'rtl':'ltr'}" style="text-align:${L3==='ur'?'right':'left'}">${WARN[L3]}</div>`;
     note.querySelectorAll('[data-wl]').forEach(b=>b.onclick=()=>{ L3=b.dataset.wl; try{ localStorage.setItem('tcWarnL',L3); }catch(_){} paintNote(); }); };
   paintNote(); box.prepend(note);
+  // «عندي مشكلة»: بلاغ فوري لغرفة العمليات مع موقع الكابتن
+  const ISS=[['breakdown','🔧 عطل في الحافلة','Bus breakdown','بس خراب','बस ख़राब'],['accident','🚧 حادث','Accident','حادثہ','दुर्घटना'],['traffic','🚦 زحمة / تأخير','Traffic / delay','ٹریفک / تاخیر','ट्रैफ़िक / देरी'],
+    ['passenger','🧍 مشكلة راكب','Passenger problem','مسافر کا مسئلہ','यात्री की समस्या'],['road','⛔ طريق مقفول','Road closed','سڑک بند','सड़क बंद'],['other','❓ مشكلة ثانية','Other problem','دوسرا مسئلہ','दूसरी समस्या']];
+  const ib=document.createElement('div'); ib.className='cpt-note'; ib.style.cssText='margin:0 0 12px';
+  ib.innerHTML=`<button type="button" style="${BTN};background:#b45309">⚠️ عندي مشكلة في الطريق<br><small>I have a problem on the road · راستے میں مسئلہ · रास्ते में समस्या</small></button>`;
+  note.after(ib);
+  ib.querySelector('button').onclick=()=>{
+    const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    m.innerHTML=`<div style="background:#fff;color:#0f172a;border-radius:16px;padding:16px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-weight:700;font-size:17px">⚠️ إيش المشكلة؟ <small style="font-weight:400">· What is the problem?</small></div>
+      ${ISS.map(x=>`<button type="button" data-iss="${x[0]}" style="font:inherit;font-size:15px;text-align:start;padding:12px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a">${x[1]}<br><small style="color:#475569">${x[2]} · ${x[3]} · ${x[4]}</small></button>`).join('')}
+      <button type="button" data-x style="font:inherit;padding:10px;border-radius:10px;border:0;background:#e2e8f0;color:#0f172a">إلغاء · Cancel</button></div>`;
+    document.body.appendChild(m); m.onclick=e=>{ if(e.target===m||e.target.closest('[data-x]')) m.remove(); };
+    m.querySelectorAll('[data-iss]').forEach(b=>b.onclick=async()=>{ m.querySelectorAll('button').forEach(x=>x.disabled=true); b.textContent='⏳ ...';
+      if(!pos()) await new Promise(r=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; r(); },()=>r(),{enableHighAccuracy:true,timeout:8000,maximumAge:60000}); }catch(_){ r(); } });
+      let g=groups.find(x=>x.stops&&x.stops.some((_,i)=>!reg(x.code,i)))||groups[groups.length-1]||{code:'',stops:[]}, k=-1; (g.stops||[]).forEach((_,i)=>{ if(reg(g.code,i)) k=i; });
+      const ev=Object.assign(mk(g,Math.max(k,0),'issue'),{issue:b.dataset.iss}); ev.dist='';
+      const ok=await send(ev); if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); }
+      m.remove(); alert('✅ وصل البلاغ لغرفة العمليات — إذا تحتاج مساعدة عاجلة اتصل فيهم.\nYour report was sent to the operations room — call them if you need urgent help.'); }); };
   paint(); flush(); window.addEventListener('online',flush); setInterval(paint,60e3);
   // تسجيلات الواجب من النظام (من أي رابط — الكابتن الثاني يكمل من حيث وصل الأول). تتحدث كل ما يرجع الكابتن للصفحة
   const pull=()=>fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
@@ -2464,12 +2484,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
       }
     if(w&&s.S.length>2&&((s.R[0]||{}).dep||(s.R[0]||{}).skip)){ const sk=s.R.filter((r,i)=>r&&r.skip&&i>0&&i<s.S.length-1).length;
       h+=`<button class="bbtn sm" data-qskips ${a}>⏭ محطات متخطاة${sk?` <b class="ops-bad">(${sk})</b>`:' (من أفاقي)'}</button>`; }
-    const C=(OPS.capt||[]).filter(x=>x.trip===t.trip).reduce((o,e)=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].seq===e.seq&&o[i].kind!=='map'){ o.splice(i,1); break; } o.undo=(o.undo||0)+1; } else o.push(e); return o; },[]), cg=(k,i)=>C.filter(x=>x.kind===k&&x.seq===i).pop(), n1=s.S.length-1;
+    const C=(OPS.capt||[]).filter(x=>x.trip===t.trip).reduce((o,e)=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].seq===e.seq&&(o[i].kind==='dep'||o[i].kind==='arr')){ o.splice(i,1); break; } o.undo=(o.undo||0)+1; } else o.push(e); return o; },[]), cg=(k,i)=>C.filter(x=>x.kind===k&&x.seq===i).pop(), n1=s.S.length-1;
     const ctag=x=>x.dist===''||x.dist==null||!+x.lat?'<span class="bnote" style="margin:0">❔ بدون موقع</span>':+x.dist<=500?'<span class="ops-ok">✅ عند المحطة</span>':+x.dist>1000?`<span class="ops-bad">⛔ سكيب — بعيد ${(x.dist/1000).toFixed(1)} كم</span>`:`<span class="ops-bad">⚠️ بعيد ${x.dist} م</span>`;
     if(C.length){ const cd=cg('dep',0), ca=cg('arr',n1), mid=C.filter(x=>x.kind==='arr'&&x.seq>0&&x.seq<n1).length, mp=C.filter(x=>x.kind==='map').length, r0=s.R[0]||{}, rl=s.R[n1]||{};
       h+=`<div class="ops-cap">📱 <b>الكابتن:</b>
-        ${cd?`بدأ <b dir="ltr">${esc(cd.at)}</b> ${ctag(cd)}${w&&!r0.dep?` <button class="bbtn sm" data-qcap="dep" data-at="${esc(cd.at)}" ${a}>✓ اعتمد</button>`:''}`:'ما سجّل البداية'}
-        ${mid?` · سجّل ${mid} محطة بالطريق`:''}${mp?` · <span class="ops-bad">فتح موقع ${mp} محطة بدون تسجيل</span>`:''}${C.undo?` · <span class="bnote" style="margin:0">↺ تراجع ${C.undo} مرة</span>`:''}
+        ${cd?`بدأ <b dir="ltr">${esc(cd.at)}</b> ${ctag(cd)}${(()=>{ const e=dMin(cd.at,t.t0); return e!=null&&e< -15?` <span class="ops-bad">⚠️ قبل الموعد بـ${-e} د — تأكد من أفاقي قبل الاعتماد</span>`:''; })()}${w&&!r0.dep?` <button class="bbtn sm" data-qcap="dep" data-at="${esc(cd.at)}" ${a}>✓ اعتمد</button>`:''}`:'ما سجّل البداية'}
+        ${mid?` · سجّل ${mid} محطة بالطريق`:''}${mp?` · <span class="ops-bad">فتح موقع ${mp} محطة بدون تسجيل</span>`:''}${C.undo?` · <span class="bnote" style="margin:0">↺ تراجع ${C.undo} مرة</span>`:''}${C.filter(x=>x.kind==='issue').map(x=>`<div class="ops-bad" style="margin-top:4px">🚨 بلاغ الكابتن <b dir="ltr">${esc(x.at)}</b>: ${esc(String(x.station||'').replace(/^بلاغ: /,''))}${+x.lat?` · <a href="https://maps.google.com/?q=${+x.lat},${+x.lng}" target="_blank" rel="noopener">📍 موقعه</a>`:''}</div>`).join('')}
         ${ca?` · وصل <b dir="ltr">${esc(ca.at)}</b> ${ctag(ca)}${w&&!rl.arr?` <button class="bbtn sm" data-qcap="arr" data-at="${esc(ca.at)}" ${a}>✓ اعتمد</button>`:''}`:''}</div>`; }
     const late=s.k==='late'||(s.d!=null&&s.d>10);
     if(late&&w){ h+=tr.reason?`<span class="bnote" style="margin:0">سبب التأخير: <b>${esc(tr.reason.split(' - ').pop())}</b></span>`

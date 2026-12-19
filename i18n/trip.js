@@ -63,3 +63,4 @@ NWI18N.add({
   [/(\d+)h (\d+) د/g, '$1h $2m', 1], [/left (\d+) د/g, 'left $1m', 1]
 ]);
 NWI18N.add({}, [[/^⛔ سكيب — بعيد (.+) كم$/, '⛔ Skipped — $1 km away'], [/^⚠️ بعيد (\d+) م$/, '⚠️ Far ($1 m)']]);
+NWI18N.add({}, [[/^⚠️ قبل الموعد بـ(\d+) د — تأكد من أفاقي قبل الاعتماد$/, '⚠️ $1 min before schedule — check Afaqi before approving'], [/^🚨 بلاغ الكابتن$/, '🚨 Captain report'], [/^📍 موقعه$/, '📍 location']]);
