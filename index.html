@@ -1201,7 +1201,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
     keys.sort((x,y)=>ord(x)-ord(y));
     const legs=[]; keys.forEach(k=>{ const R=TRIP_DB[k]; legs.push({code:k.split(' + ')[0],time:R.time,stops:routeStops(R.dirKey,k.split(' + ')[0]),start:R.start,end:R.end});
       if(R.ret) legs.push({code:R.ret.code,time:R.ret.time,stops:routeStops(R.ret.dirKey,R.ret.code),start:R.ret.start,end:R.ret.end}); });
-    if(Array.isArray(D.legs)&&D.legs.length>1){ legs.length=0;      // الرابط فيه كل رحلات الواجب من جدول الرحلات — نعتمدها
+    if(Array.isArray(D.legs)&&D.legs.length){ legs.length=0;      // (حتى لو رحلة وحدة: وقت المغادرة الصحيح من جدول الرحلات)      // الرابط فيه كل رحلات الواجب من جدول الرحلات — نعتمدها
       D.legs.forEach(l=>{ const c=String(l[0]||''), S=routeStops(c.split('-').slice(0,2).join('-'),c); legs.push({code:c,time:l[1]||'',stops:S,start:S&&S[0]?S[0][0]:'',end:S&&S.length?S[S.length-1][0]:''}); }); }
     const groups=legs.map((g,i)=>Object.assign(g,{title:legs.length===1?'نقاط التوقف · Stops':legs.length===2&&isRound(rec)?(i?'رحلة العودة · Return':'رحلة الذهاب · Outbound'):`الرحلة ${i+1} · Trip ${i+1}`}));
     document.getElementById('cv-stops').innerHTML=groups.map(g=>`
@@ -1254,8 +1254,18 @@ function captInit(groups,D){
     end:a=>`🏁 وصلت ${a}<br><small>Arrived · پہنچ گیا</small>`};
   const esc2=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const dist=(name,la,ln)=>{ const c=(window.STOP_XY||{})[name]; if(!c||la==null) return ''; const R=6371e3,r=Math.PI/180,dl=(c[0]-la)*r,dn=(c[1]-ln)*r,a=Math.sin(dl/2)**2+Math.cos(la*r)*Math.cos(c[0]*r)*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(a))); };
-  try{ if(navigator.geolocation) navigator.geolocation.watchPosition(p=>{ POS={c:p.coords,t:Date.now()}; },()=>{},{enableHighAccuracy:true,maximumAge:60000,timeout:20000}); }catch(_){}
+  let GERR='';                                      // سبب عدم توفر الموقع (مرفوض / غير متاح)
+  const watch=()=>{ try{ if(!navigator.geolocation){ GERR='na'; return; } navigator.geolocation.watchPosition(p=>{ const was=!POS; POS={c:p.coords,t:Date.now()}; GERR=''; if(was) paint(); },
+    e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); },{enableHighAccuracy:true,maximumAge:60000,timeout:20000}); }catch(_){ GERR='na'; } };
+  watch();
   const pos=()=>POS&&Date.now()-POS.t<5*60e3?POS.c:null;          // موقع أقدم من 5 دقائق ما نعتمده
+  // زر البداية يتفعّل قبل موعد مغادرة الرحلة بساعة (التاريخ من الرابط، والرحلات بعد منتصف الليل تنحسب لليوم اللي بعده)
+  const mm=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); return m?+m[1]*60+ +m[2]:null; }, base=mm((groups[0]||{}).time);
+  const openAt=g=>{ const t=mm(g.time); if(t==null||!/^\d{4}-\d{2}-\d{2}$/.test(D.date||'')) return null; const [y,mo,da]=D.date.split('-').map(Number);
+    const plus=base!=null&&t<base-360?1440:0; return new Date(y,mo-1,da,0,0,0).getTime()+(t+plus-60)*60e3; };
+  const hm2=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  const GPSMSG={denied:'📍 الموقع مقفول — فعّله من إعدادات الجوال (الموقع ← السماح للمتصفح) عشان ينحسب تسجيلك<br><small>Location is blocked — allow it in phone settings · لوکیشن بند ہے — فون کی سیٹنگ سے اجازت دیں</small>',
+    na:'📍 اضغط هنا لتشغيل الموقع (GPS) — بدونه ما ينحسب تسجيلك<br><small>Tap to turn on location · لوکیشن آن کریں</small>'};
   const post=ev=>JSON.stringify(Object.assign({action:'tcEvt',id},ev));
   const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:post(ev)}).then(r=>r.json()); return !!(j&&(j.ok||j.error==='OUT_OF_TIME'||j.error==='BAD_DATA')); }catch(_){ return false; } };
   const flush=async()=>{ const q=ld(QK); if(!q.length) return; const rest=[]; for(const ev of q){ if(!(await send(ev))) rest.push(ev); } sv(QK,rest); };
@@ -1282,14 +1292,21 @@ function captInit(groups,D){
         const a=row.querySelector('a[href]'), ev=EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'));
         let html='';
         if(ev) html=`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2(ev.at)}</span>${i===k&&gi===lastG?` <button type="button" class="cpt-undo" style="font:inherit;font-size:12px;margin-inline-start:8px;padding:4px 10px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#b91c1c">↺ ضغطت بالغلط · Undo · غلطی سے دبایا</button>`:''}`;
-        if(mine&&i===j+1&&a) html+=`<button type="button" class="cpt-go" style="${BTN};background:${j===0?'#16a34a':'#2563eb'}">${j===0?T.go(esc2(g.stops[0][0]),esc2(g.stops[i][0])):T.nx(esc2(g.stops[j][0]),esc2(g.stops[i][0]))}</button>`;
-        if(mine&&i===last&&j===last) html+=`<button type="button" class="cpt-end" style="${BTN};background:#16a34a">${T.end(esc2(g.stops[last][0]))}</button>`;
+        const oa=j===0?openAt(g):null, early=oa!=null&&Date.now()<oa, gps=!!pos(), slot=mine&&((i===j+1&&a)||(i===last&&j===last));
+        if(slot&&early) html+=`<div style="${BTN};background:#475569;cursor:default">⏳ زر بداية الرحلة يتفعّل الساعة <b dir="ltr">${hm2(oa)}</b><br><small>Start button opens at ${hm2(oa)} · ${hm2(oa)} بجے کھلے گا</small></div>`;
+        else if(slot&&!gps) html+=`<button type="button" class="cpt-gps" style="${BTN};background:#b45309">${GPSMSG[GERR==='denied'?'denied':'na']}</button>`;
+        else if(mine&&i===j+1&&a) html+=`<button type="button" class="cpt-go" style="${BTN};background:${j===0?'#16a34a':'#2563eb'}">${j===0?T.go(esc2(g.stops[0][0]),esc2(g.stops[i][0])):T.nx(esc2(g.stops[j][0]),esc2(g.stops[i][0]))}</button>`;
+        else if(mine&&i===last&&j===last) html+=`<button type="button" class="cpt-end" style="${BTN};background:#16a34a">${T.end(esc2(g.stops[last][0]))}</button>`;
         b.innerHTML=html; b.style.display=html?'':'none';
         const go=b.querySelector('.cpt-go'); if(go) go.onclick=()=>recOpen(g,j,j===0?'dep':'arr',a.href);
         const en=b.querySelector('.cpt-end'); if(en) en.onclick=()=>recEnd(g,last,en);
+        const gb=b.querySelector('.cpt-gps'); if(gb) gb.onclick=()=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; GERR=''; paint(); },
+            e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); if(GERR==='denied') alert('الموقع مرفوض للمتصفح — افتح إعدادات الجوال واسمح بالموقع للمتصفح (Chrome / Safari) ثم ارجع للرابط.\nLocation is blocked for the browser — allow it in phone settings, then reopen the link.'); },{enableHighAccuracy:true,timeout:10000,maximumAge:60000}); }catch(_){} };
         const un=b.querySelector('.cpt-undo'); if(un) un.onclick=()=>{ if(!confirm('تلغي تسجيل «'+g.stops[i][0]+'»؟ بعدها اضغط الزر وأنت في موقع المحطة الصحيح.\nCancel this check-in? Then tap again at the correct stop location.')) return;
           EV=EV.filter(e=>!(e.trip===g.code&&e.seq===i)); sv(EK,EV); const ev=mk(g,i,'undo'); paint(); send(ev).then(ok=>{ if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); } }); };
-        if(a){ a.style.display=mine&&i===j+1?'none':''; a.onclick=e=>{ if(!(i===0||reg(g.code,i-1))){ e.preventDefault(); recOpen(g,i,'map',a.href); } }; }   // فتح موقع بدون تسجيل اللي قبله: يتسجّل «map»
+        if(a){ a.style.display=mine&&i===j+1&&!b.querySelector('.cpt-gps')&&!(j===0&&openAt(g)!=null&&Date.now()<openAt(g))?'none':'';
+          a.onclick=e=>{ const oa0=openAt(g); if(oa0!=null&&Date.now()<oa0&&!reg(g.code,0)) return;              // قبل وقت الرحلة: يشوف المواقع عادي بدون تسجيل
+            if(!(i===0||reg(g.code,i-1))){ e.preventDefault(); recOpen(g,i,'map',a.href); } }; }   // فتح موقع بدون تسجيل اللي قبله: يتسجّل «map»
       }); });
   }
   // تنبيه إلزامي: عربي + إنجليزي دائماً، ولغة ثالثة يختارها الكابتن (تنحفظ في جواله)
@@ -1308,7 +1325,7 @@ function captInit(groups,D){
       <div dir="${L3==='ur'?'rtl':'ltr'}" style="text-align:${L3==='ur'?'right':'left'}">${WARN[L3]}</div>`;
     note.querySelectorAll('[data-wl]').forEach(b=>b.onclick=()=>{ L3=b.dataset.wl; try{ localStorage.setItem('tcWarnL',L3); }catch(_){} paintNote(); }); };
   paintNote(); box.prepend(note);
-  paint(); flush(); window.addEventListener('online',flush);
+  paint(); flush(); window.addEventListener('online',flush); setInterval(paint,60e3);
   // تسجيلات الواجب من النظام (من أي رابط — الكابتن الثاني يكمل من حيث وصل الأول). تتحدث كل ما يرجع الكابتن للصفحة
   const pull=()=>fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
     const st=applyU((j.items||[]).concat(ld(QK).map(e=>({trip:e.trip,seq:e.seq,kind:e.kind,at:e.dt})))); const a=JSON.stringify(EV.map(e=>e.trip+e.seq+e.kind).sort()), b=JSON.stringify(st.map(e=>e.trip+e.seq+e.kind).sort());
