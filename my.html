@@ -45,7 +45,7 @@
   <div style="display:flex;align-items:center;gap:10px"><img src="logo.png?v=1" alt=""><h1 data-t="title"></h1></div>
 </header>
 <main>
-  <div class="lang" role="group" aria-label="Language"><span class="lic" aria-hidden="true">🌐</span><button data-l="ur">اردو</button><button data-l="ar">عربي</button><button data-l="en">English</button><button data-l="id">Indonesia</button></div>
+  <div class="lang" role="group" aria-label="Language"><span class="lic" aria-hidden="true">🌐</span><button data-l="ur">اردو</button><button data-l="ar">عربي</button><button data-l="hi">हिन्दी</button><button data-l="en">English</button><button data-l="id">Indonesia</button></div>
   <div class="box" id="login">
     <label data-t="iq"></label><input id="iq" inputmode="numeric" maxlength="12" autocomplete="off">
     <label data-t="m4"></label><input id="m4" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
@@ -69,6 +69,10 @@
       note:'The roster is updated daily after 5 PM — it may change, check again before your trip. The final route will reach you on WhatsApp.',
       today:'Today',tom:'Tomorrow',noTrips:'No trips this day',noRoster:'Roster not uploaded yet',exit:'Depot exit',prev:'(previous night)',bus:'Bus',mate:'Co-captain',extra:'Extra trip',
       refresh:'🔄 Refresh',logout:'Another iqama',upd:'Last update',NO_MATCH:'Iqama or mobile number is incorrect',TOO_MANY:'Too many attempts — try again in 15 minutes',BAD_DATA:'Enter your iqama and the last 4 digits of your mobile',NET:'Check your internet and try again'},
+    hi:{cont:'पिछली ड्यूटी का जारी हिस्सा',ack:'✓ मैंने अपनी ट्रिप देख ली',acked:'✓ देख लिया',msgs:'मेरे संदेश',noMsgs:'कोई संदेश नहीं',k_sb:'स्टैंडबाय सूचना',k_hrs:'डिपो ड्यूटी का समय',k_call:'ऑफिस में बुलावा',k_free:'संदेश',transitAt:'ट्रांज़िट (अस्थायी ठहराव)',arriveAt:'आप पहुँचेंगे',stay:'आराम की जगह',restDay:'आराम का दिन',depot:'डिपो',house:'रहने की जगह',room:'कमरा',bed:'बिस्तर',transit:'ट्रांज़िट',noHouse:'रहने की जगह दर्ज नहीं',title:'मेरी ट्रिप',iq:'इक़ामा नंबर',m4:'मोबाइल नंबर के आख़िरी 4 अंक',show:'मेरी ट्रिप दिखाएँ',wait:'कृपया रुकें...',hi:'नमस्ते',
+      note:'रोस्टर हर दिन शाम 5 बजे के बाद अपडेट होता है — बदल सकता है, ट्रिप से पहले फिर देखें। फ़ाइनल रूट व्हाट्सऐप पर आएगा।',
+      today:'आज',tom:'कल',noTrips:'इस दिन कोई ट्रिप नहीं',noRoster:'रोस्टर अभी अपलोड नहीं हुआ',exit:'डिपो से निकलना',prev:'(पिछली रात)',bus:'बस',mate:'साथी कैप्टन',extra:'अतिरिक्त ट्रिप',
+      refresh:'🔄 रिफ़्रेश',logout:'दूसरा इक़ामा',upd:'आख़िरी अपडेट',NO_MATCH:'इक़ामा या मोबाइल नंबर ग़लत है',TOO_MANY:'बहुत ज़्यादा कोशिशें — 15 मिनट बाद फिर कोशिश करें',BAD_DATA:'इक़ामा नंबर और मोबाइल के आख़िरी 4 अंक लिखें',NET:'इंटरनेट चेक करें और फिर कोशिश करें'},
     id:{cont:'Lanjutan tugas sebelumnya',ack:'✓ Saya sudah lihat perjalanan saya',acked:'✓ Sudah dilihat',msgs:'Pesan saya',noMsgs:'Tidak ada pesan',k_sb:'Pemberitahuan standby',k_hrs:'Jam kerja di depo',k_call:'Panggilan ke kantor',k_free:'Pesan',transitAt:'Transit (menginap sementara)',arriveAt:'Anda tiba di',stay:'Tempat istirahat',restDay:'Hari libur',depot:'Depo',house:'Tempat tinggal',room:'Kamar',bed:'Tempat tidur',transit:'Transit',noHouse:'Tempat tinggal belum terdaftar',title:'Perjalanan Saya',iq:'Nomor Iqama',m4:'4 angka terakhir nomor HP Anda',show:'Lihat perjalanan saya',wait:'Mohon tunggu...',hi:'Halo',
       note:'Roster diperbarui setiap hari setelah jam 5 sore — bisa berubah, cek lagi sebelum perjalanan. Rute final akan dikirim lewat WhatsApp.',
       today:'Hari ini',tom:'Besok',noTrips:'Tidak ada perjalanan hari ini',noRoster:'Roster belum diunggah',exit:'Keluar dari depo',prev:'(malam sebelumnya)',bus:'Bus',mate:'Rekan kapten',extra:'Perjalanan tambahan',
@@ -77,7 +81,7 @@
   let LANG='ur', LAST=null; try{ LANG=localStorage.getItem('myTripsLang')||'ur'; }catch(_){}
   const t=k=>(T[LANG]||T.ur)[k]||k;
   function paint(){
-    document.documentElement.lang=LANG; document.documentElement.dir=(LANG==='en'||LANG==='id')?'ltr':'rtl';
+    document.documentElement.lang=LANG; document.documentElement.dir=(LANG==='en'||LANG==='id'||LANG==='hi')?'ltr':'rtl';
     document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
     document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));
     if(LAST) render(LAST);
@@ -86,7 +90,7 @@
   let API=null;
   const api=()=>API||(API=fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()).then(x=>(x.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1]||''));
   const dayName=(d,i)=>{ if(i===0) return t('today'); if(i===1) return t('tom');
-    try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='id'?'id-ID':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
+    try{ return new Date(d+'T12:00:00').toLocaleDateString(LANG==='en'?'en-GB':LANG==='id'?'id-ID':LANG==='hi'?'hi-IN':LANG==='ar'?'ar-SA-u-ca-gregory':'ur-PK',{weekday:'long'}); }catch(_){ return d; } };
   // مكان الراحة حسب الروستر = كراج مدينة وصول آخر رحلة (نفس قاعدة إدارة السائقين: مكة/جدة/ينبع = الشميسي)
   const DEP=[[/shumaysi|shumaisi|الشميسي|jeddah|makkah|mecca|jarwal|yanbu|جدة|مكة|ينبع/i,{ar:'الشميسي',en:'Shumaysi',ur:'شمیسی'}],[/madinah|medina|rafha|المدينة|رفحاء/i,{ar:'المدينة',en:'Madinah',ur:'مدینہ'}],[/tabuk|haql|تبوك|حقل/i,{ar:'تبوك',en:'Tabuk',ur:'تبوک'}],
     [/riyadh|dawadmi|الرياض|الدوادمي/i,{ar:'الرياض',en:'Riyadh',ur:'ریاض'}],[/jazan|jizan|جازان/i,{ar:'جازان',en:'Jazan',ur:'جازان'}],[/khamis|mushait|خميس/i,{ar:'خميس مشيط',en:'Khamis Mushait',ur:'خمیس مشیط'}],[/bashayer|البشائر/i,{ar:'البشائر',en:'Al Bashayer',ur:'البشائر'}],
