@@ -1245,7 +1245,13 @@ function captInit(groups,D){
   const id=window.__tcId, api=window.__tcApi, box=document.getElementById('cv-stops'); if(!id||!api||!box) return;
   const QK='tcq_'+id, EK='tce_'+id, ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'[]')||[]; }catch(_){ return []; } }, sv=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
   const applyU=L=>{ const o=[]; L.forEach(e=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].trip===e.trip&&o[i].seq===e.seq&&o[i].kind!=='map'){ o.splice(i,1); break; } } else if(e.kind!=='map') o.push(e); }); return o; };
-  let EV=applyU(ld(EK)), POS=null;                          // EV: [{trip,seq,kind,at}] · POS: آخر موقع معروف للجوال
+  let EV=applyU(ld(EK)), POS=null;
+  const UK='tcu_'+id; let UND=new Set(ld(UK));                // المحطات اللي انعمل لها تراجع (مرة وحدة بس لكل محطة)
+  const NEAR=500, SKIP=1000, UNDO_MS=120e3, FAST_MS=120e3;
+  const isNear=e=>e&&e.d!==''&&e.d!=null&&+e.d<=NEAR, isSkip=e=>e&&e.d!==''&&e.d!=null&&+e.d>SKIP;
+  const km=m=>m>=1000?(m/1000).toFixed(1)+' كم / km':Math.round(m)+' م / m';
+  const FASTMSG='⛔ ما ينفع تسجّل محطتين ورا بعض بهالسرعة — اضغط الزر لما توصل المحطة فعلاً.\nYou cannot check in two stops this fast — tap when you actually arrive at the stop.\nاتنی جلدی دو اسٹاپ رجسٹر نہیں ہو سکتے — اسٹاپ پر پہنچ کر بٹن دبائیں۔';
+  const tooFast=(g,i,ev)=>{ if(isNear({d:ev.dist})) return false; const p=EV.filter(e=>e.trip===g.code&&e.seq!==i&&e.ts).sort((a,b)=>a.ts-b.ts).pop(); return !!(p&&Date.now()-p.ts<FAST_MS); };                          // EV: [{trip,seq,kind,at}] · POS: آخر موقع معروف للجوال
   const has=(t,i,k)=>EV.some(e=>e.trip===t&&e.seq===i&&e.kind===k), reg=(t,i)=>i===0?has(t,0,'dep'):has(t,i,'arr');
   const T={done:'✓',
     safe:'⚠️ اضغط الأزرار والحافلة واقفة — لا تستخدم الجوال وأنت تسوق · Use only when the bus is stopped · گاڑی چلاتے وقت فون استعمال نہ کریں',
@@ -1267,19 +1273,22 @@ function captInit(groups,D){
   const GPSMSG={denied:'📍 الموقع مقفول — فعّله من إعدادات الجوال (الموقع ← السماح للمتصفح) عشان ينحسب تسجيلك<br><small>Location is blocked — allow it in phone settings · لوکیشن بند ہے — فون کی سیٹنگ سے اجازت دیں</small>',
     na:'📍 اضغط هنا لتشغيل الموقع (GPS) — بدونه ما ينحسب تسجيلك<br><small>Tap to turn on location · لوکیشن آن کریں</small>'};
   const post=ev=>JSON.stringify(Object.assign({action:'tcEvt',id},ev));
-  const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:post(ev)}).then(r=>r.json()); return !!(j&&(j.ok||j.error==='OUT_OF_TIME'||j.error==='BAD_DATA')); }catch(_){ return false; } };
+  const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:post(ev)}).then(r=>r.json()); return !!(j&&(j.ok||/^(OUT_OF_TIME|BAD_DATA|TOO_FAST|UNDO_LIMIT|UNDO_NEAR|UNDO_LATE|LIMIT|NOT_FOUND)$/.test(j.error||''))); }catch(_){ return false; } };
   const flush=async()=>{ const q=ld(QK); if(!q.length) return; const rest=[]; for(const ev of q){ if(!(await send(ev))) rest.push(ev); } sv(QK,rest); };
   function mk(g,i,kind){ const now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'), c=pos(), st=(g.stops[i]||[])[0]||'';
-    return {trip:g.code,seq:i,kind,station:st,dt:hm,lat:c?c.latitude:'',lng:c?c.longitude:'',acc:c?c.accuracy:'',dist:c?dist(st,c.latitude,c.longitude):''}; }
+    return {trip:g.code,seq:i,kind,station:st,dt:hm,ts:Date.now(),lat:c?c.latitude:'',lng:c?c.longitude:'',acc:c?c.accuracy:'',dist:c?dist(st,c.latitude,c.longitude):''}; }
   // تسجيل وفتح الخريطة بنفس الضغطة: الخريطة تنفتح فوراً، والتسجيل يطلع بـ sendBeacon (يوصل حتى لو الصفحة راحت للخلفية)
   function recOpen(g,i,kind,url){ const ev=mk(g,i,kind);
-    if(kind!=='map'){ EV.push({trip:g.code,seq:i,kind,at:ev.dt}); sv(EK,EV); }
+    if(kind!=='map'&&tooFast(g,i,ev)){ alert(FASTMSG); return; }
+    if(kind!=='map'){ EV.push({trip:g.code,seq:i,kind,at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); setTimeout(paint,UNDO_MS+1000); }
     let ok=false; try{ ok=navigator.sendBeacon&&navigator.sendBeacon(api,new Blob([post(ev)],{type:'text/plain'})); }catch(_){}
     if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); setTimeout(flush,1500); }
     if(url) window.open(url,'_blank'); paint(); }
   async function recEnd(g,i,btn){ btn.disabled=true; btn.textContent='⏳ ...';
     if(!pos()) await new Promise(r=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; r(); },()=>r(),{enableHighAccuracy:true,timeout:8000,maximumAge:60000}); }catch(_){ r(); } });
-    const ev=mk(g,i,'arr'); EV.push({trip:g.code,seq:i,kind:'arr',at:ev.dt}); sv(EK,EV); paint();
+    const ev=mk(g,i,'arr'); if(tooFast(g,i,ev)){ btn.disabled=false; paint(); alert(FASTMSG); return; }
+    EV.push({trip:g.code,seq:i,kind:'arr',at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); paint(); setTimeout(paint,UNDO_MS+1000);
+    if(isSkip({d:ev.dist})) setTimeout(()=>alert('⛔ أنت بعيد عن المحطة ('+km(ev.dist)+') — تم تسجيلها «سكيب».\nYou are far from the stop — recorded as SKIPPED.'),300);
     if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); } }
   const BTN='display:block;width:100%;font:inherit;font-size:16px;font-weight:700;line-height:1.4;padding:12px;border:0;border-radius:12px;color:#fff;text-align:center;text-decoration:none;cursor:pointer';
   function paint(){
@@ -1291,7 +1300,7 @@ function captInit(groups,D){
       rows.forEach((row,i)=>{ let b=row.querySelector('.cpt-b'); if(!b){ b=document.createElement('div'); b.className='cpt-b'; b.style.cssText='width:100%;margin-top:8px'; row.style.flexWrap='wrap'; row.appendChild(b); }
         const a=row.querySelector('a[href]'), ev=EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'));
         let html='';
-        if(ev) html=`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2(ev.at)}</span>${i===k&&gi===lastG?` <button type="button" class="cpt-undo" style="font:inherit;font-size:12px;margin-inline-start:8px;padding:4px 10px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#b91c1c">↺ ضغطت بالغلط · Undo · غلطی سے دبایا</button>`:''}`;
+        if(ev) html=`${isSkip(ev)?`<span style="color:#b91c1c;font-weight:700;font-size:13px">⛔ سكيب · SKIPPED ${esc2(ev.at)} — بعيد ${km(+ev.d)}</span>`:`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2(ev.at)}</span>`}${i===k&&gi===lastG&&ev.ts&&Date.now()-ev.ts<UNDO_MS&&!isNear(ev)&&!UND.has(g.code+'|'+i)?` <button type="button" class="cpt-undo" style="font:inherit;font-size:12px;margin-inline-start:8px;padding:4px 10px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#b91c1c">↺ ضغطت بالغلط · Undo · غلطی سے دبایا</button>`:''}`;
         const oa=j===0?openAt(g):null, early=oa!=null&&Date.now()<oa, gps=!!pos(), slot=mine&&((i===j+1&&a)||(i===last&&j===last));
         if(slot&&early) html+=`<div style="${BTN};background:#475569;cursor:default">⏳ زر بداية الرحلة يتفعّل الساعة <b dir="ltr">${hm2(oa)}</b><br><small>Start button opens at ${hm2(oa)} · ${hm2(oa)} بجے کھلے گا</small></div>`;
         else if(slot&&!gps) html+=`<button type="button" class="cpt-gps" style="${BTN};background:#b45309">${GPSMSG[GERR==='denied'?'denied':'na']}</button>`;
@@ -1303,7 +1312,7 @@ function captInit(groups,D){
         const gb=b.querySelector('.cpt-gps'); if(gb) gb.onclick=()=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; GERR=''; paint(); },
             e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); if(GERR==='denied') alert('الموقع مرفوض للمتصفح — افتح إعدادات الجوال واسمح بالموقع للمتصفح (Chrome / Safari) ثم ارجع للرابط.\nLocation is blocked for the browser — allow it in phone settings, then reopen the link.'); },{enableHighAccuracy:true,timeout:10000,maximumAge:60000}); }catch(_){} };
         const un=b.querySelector('.cpt-undo'); if(un) un.onclick=()=>{ if(!confirm('تلغي تسجيل «'+g.stops[i][0]+'»؟ بعدها اضغط الزر وأنت في موقع المحطة الصحيح.\nCancel this check-in? Then tap again at the correct stop location.')) return;
-          EV=EV.filter(e=>!(e.trip===g.code&&e.seq===i)); sv(EK,EV); const ev=mk(g,i,'undo'); paint(); send(ev).then(ok=>{ if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); } }); };
+          UND.add(g.code+'|'+i); sv(UK,[...UND]); EV=EV.filter(e=>!(e.trip===g.code&&e.seq===i)); sv(EK,EV); const ev=mk(g,i,'undo'); paint(); send(ev).then(ok=>{ if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); } }); };
         if(a){ a.style.display=mine&&i===j+1&&!b.querySelector('.cpt-gps')&&!(j===0&&openAt(g)!=null&&Date.now()<openAt(g))?'none':'';
           a.onclick=e=>{ const oa0=openAt(g); if(oa0!=null&&Date.now()<oa0&&!reg(g.code,0)) return;              // قبل وقت الرحلة: يشوف المواقع عادي بدون تسجيل
             if(!(i===0||reg(g.code,i-1))){ e.preventDefault(); recOpen(g,i,'map',a.href); } }; }   // فتح موقع بدون تسجيل اللي قبله: يتسجّل «map»
@@ -1328,7 +1337,9 @@ function captInit(groups,D){
   paint(); flush(); window.addEventListener('online',flush); setInterval(paint,60e3);
   // تسجيلات الواجب من النظام (من أي رابط — الكابتن الثاني يكمل من حيث وصل الأول). تتحدث كل ما يرجع الكابتن للصفحة
   const pull=()=>fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
-    const st=applyU((j.items||[]).concat(ld(QK).map(e=>({trip:e.trip,seq:e.seq,kind:e.kind,at:e.dt})))); const a=JSON.stringify(EV.map(e=>e.trip+e.seq+e.kind).sort()), b=JSON.stringify(st.map(e=>e.trip+e.seq+e.kind).sort());
+    const items=(j.items||[]).map(e=>Object.assign({},e,{d:e.dist===''||e.dist==null?'':+e.dist}));
+    items.forEach(e=>{ if(e.kind==='undo'&&!UND.has(e.trip+'|'+e.seq)){ UND.add(e.trip+'|'+e.seq); sv(UK,[...UND]); } });
+    const st=applyU(items.concat(ld(QK).map(e=>({trip:e.trip,seq:e.seq,kind:e.kind,at:e.dt,ts:e.ts,d:e.dist})))); const a=JSON.stringify(EV.map(e=>e.trip+e.seq+e.kind).sort()), b=JSON.stringify(st.map(e=>e.trip+e.seq+e.kind).sort());
     if(a!==b&&(j.items||[]).length){ EV=st; ch=true; } if(ch){ sv(EK,EV); paint(); } }).catch(()=>{});
   pull(); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ flush(); pull(); } });
 }
@@ -2449,7 +2460,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(w&&s.S.length>2&&((s.R[0]||{}).dep||(s.R[0]||{}).skip)){ const sk=s.R.filter((r,i)=>r&&r.skip&&i>0&&i<s.S.length-1).length;
       h+=`<button class="bbtn sm" data-qskips ${a}>⏭ محطات متخطاة${sk?` <b class="ops-bad">(${sk})</b>`:' (من أفاقي)'}</button>`; }
     const C=(OPS.capt||[]).filter(x=>x.trip===t.trip).reduce((o,e)=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].seq===e.seq&&o[i].kind!=='map'){ o.splice(i,1); break; } o.undo=(o.undo||0)+1; } else o.push(e); return o; },[]), cg=(k,i)=>C.filter(x=>x.kind===k&&x.seq===i).pop(), n1=s.S.length-1;
-    const ctag=x=>x.dist===''||x.dist==null||!+x.lat?'<span class="bnote" style="margin:0">❔ بدون موقع</span>':+x.dist<=500?'<span class="ops-ok">✅ عند المحطة</span>':`<span class="ops-bad">⚠️ بعيد ${+x.dist>=1000?(x.dist/1000).toFixed(1)+' كم':x.dist+' م'}</span>`;
+    const ctag=x=>x.dist===''||x.dist==null||!+x.lat?'<span class="bnote" style="margin:0">❔ بدون موقع</span>':+x.dist<=500?'<span class="ops-ok">✅ عند المحطة</span>':+x.dist>1000?`<span class="ops-bad">⛔ سكيب — بعيد ${(x.dist/1000).toFixed(1)} كم</span>`:`<span class="ops-bad">⚠️ بعيد ${x.dist} م</span>`;
     if(C.length){ const cd=cg('dep',0), ca=cg('arr',n1), mid=C.filter(x=>x.kind==='arr'&&x.seq>0&&x.seq<n1).length, mp=C.filter(x=>x.kind==='map').length, r0=s.R[0]||{}, rl=s.R[n1]||{};
       h+=`<div class="ops-cap">📱 <b>الكابتن:</b>
         ${cd?`بدأ <b dir="ltr">${esc(cd.at)}</b> ${ctag(cd)}${w&&!r0.dep?` <button class="bbtn sm" data-qcap="dep" data-at="${esc(cd.at)}" ${a}>✓ اعتمد</button>`:''}`:'ما سجّل البداية'}
