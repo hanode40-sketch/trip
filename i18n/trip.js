@@ -14,3 +14,51 @@ NWI18N.add({
 }, [
   [/^(\d+) رحلة تغيّر كابتنها$/, '$1 trips with a changed captain'], [/(\d+) رحلة جديدة/g, '$1 new trips', 1], [/(\d+) رحلة انشالت/g, '$1 trips removed', 1], [/(\d+) رحلة تغيّر كابتنها/g, '$1 trips with a changed captain', 1], [/(^|[^ء-ي])(\d+) (رحلة|صف)(?=$|[^ء-ي])/g, function (m, p, n, w) { return p + n + (w === 'صف' ? ' rows' : ' trips'); }, 1]
 ]);
+
+/* ترجمة الإضافات الجديدة: غرفة العمليات، إبلاغ الحافلة، المهام الخاصة، متابعة الورديات، أرقام الواتساب */
+NWI18N.add({
+  'Northwest Bus · مسار الرحلة': 'Northwest Bus · Trip Route', '🛰️ غرفة العمليات (تجريبي)': '🛰️ Operations Room (beta)', '👁 متابعة الورديات': '👁 Shift Monitor',
+  '📱 أرقام الواتساب': '📱 WhatsApp Numbers', '🚌 مهمة خاصة / اختبار': '🚌 Special Mission / Test', 'ورديتك': 'Your shift', 'إبلاغ الحافلة': 'Bus notice',
+  '🚌 سكّن الحافلة ▾': '🚌 Assign bus ▾', '🚌 سكّن الحافلة': '🚌 Assign bus', 'إخفاء التفاصيل ▴': 'Hide details ▴', '🚌 التسكين وجدول الرحلة:': '🚌 Bus assignment & trip schedule:',
+  '🚌 تسكين الحافلة': '🚌 Bus assignment', '⚠️ ما تسكّنت — required before sending the trip schedule': '⚠️ Not assigned — required before notifying the captain',
+  '⚠️ ما تسكّنت': '⚠️ Not assigned', '👥 الكابتن الثاني (Captain #2)': '👥 Second captain (Captain #2)', '📋 الصق هويات الكباتن هنا': '📋 Paste captain IDs here',
+  'لوحة متابعة الورديات — للمشرف والمدير': 'Shift monitor — for supervisors and managers', 'خروج حافلة خارج جدول الرحلات: مهمة خاصة أو اختبار حافلة': 'Bus leaving outside the schedule: special mission or bus test',
+  'مسار ما انرسل': 'Route not sent', 'رقم الحافلة': 'Bus number', 'اختر رقم الإرسال': 'Choose the sending number', '📞 جوال الاتصال': '📞 Call number', 'غير مسجّل': 'Not registered',
+  'الرقم اللي ينرسل له (تقدر تعدّله)': 'Number to send to (editable)', '⚠️ هذا رقم معدّل على هذا الجهاز — رقم الكابتن الأصلي:': "⚠️ This number was edited on this device — captain's original number:",
+  'رجّع الأصلي': 'Restore original', 'احفظ هذا الرقم للكابتن (بدّل رقمه المسجل على هذا الجهاز)': "Save this number for the captain (replaces the number stored on this device)",
+  'السابقة': 'Previous', 'الحالية': 'Current', 'الجاية': 'Next', '🚌 التسكين والجداول': '🚌 Assignment & schedules', '🚌 فتح الباصات': '🚌 Open buses',
+  'اختر الواجب اللي تعطّلت حافلته — كل الكراجات، لليوم': 'Choose the duty whose bus broke down — all depots, today', 'وأمس': 'and yesterday', '→ رجوع للوحة الإرسال': '→ Back to the sending board',
+  '🚌 سجل المهام الخاصة واختبار الحافلات': '🚌 Special missions & bus tests log', '➕ تسجيل مهمة خاصة / اختبار حافلة': '➕ Register a special mission / bus test',
+  'ما فيه مهام خاصة مسجّلة في هذا اليوم.': 'No special missions registered on this day.',
+  // غرفة العمليات
+  '🟢 جارية (0)': '🟢 Running (0)', '✅ وصلت (0)': '✅ Arrived (0)', '⚠️ أعطال مفتوحة (0)': '⚠️ Open issues (0)', 'التحديث تلقائي كل دقيقة · اضغط الزر عند كل حدث — ينحفظ مباشرة': 'Auto-refresh every minute · tap the button at each event — saved instantly',
+  '🔴 ما تسجّلت مغادرتها': '🔴 Departure not recorded', '▲ إخفاء': '▲ Hide', '▼ التفاصيل': '▼ Details', 'المجدول': 'Scheduled', 'الكابتن:': 'Captain:', 'بدأ': 'started', 'وصل': 'arrived',
+  '❔ بدون موقع': '❔ No location', '✅ عند المحطة': '✅ At the stop', '✓ اعتمد': '✓ Approve', '⏱️ متأخرة — وش السبب؟': '⏱️ Late — what is the reason?', '🚦 زحمة': '🚦 Traffic',
+  '🔧 عطل الحافلة': '🔧 Bus breakdown', '🏢 تأخر الخروج من الكراج': '🏢 Late depot departure', '👥 الركاب': '👥 Passengers', '🌧️ الطقس': '🌧️ Weather', '🚧 حادث / نقطة تفتيش': '🚧 Accident / checkpoint', 'أخرى': 'Other',
+  '▲ إخفاء التفاصيل': '▲ Hide details', '✏️ تعديل الأوقات والتفاصيل': '✏️ Edit times & details', 'المحطة (المجدول)': 'Stop (scheduled)', 'الوصول الفعلي': 'Actual arrival',
+  'المغادرة الفعلية': 'Actual departure', 'ركوب': 'Boarded', 'نزول': 'Alighted', 'داخل الباص': 'On board', 'الآن': 'Now', '⏭ سكيب': '⏭ Skip', '⚠️ تسجيل عطل / مشكلة': '⚠️ Report issue',
+  '🎙️ الراديو — قبل المغادرة': '🎙️ Radio — before departure', 'الخروج من الكراج': 'Depot exit', 'الويلشير': 'Wheelchair lift', 'شاشة العرض': 'Info display', 'مانيفست المغادرة': 'Departure manifest',
+  '⏱️ التأخير (CDC)': '⏱️ Delay (CDC)', 'الرحلة متأخرة': 'Trip is late', 'السبب': 'Reason', 'التواصل مع السائق': 'Communication with driver', 'وصف التأخير': 'Delay description',
+  '🏁 الوصول والكراج': '🏁 Arrival & depot', 'مانيفست الوصول': 'Arrival manifest', 'الدخول للكراج': 'Depot entry', 'حالة الحافلة': 'Bus status', '✅ الاعتمادات': '✅ Approvals',
+  'اعتماد التغيير': 'Change approval', 'مراجعة الروستر': 'Roster check', 'ملاحظات': 'Notes', '💾 حفظ بيانات الرحلة': '💾 Save trip data', 'ما سجّل البداية': 'start not recorded',
+  '⏳ لم تبدأ': '⏳ Not started', 'عدد الركاب': 'Passengers', 'الويلشير يشتغل؟': 'Wheelchair lift working?', 'شاشة العرض تشتغل؟': 'Info display working?', 'المانيفست (اختياري)': 'Manifest (optional)',
+  '✓ تسجيل المغادرة': '✓ Record departure', '✓ تسجيل الوصول': '✓ Record arrival', 'عدد الركاب النازلين': 'Passengers alighting', 'مانيفست الوصول (اختياري)': 'Arrival manifest (optional)',
+  'نعم': 'Yes', 'لا': 'No', 'إلغاء': 'Cancel', '✓ حفظ': '✓ Save', 'اختر المحطات اللي ما وقف فيها الباص (حسب أفاقي)': "Choose the stops the bus didn't stop at (per Afaqi)",
+  '🏁 الحافلة دخلت الكراج الآن': '🏁 Bus entered the depot now', '✅ اكتملت الرحلة': '✅ Trip completed', 'سبب التأخير:': 'Delay reason:', '⏭ محطات متخطاة (من أفاقي)': '⏭ Skipped stops (from Afaqi)',
+  // الإبلاغ برقم الحافلة
+  '🚌 أبلغ برقم الحافلة': '🚌 Notify bus number', '🚌 أبلغ الكابتن برقم الحافلة': '🚌 Notify the captain of the bus number', '✓ انبلغ بالحافلة': '✓ Bus notified',
+  '🚌 أبلغ برقم الحافلة (بعد حفظ الحافلة)': '🚌 Notify bus number (after assigning the bus)', '🚌 إبلاغ الكابتن برقم الحافلة': '🚌 Notify the captain of the bus number', '📤 إرسال المسار': '📤 Send route'
+}, [
+  [/^(\d+) بلاغ حافلة إسناد مفتوح$/, '$1 open support-bus report'],
+  [/^— مهمة: حدّد مصير الحافلة المتعطلة .*$/, '— Task: set the outcome of the broken-down bus (repaired / withdrawn / returned / swapped) and close the report.'],
+  [/^(\d+) انرسل متأخر \(بعد نهاية وردية التجهيز\)$/, '$1 sent late (after the prep shift ended)'], [/(\d+) انرسل م\S*\s*\(بعد نهاية \S+ التجهيز\)/g, '$1 sent late (after the prep shift ended)', 1],
+  [/^(\d+) من (\d+) كابتن$/, '$1 of $2 captains'], [/^أرسل: (.*)$/, 'Sent by: $1'], [/^⏳ ناقص (\d+) واجب$/, '⏳ $1 duties missing'], [/^⏳ ناقص (\d+) \S+$/, '⏳ $1 duties missing'],
+  [/^🔴 (\d+) واجب ما انرسل والوردية انتهت$/, '🔴 $1 duties not sent and the shift ended'], [/^🔴 (\d+) \S+ ما انرسل وال\S+ انتهت$/, '🔴 $1 duties not sent and the shift ended'],
+  [/^🔴 (\d+) \S+ خرج من \S+ وناقصه باص أو جدول$/, '🔴 $1 duties left the depot missing a bus or notice'],
+  [/^واجب (\S+)(.*)$/, 'Duty $1$2'], [/^🚌 غادرت (.+) الآن$/, '🚌 Departed $1 now'], [/^📍 وصلت المحطة الأخيرة (.+) الآن$/, '📍 Arrived at final stop $1 now'], [/^📍 وصلت (.+) الآن$/, '📍 Arrived $1 now'],
+  [/^🚌 مغادرة (\S+) من (.+) —/, '🚌 Departure $1 from $2 —'], [/^📍 وصول (\S+) إلى (.+) —/, '📍 Arrival $1 at $2 —'], [/^فتح موقع (\d+) محطة بدون تسجيل$/, 'opened $1 stop map(s) without check-in'],
+  [/^سجّل (\d+) محطة بالطريق$/, 'checked in at $1 stops on the way'], [/^⚠️ بعيد (.+)$/, '⚠️ Far ($1)'], [/^↺ تراجع (\d+) مرة$/, '↺ undone $1 time(s)'],
+  [/^📡 الجارية والقريبة \((\d+)\)$/, '📡 Running & upcoming ($1)'], [/^🔴 متأخرة \((\d+)\)$/, '🔴 Late ($1)'], [/^🟢 جارية \((\d+)\)$/, '🟢 Running ($1)'], [/^✅ وصلت \((\d+)\)$/, '✅ Arrived ($1)'],
+  [/^⚠️ أعطال مفتوحة \((\d+)\)$/, '⚠️ Open issues ($1)'], [/^الكل \((\d+)\)$/, 'All ($1)'], [/^🔴 جارية — متأخرة (\d+) د$/, '🔴 Running — $1 min late'], [/^متبقي (.*) د$/, '$1 min left'],
+  [/(\d+)h (\d+) د/g, '$1h $2m', 1], [/left (\d+) د/g, 'left $1m', 1]
+]);
