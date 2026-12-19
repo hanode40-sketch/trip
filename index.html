@@ -2878,6 +2878,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     ur:(n,du,dt,b,l)=>'السلام علیکم '+n+'،\n🚌 ڈیوٹی '+du+' ('+dt+') کے لیے آپ کی بس: *'+b+'*\n📍 اسٹاپس، لوکیشن اور بٹن ٹرپ شیڈول لنک میں ہیں:\n'+l,
     hi:(n,du,dt,b,l)=>'नमस्ते '+n+',\n🚌 ड्यूटी '+du+' ('+dt+') के लिए आपकी बस: *'+b+'*\n📍 स्टॉप, लोकेशन और बटन ट्रिप शेड्यूल लिंक में हैं:\n'+l,
     id:(n,du,dt,b,l)=>'Halo '+n+',\n🚌 Bus Anda untuk tugas '+du+' tanggal '+dt+': *'+b+'*\n📍 Halte, lokasi dan tombol check-in ada di tautan jadwal perjalanan:\n'+l};
+  const MIDS={ar:n=>'   ⋯ '+n+' محطات بالطريق — التفاصيل في الرابط',en:n=>'   ⋯ '+n+' stops on the way — details in the link',
+    ur:n=>'   ⋯ راستے میں '+n+' اسٹاپس — تفصیل لنک میں',hi:n=>'   ⋯ रास्ते में '+n+' स्टॉप — विवरण लिंक में',id:n=>'   ⋯ '+n+' halte di jalan — detail di tautan'};
   const LNK={ar:'📍 مواقع المحطات في رابط جدول الرحلة — افتحه واضغط الزر عند وصولك لكل محطة (إلزامي):',
     en:'📍 Stop locations are in your trip schedule link — open it and tap the button when you reach each stop (mandatory):',
     ur:'📍 اسٹاپس کی لوکیشن ٹرپ شیڈول لنک میں ہے — لنک کھولیں اور ہر اسٹاپ پر پہنچ کر بٹن دبائیں (لازمی):',
@@ -2897,8 +2899,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       m+=X.route+t.fr+X.ar+t.to+'\n';
       m+='🕐 *'+X.dep.trim()+' '+fmt12(t.t0)+(nd?X.next:'')+(t.t1?X.arr+fmt12(t.t1):'')+'*\n';   // بخط عريض في واتساب
       const S=(t.stops||[]).filter(s=>String(s[3]).toUpperCase()!=='INACTIVE');
+      // مع الرابط: أول محطة وآخر محطة بس (الباقي بالتفصيل في رابط جدول الرحلة)
+      const S2=link&&S.length>2?[S[0],null,S[S.length-1]]:S;
       if(S.length){ m+=X.stops+'\n';
-        S.forEach((s,k)=>{ const rest=String(s[3]).toUpperCase()==='REST', tt=[s[1]&&X.a+s[1], s[2]&&X.d+s[2]].filter(Boolean).join(' / '), lk=mapLink(t.trip.split('-').slice(0,2).join('-'),s[0]);
+        S2.forEach((s,k)=>{ if(!s){ m+=(MIDS[lang]||MIDS.en)(S.length-2)+'\n'; return; } k=s===S[S.length-1]?S.length-1:k; const rest=String(s[3]).toUpperCase()==='REST', tt=[s[1]&&X.a+s[1], s[2]&&X.d+s[2]].filter(Boolean).join(' / '), lk=mapLink(t.trip.split('-').slice(0,2).join('-'),s[0]);
           m+=(k+1)+'. '+s[0]+(rest?X.rest:'')+(tt?' — '+tt:'')+(lk&&!link?'\n   '+lk:'')+'\n'; }); }
     });
     if(link) m+='\n'+(LNK[lang]||LNK.en)+'\n'+link+'\n';
