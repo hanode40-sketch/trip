@@ -815,7 +815,10 @@ let TC_ON=false; const TC_IDS={}, TC_ST={}, TC_DATA={};   // TC_ST: حالة ح�
 function tcPut(id,data){ TC_ST[id]='pend'; TC_DATA[id]=data;
   return NWAuth.call('tcSave',{id,data}).then(j=>{ TC_ST[id]=j&&j.ok?'ok':'fail'; return TC_ST[id]==='ok'; }).catch(()=>{ TC_ST[id]='fail'; return false; }); }
 // قبل الإرسال: كل روابط جدول الرحلة اللي في الرسالة لازم تكون محفوظة. يرجع true لو جاهزة الحين (نرسل مباشرة)
-async function tcReady(text){ const ids=[...String(text).matchAll(/[?&]c=([A-Za-z0-9]{10})/g)].map(m=>m[1]).filter(id=>TC_DATA[id]);
+async function tcReady(text){ const all=[...String(text).matchAll(/[?&]c=([A-Za-z0-9]{10})/g)].map(m=>m[1]), ids=all.filter(id=>TC_DATA[id]);
+  // رابط في الرسالة ما ولّدته هالصفحة (نص قديم أو منسوخ): نتأكد إنه موجود في النظام قبل ما نرسله
+  for(const id of all.filter(x=>!TC_DATA[x])){ let ok=false; try{ const j=await NWAuth.call('tcGet',{id}); ok=!!(j&&j.ok); }catch(_){}
+    if(!ok){ alert('⚠️ رابط جدول الرحلة اللي في الرسالة ('+id+') مو محفوظ في النظام — اقفل النافذة وافتح الإرسال من جديد عشان يتولّد رابط صحيح (ما انرسل شي)'); return false; } }
   if(ids.every(id=>TC_ST[id]==='ok')) return true;
   for(const id of ids){ if(TC_ST[id]==='ok') continue; for(let t=0;t<3&&TC_ST[id]!=='ok';t++){ if(TC_ST[id]==='pend') await new Promise(r=>setTimeout(r,1500)); else await tcPut(id,TC_DATA[id]); } }
   if(ids.every(id=>TC_ST[id]==='ok')){ alert('✓ رابط جدول الرحلة جاهز — اضغط إرسال مرة ثانية'); return false; }
@@ -1161,13 +1164,13 @@ send2Btn.addEventListener('click',()=>openChooser(2));
       const html=await fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()), api=(html.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1];
       window.__tcApi=api; window.__tcId=cid;
       const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
-      if(!j||!j.ok||!j.data) throw 0;
+      if(!j||!j.ok||!j.data) throw (j&&j.error==='NOT_FOUND'?{nf:1}:0);
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
       [x.p1,x.p2].forEach((p,i)=>{ if(p){ n.set('n'+(i+1),p.name||''); n.set('i'+(i+1),p.iqama||''); n.set('m'+(i+1),p.mobile||''); } });
       if(x.ex) n.set('x',JSON.stringify(x.ex));
       if(Array.isArray(x.legs)) n.set('lg',JSON.stringify(x.legs));
       q=n;
-    }catch(e){ st0.textContent='⚠️ الرابط غير صحيح أو تعذّر التحميل — تأكد من الإنترنت وأعد فتح الرابط'; st0.style.color='var(--text-danger)'; return; }
+    }catch(e){ st0.innerHTML=e&&e.nf?'⚠️ هذا الرابط مو موجود في النظام — اطلب من المرحّل يرسل لك رابط جدول الرحلة مرة ثانية.<br><small>This link is not in the system — ask your dispatcher to send the trip link again.</small>':'⚠️ الرابط غير صحيح أو تعذّر التحميل — تأكد من الإنترنت وأعد فتح الرابط'; st0.style.color='var(--text-danger)'; return; }
   }
   const code=q.get('card');
   if(!code) return;
