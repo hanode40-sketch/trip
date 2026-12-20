@@ -38,6 +38,14 @@
   .leg b{font-size:16px}
   .mut{color:var(--mut);font-size:13.5px}
   .none{color:var(--mut);font-size:14px}
+  .rq select,.rq textarea,.rq input[type=date]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);letter-spacing:0;text-align:start}
+  .rq textarea{min-height:110px;resize:vertical}
+  .rq .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .rq .row3 button{font:inherit;font-weight:800;font-size:15px;min-height:64px;border:0;border-radius:12px;cursor:pointer;color:#fff;padding:6px}
+  .rq .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rq .it{border-top:1px dashed var(--line);padding:8px 0;font-size:14.5px}
+  .rq .st{display:inline-block;border-radius:8px;padding:1px 8px;font-size:12.5px;font-weight:800}
+  .rq .ok{color:#15803d;font-weight:800;margin-top:10px}
 </style>
 </head>
 <body>
@@ -80,6 +88,7 @@
   const $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let LANG='ur', LAST=null; try{ LANG=localStorage.getItem('myTripsLang')||'ur'; }catch(_){}
   const t=k=>(T[LANG]||T.ur)[k]||k;
+  window.MY={lang:()=>LANG, api:()=>api(), id:()=>{ try{ return JSON.parse(localStorage.getItem('myTripsId')||'null')||{}; }catch(_){ return {}; } }};
   function paint(){
     document.documentElement.lang=LANG; document.documentElement.dir=(LANG==='en'||LANG==='id'||LANG==='hi')?'ltr':'rtl';
     document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
@@ -129,12 +138,13 @@
       if((lastL||keep)&&loc) h+=`<div style="margin-top:10px;padding:8px 10px;border-radius:10px;background:${sty[0]};border:1px solid ${sty[1]};color:${sty[2]};font-weight:700">${sty[3]} ${esc(sty[4])}: ${esc(t('depot'))} ${esc(depOf(loc))}</div>`;
       h+='</div>';
     });
-    h+=`<button class="btn lt" id="rf">${esc(t('refresh'))}</button><button class="btn lt" id="lo">${esc(t('logout'))}</button>`;
+    h+=`<div id="reqBox"></div><button class="btn lt" id="rf">${esc(t('refresh'))}</button><button class="btn lt" id="lo">${esc(t('logout'))}</button>`;
     $('out').innerHTML=h; $('login').style.display='none';
     $('out').querySelectorAll('[data-ack]').forEach(bt=>bt.onclick=async()=>{ const [date,duty]=bt.dataset.ack.split('|'); bt.disabled=true; bt.textContent=t('wait');
       try{ const id=JSON.parse(localStorage.getItem('myTripsId')||'null')||{}; const u=await api(); const j2=await fetch(u,{method:'POST',body:JSON.stringify({action:'myAck',iqama:id.iq||$('iq').value,m4:id.m4||$('m4').value,date,duty})}).then(r=>r.json());
         if(j2&&j2.ok){ (LAST.acks=LAST.acks||{})[date+'|'+duty]=j2.at||(()=>{ const n=new Date(),p=x=>String(x).padStart(2,'0'); return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())+' '+p(n.getHours())+':'+p(n.getMinutes()); })(); render(LAST); } else { bt.disabled=false; bt.textContent=t((j2&&j2.error)||'NET'); }
       }catch(e){ bt.disabled=false; bt.textContent=t('NET'); } });
+    if(window.REQ) REQ.mount($('reqBox'));
     $('rf').onclick=()=>load(true); $('lo').onclick=()=>{ try{ localStorage.removeItem('myTripsId'); }catch(_){} LAST=null; $('out').innerHTML=''; $('login').style.display=''; $('iq').value=''; $('m4').value=''; };
   }
   async function load(silent){
@@ -151,6 +161,84 @@
   $('go').onclick=()=>load(); $('m4').addEventListener('keydown',e=>{ if(e.key==='Enter') load(); });
   paint();
   try{ const s=JSON.parse(localStorage.getItem('myTripsId')||'null'); if(s&&s.iq){ $('iq').value=s.iq; $('m4').value=s.m4; load(true); } }catch(_){}
+})();
+</script>
+
+<script>
+/* طلبات السائق من رحلاتي: إجازة · شكوى · اقتراح */
+(function(){
+  const R={
+    ur:{box:'میری درخواستیں',leave:'🌴 چھٹی کی درخواست',complaint:'📣 شکایت',suggest:'💡 تجویز',mine:'میری درخواستیں',none:'کوئی درخواست نہیں',
+      lt:'چھٹی کی قسم',A:'سالانہ چھٹی',S:'بیماری کی چھٹی',E:'ہنگامی چھٹی',from:'سے',to:'تک',why:'تفصیل',photo:'تصویر لگائیں (میڈیکل رپورٹ — اختیاری)',cat:'شکایت کس بارے میں ہے؟',
+      c_trips:'ٹرپ اور چھٹیوں کی تقسیم',c_housing:'رہائش',c_bus:'بس',c_staff:'سپروائزر / ڈسپیچر / ساتھی',c_pay:'تنخواہ اور الاؤنس',c_other:'دیگر',
+      send:'بھیجیں',cancel:'منسوخ',sent:'✅ آپ کی درخواست بھیج دی گئی — جواب یہاں نظر آئے گا',pend:'زیر غور',okS:'منظور',noS:'مسترد',reply:'جواب',days:'دن',
+      PAST_DATE:'تاریخ گزر چکی ہے',BAD_DATE:'تاریخ درست کریں',TOO_LONG:'زیادہ سے زیادہ 90 دن',NO_TEXT:'تفصیل لکھیں',TOO_MANY:'آج بہت زیادہ درخواستیں — بعد میں کوشش کریں',TOO_MANY_OPEN:'آپ کی 3 درخواستیں پہلے سے زیر غور ہیں',BAD_DATA:'معلومات مکمل کریں',NET:'انٹرنیٹ چیک کریں'},
+    ar:{box:'طلباتي',leave:'🌴 طلب إجازة',complaint:'📣 شكوى',suggest:'💡 اقتراح',mine:'طلباتي السابقة',none:'ما فيه طلبات',
+      lt:'نوع الإجازة',A:'إجازة سنوية',S:'إجازة مرضية',E:'إجازة اضطرارية',from:'من',to:'إلى',why:'التفاصيل',photo:'إرفاق صورة (تقرير طبي — اختياري)',cat:'الشكوى عن إيش؟',
+      c_trips:'توزيع الرحلات والراحات',c_housing:'السكن',c_bus:'الحافلة',c_staff:'مشرف / مرحّل / زميل',c_pay:'الراتب والبدلات',c_other:'أخرى',
+      send:'إرسال',cancel:'إلغاء',sent:'✅ وصل طلبك — الرد يطلع لك هنا',pend:'قيد المراجعة',okS:'مقبول',noS:'مرفوض',reply:'الرد',days:'يوم',
+      PAST_DATE:'التاريخ فات',BAD_DATE:'تأكد من التواريخ',TOO_LONG:'الحد الأقصى 90 يوم',NO_TEXT:'اكتب التفاصيل',TOO_MANY:'طلبات كثيرة اليوم — حاول بعدين',TOO_MANY_OPEN:'عندك 3 طلبات قيد المراجعة',BAD_DATA:'كمّل البيانات',NET:'تأكد من الإنترنت'},
+    en:{box:'My requests',leave:'🌴 Leave request',complaint:'📣 Complaint',suggest:'💡 Suggestion',mine:'My previous requests',none:'No requests',
+      lt:'Leave type',A:'Annual leave',S:'Sick leave',E:'Emergency leave',from:'From',to:'To',why:'Details',photo:'Attach a photo (medical report — optional)',cat:'What is the complaint about?',
+      c_trips:'Trip & rest allocation',c_housing:'Housing',c_bus:'Bus',c_staff:'Supervisor / dispatcher / colleague',c_pay:'Salary & allowances',c_other:'Other',
+      send:'Send',cancel:'Cancel',sent:'✅ Your request was sent — the reply will appear here',pend:'Under review',okS:'Approved',noS:'Rejected',reply:'Reply',days:'days',
+      PAST_DATE:'The date has passed',BAD_DATE:'Check the dates',TOO_LONG:'Maximum 90 days',NO_TEXT:'Write the details',TOO_MANY:'Too many requests today — try later',TOO_MANY_OPEN:'You already have 3 requests under review',BAD_DATA:'Complete the information',NET:'Check your internet'},
+    hi:{box:'मेरी अर्ज़ियाँ',leave:'🌴 छुट्टी की अर्ज़ी',complaint:'📣 शिकायत',suggest:'💡 सुझाव',mine:'मेरी पिछली अर्ज़ियाँ',none:'कोई अर्ज़ी नहीं',
+      lt:'छुट्टी का प्रकार',A:'सालाना छुट्टी',S:'बीमारी की छुट्टी',E:'इमरजेंसी छुट्टी',from:'से',to:'तक',why:'विवरण',photo:'फ़ोटो लगाएँ (मेडिकल रिपोर्ट — वैकल्पिक)',cat:'शिकायत किस बारे में है?',
+      c_trips:'ट्रिप और आराम का बँटवारा',c_housing:'रहने की जगह',c_bus:'बस',c_staff:'सुपरवाइज़र / डिस्पैचर / साथी',c_pay:'तनख़्वाह और भत्ते',c_other:'अन्य',
+      send:'भेजें',cancel:'रद्द करें',sent:'✅ आपकी अर्ज़ी भेज दी गई — जवाब यहाँ दिखेगा',pend:'विचाराधीन',okS:'मंज़ूर',noS:'नामंज़ूर',reply:'जवाब',days:'दिन',
+      PAST_DATE:'तारीख़ निकल चुकी है',BAD_DATE:'तारीख़ें जाँचें',TOO_LONG:'ज़्यादा से ज़्यादा 90 दिन',NO_TEXT:'विवरण लिखें',TOO_MANY:'आज बहुत अर्ज़ियाँ — बाद में कोशिश करें',TOO_MANY_OPEN:'आपकी 3 अर्ज़ियाँ पहले से विचाराधीन हैं',BAD_DATA:'जानकारी पूरी करें',NET:'इंटरनेट जाँचें'},
+    id:{box:'Permohonan saya',leave:'🌴 Ajukan cuti',complaint:'📣 Keluhan',suggest:'💡 Saran',mine:'Permohonan sebelumnya',none:'Tidak ada permohonan',
+      lt:'Jenis cuti',A:'Cuti tahunan',S:'Cuti sakit',E:'Cuti darurat',from:'Dari',to:'Sampai',why:'Rincian',photo:'Lampirkan foto (surat dokter — opsional)',cat:'Keluhan tentang apa?',
+      c_trips:'Pembagian perjalanan & libur',c_housing:'Tempat tinggal',c_bus:'Bus',c_staff:'Supervisor / dispatcher / rekan',c_pay:'Gaji & tunjangan',c_other:'Lainnya',
+      send:'Kirim',cancel:'Batal',sent:'✅ Permohonan terkirim — jawaban akan muncul di sini',pend:'Sedang ditinjau',okS:'Disetujui',noS:'Ditolak',reply:'Jawaban',days:'hari',
+      PAST_DATE:'Tanggal sudah lewat',BAD_DATE:'Periksa tanggal',TOO_LONG:'Maksimal 90 hari',NO_TEXT:'Tulis rinciannya',TOO_MANY:'Terlalu banyak permohonan hari ini — coba nanti',TOO_MANY_OPEN:'Anda sudah punya 3 permohonan yang ditinjau',BAD_DATA:'Lengkapi data',NET:'Periksa internet Anda'}};
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const r=k=>((R[MY.lang()]||R.ur)[k])||R.en[k]||k;
+  const ST={'قيد المراجعة':['pend','#fef3c7','#92400e'],'مقبول':['okS','#dcfce7','#166534'],'مرفوض':['noS','#fee2e2','#991b1b']};
+  const TY={'إجازة':'leave','شكوى':'complaint','اقتراح':'suggest'}, LV={'إجازة سنوية':'A','إجازة مرضية':'S','إجازة اضطرارية':'E'};
+  const CAT={'توزيع الرحلات والراحات':'c_trips','السكن':'c_housing','الحافلة':'c_bus','مشرف / مرحّل / زميل':'c_staff','الراتب والبدلات':'c_pay','أخرى':'c_other'};
+  let el=null, ITEMS=null, FORM='';
+  const call=async(o)=>{ const id=MY.id(), u=await MY.api(); return fetch(u,{method:'POST',body:JSON.stringify(Object.assign({iqama:id.iq,m4:id.m4},o))}).then(x=>x.json()); };
+  const today=()=>{ const n=new Date(),p=x=>String(x).padStart(2,'0'); return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate()); };
+  const shrink=f=>new Promise((ok,no)=>{ const img=new Image(), u=URL.createObjectURL(f); img.onload=()=>{ const k=Math.min(1,1400/Math.max(img.width,img.height)), c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg',0.72).split(',')[1]); }; img.onerror=()=>no(); img.src=u; });
+  function paint(msg){
+    if(!el) return;
+    let h=`<div class="box rq"><b style="font-size:17px">📝 ${esc(r('box'))}</b>`;
+    if(!FORM) h+=`<div class="row3" style="margin-top:10px"><button type="button" data-f="leave" style="background:#0f766e">${esc(r('leave'))}</button><button type="button" data-f="complaint" style="background:#b91c1c">${esc(r('complaint'))}</button><button type="button" data-f="suggest" style="background:#1e3a8a">${esc(r('suggest'))}</button></div>`;
+    else {
+      h+=`<div style="margin-top:10px;font-weight:800">${esc(r(FORM))}</div>`;
+      if(FORM==='leave') h+=`<label>${esc(r('lt'))}</label><select id="rqSub"><option value="A">${esc(r('A'))}</option><option value="S">${esc(r('S'))}</option><option value="E">${esc(r('E'))}</option></select>
+        <div class="two"><div><label>${esc(r('from'))}</label><input type="date" id="rqFrom" min="${today()}"></div><div><label>${esc(r('to'))}</label><input type="date" id="rqTo" min="${today()}"></div></div>`;
+      if(FORM==='complaint') h+=`<label>${esc(r('cat'))}</label><select id="rqSub">${['trips','housing','bus','staff','pay','other'].map(k=>`<option value="${k}">${esc(r('c_'+k))}</option>`).join('')}</select>`;
+      h+=`<label>${esc(r('why'))}</label><textarea id="rqText" maxlength="1000"></textarea>`;
+      if(FORM!=='suggest') h+=`<label>${esc(r('photo'))}</label><input type="file" id="rqPhoto" accept="image/*" style="font-size:14px;letter-spacing:0;text-align:start">`;
+      h+=`<div class="two"><button type="button" class="btn" id="rqSend">${esc(r('send'))}</button><button type="button" class="btn lt" id="rqX" style="margin-top:14px">${esc(r('cancel'))}</button></div><div class="err" id="rqErr"></div>`;
+    }
+    if(msg) h+=`<div class="ok">${esc(msg)}</div>`;
+    h+=`<details style="margin-top:12px"${ITEMS&&ITEMS.some(x=>x.status!=='قيد المراجعة'&&x.decAt&&x.decAt.slice(0,10)>=today())?' open':''}><summary style="cursor:pointer;font-weight:800">📋 ${esc(r('mine'))} (${ITEMS?ITEMS.length:'…'})</summary>`;
+    h+=ITEMS&&ITEMS.length?ITEMS.map(x=>{ const s=ST[x.status]||['pend','#f1f5f9','#334155'], ty=TY[x.type];
+      const what=ty==='leave'?r(LV[x.sub]||'A')+` · <span dir="ltr">${esc(x.from)} → ${esc(x.to)}</span> (${esc(x.days)} ${esc(r('days'))})`:ty==='complaint'?r('complaint')+' · '+esc(r(CAT[x.sub]||'c_other')):r('suggest');
+      return `<div class="it"><span class="st" style="background:${s[1]};color:${s[2]}">${esc(r(s[0]))}</span> <b>${what}</b> <span class="mut" dir="ltr">${esc(x.at)}</span>
+        ${x.text?`<div class="mut" style="white-space:pre-line">${esc(x.text)}</div>`:''}${x.reply?`<div style="margin-top:4px">💬 <b>${esc(r('reply'))}:</b> ${esc(x.reply)}</div>`:''}</div>`; }).join(''):`<div class="mut" style="padding-top:6px">${esc(ITEMS?r('none'):'…')}</div>`;
+    h+='</details></div>';
+    el.innerHTML=h;
+    el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ FORM=b.dataset.f; paint(); });
+    const x=el.querySelector('#rqX'); if(x) x.onclick=()=>{ FORM=''; paint(); };
+    const sb=el.querySelector('#rqSend'); if(sb) sb.onclick=async()=>{
+      const q={type:FORM, text:el.querySelector('#rqText').value.trim()}, e=el.querySelector('#rqErr'); e.textContent='';
+      const su=el.querySelector('#rqSub'); if(su) q.sub=su.value;
+      if(FORM==='leave'){ q.from=el.querySelector('#rqFrom').value; q.to=el.querySelector('#rqTo').value; if(!q.from||!q.to||q.to<q.from){ e.textContent=r('BAD_DATE'); return; } }
+      else if(q.text.length<5){ e.textContent=r('NO_TEXT'); return; }
+      sb.disabled=true; sb.textContent='⏳';
+      try{ const ph=el.querySelector('#rqPhoto'); if(ph&&ph.files&&ph.files[0]) q.photo=await shrink(ph.files[0]).catch(()=>''); 
+        const j=await call({action:'myReq',req:q});
+        if(j&&j.ok){ FORM=''; await list(); paint(r('sent')); } else { sb.disabled=false; sb.textContent=r('send'); e.textContent=r((j&&j.error)||'NET'); }
+      }catch(_){ sb.disabled=false; sb.textContent=r('send'); e.textContent=r('NET'); } };
+  }
+  async function list(){ try{ const j=await call({action:'myReqs'}); ITEMS=j&&j.ok?j.items:(ITEMS||[]); }catch(_){ ITEMS=ITEMS||[]; } }
+  window.REQ={ mount(node){ el=node; paint(); if(!ITEMS) list().then(()=>paint()); } };
 })();
 </script>
 </body>
