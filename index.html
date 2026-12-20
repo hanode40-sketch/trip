@@ -2445,7 +2445,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
-          <td>${first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(r.by)+' · '+esc(String(r.at).slice(11,16)):''}</div></td></tr>`; }).join('');
+          <td>${first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(r.by)+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
       h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(t.trip)}">
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
