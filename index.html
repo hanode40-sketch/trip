@@ -1262,7 +1262,9 @@ function captInit(groups,D){
     nx:(a,b)=>`✅ وصلت ${a}<br><small>Arrived at ${a} · ${a} پہنچ گیا · يفتح موقع المحطة الجاية</small>`,
     end:a=>`🏁 وصلت ${a}<br><small>Arrived · پہنچ گیا</small>`};
   const esc2=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const dist=(name,la,ln)=>{ const c=(window.STOP_XY||{})[name]; if(!c||la==null) return ''; const R=6371e3,r=Math.PI/180,dl=(c[0]-la)*r,dn=(c[1]-ln)*r,a=Math.sin(dl/2)**2+Math.cos(la*r)*Math.cos(c[0]*r)*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(a))); };
+  // المسافة لأقرب نقطة للمحطة: بعض المحطات لها أكثر من موقع (مثل «Buraydah Airport» و«Buraydah Airport 2»)
+  const dist=(name,la,ln)=>{ const X=window.STOP_XY||{}, cs=[X[name],X[name+' 2'],X[name+' 3']].filter(Boolean); if(!cs.length||la==null) return ''; const R=6371e3,r=Math.PI/180;
+    return Math.min(...cs.map(c=>{ const dl=(c[0]-la)*r,dn=(c[1]-ln)*r,a=Math.sin(dl/2)**2+Math.cos(la*r)*Math.cos(c[0]*r)*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(a))); })); };
   let GERR='';                                      // سبب عدم توفر الموقع (مرفوض / غير متاح)
   const watch=()=>{ try{ if(!navigator.geolocation){ GERR='na'; return; } navigator.geolocation.watchPosition(p=>{ const was=!POS; POS={c:p.coords,t:Date.now()}; GERR=''; if(was) paint(); },
     e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); },{enableHighAccuracy:true,maximumAge:60000,timeout:20000}); }catch(_){ GERR='na'; } };
