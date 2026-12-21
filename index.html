@@ -1296,8 +1296,9 @@ function captInit(groups,D){
     if(kind!=='map'){ const sp=snap(g,i,ev); if(sp){ const gi=groups.indexOf(g), ge=[...box.children].filter(x=>!x.classList.contains('cpt-note'))[gi], rw=ge?[...ge.children].slice(2):[], an=rw[sp.m+1]&&rw[sp.m+1].querySelector('a[href]');
       ev=Object.assign(ev,{seq:sp.m,kind:'arr',station:g.stops[sp.m][0],dist:sp.d}); i=sp.m; kind='arr'; url=an?an.href:'';
       toast(`📍 أنت عند <b>${esc2(g.stops[sp.m][0])}</b> — تسجّل وصولك لها. المحطات اللي قبلها ما انضغطت (سكيب).<br><small>You are at ${esc2(g.stops[sp.m][0])} — checked in there. Earlier stops were not tapped (skipped).</small>`); } }
+    if(kind!=='map'&&reg(g.code,i)){ if(url) window.open(url,'_blank','noopener'); return; }   // ضغطة مكررة (دبل كليك): ما تتسجل مرتين
     if(kind!=='map'&&tooFast(g,i,ev)){ alert(FASTMSG); return; }
-    if(kind!=='map'){ EV.push({trip:g.code,seq:i,kind,at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); setTimeout(paint,UNDO_MS+1000); }
+    if(kind!=='map'){ EV.push({trip:g.code,seq:i,kind,at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); setTimeout(paint,0); setTimeout(paint,UNDO_MS+1000); }
     let ok=false; try{ ok=navigator.sendBeacon&&navigator.sendBeacon(api,new Blob([post(ev)],{type:'text/plain'})); }catch(_){}
     if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); setTimeout(flush,1500); }
     if(url) window.open(url,'_blank'); paint(); }
