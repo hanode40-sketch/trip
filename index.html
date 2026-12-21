@@ -2420,7 +2420,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function legState(it,t){ const S=legStops(t), R=S.map((s,i)=>OPS.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
     const today=$('bDate').value===iso(new Date()), nm=today?mins(nowHM()):null, t0=mins(t.t0);
     if(last&&(last.arr||last.skip)) return {k:'done',lbl:'✅ وصلت',R,S};
-    if(first&&(first.dep||first.skip)){ let d=null; S.forEach((st,i)=>{ const r=R[i]; if(!r||r.skip) return; if(r.arr&&st.arr) d=dMin(r.arr,st.arr); if(r.dep&&st.dep) d=dMin(r.dep,st.dep); });
+    if(first&&(first.dep||first.skip)){
+      // تعدّى وقت الوصول المجدول بساعة وما انسجل الوصول لآخر محطة → تنبيه (ما تبقى «جارية» طول الليل)
+      const t1=mins(t.t1), bd=$('bDate').value, td=iso(new Date());
+      if(t0!=null&&t1!=null&&bd<=td){ const dur=((t1-t0)%1440+1440)%1440, past=bd<td?(nm0=>nm0+1440*Math.round((new Date(td)-new Date(bd))/864e5))(mins(nowHM())):nm, over=past-t0-dur;
+        if(over>60) return {k:'late',noarr:1,lbl:'⚠️ ما انسجل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')',R,S,d:over}; }
+      let d=null; S.forEach((st,i)=>{ const r=R[i]; if(!r||r.skip) return; if(r.arr&&st.arr) d=dMin(r.arr,st.arr); if(r.dep&&st.dep) d=dMin(r.dep,st.dep); });
       return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d}:{k:'run',lbl:'🟢 جارية',R,S,d}; }
     if(today&&t0!=null&&nm!=null&&nm-t0>10) return {k:'late',lbl:'🔴 ما تسجّلت مغادرتها',R,S};   // بدون لفّ منتصف الليل: رحلة 13:00 ما تصير «متأخرة» الساعة 00:20
     return {k:'wait',lbl:'⏳ لم تبدأ',R,S}; }
@@ -2431,7 +2436,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const near=x=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-60; };
     const C={live:legs.filter(x=>x.s.k==='run'||x.s.k==='late'||(today&&x.s.k==='wait'&&near(x))).length,late:legs.filter(x=>x.s.k==='late').length,run:legs.filter(x=>x.s.k==='run').length,done:legs.filter(x=>x.s.k==='done').length,iss:OPS.issues.filter(i=>i.status==='مفتوح').length,all:legs.length};
     const F={live:x=>x.s.k==='run'||x.s.k==='late'||(today&&x.s.k==='wait'&&near(x)),late:x=>x.s.k==='late',run:x=>x.s.k==='run',done:x=>x.s.k==='done',iss:x=>OPS.issues.some(i=>i.trip===x.t.trip&&i.status==='مفتوح'),all:()=>true};
-    const L=legs.filter(F[OPS_F]||F.all).sort((a,b)=>((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    const L=legs.filter(F[OPS_F]||F.all).sort((a,b)=>(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));   // «ما انسجل الوصول» فوق
     const chip=(k,lbl)=>`<button class="bchip${OPS_F===k?' on':''}" data-opsf="${k}">${lbl} (${C[k]})</button>`;
     let h=`<div class="ops-top"><div class="bchips" style="margin:0">${chip('live','📡 الجارية والقريبة')}${chip('late','🔴 متأخرة')}${chip('run','🟢 جارية')}${chip('done','✅ وصلت')}${chip('iss','⚠️ أعطال مفتوحة')}${chip('all','الكل')}</div>
       <span class="bnote" style="margin:0">التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
