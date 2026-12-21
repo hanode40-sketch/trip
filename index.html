@@ -2162,8 +2162,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bWrap').style.display='';
   // غرفة العمليات مخفية — قيد البناء: تظهر للمدير بس، وبعد فتح الصفحة مرة بـ ?ops=1 (يتذكرها المتصفح). ?ops=0 يخفيها
   const OPS_PREVIEW=(()=>{ const isM=auth.role==='مدير'||auth.role==='مدير تنفيذي'; let f=''; try{ const q=new URLSearchParams(location.search).get('ops');
-      if(q==='1') localStorage.setItem('nwOpsPreview','1'); if(q==='0') localStorage.removeItem('nwOpsPreview'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
-    return isM&&f==='1'; })();
+      if(q==='1') localStorage.removeItem('nwOpsPreview'); if(q==='0') localStorage.setItem('nwOpsPreview','0'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
+    return isM&&f!=='0'; })();   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
   if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ غرفة العمليات (تجريبي)'; } }
   else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
   tab((()=>{ const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());
