@@ -80,7 +80,7 @@ if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://
 <script>
 /* ---- فتح واتساب موحّد: الكمبيوتر = التطبيق مباشرة أو واتساب ويب (بدون صفحة api.whatsapp.com)، الجوال = الرابط العادي ---- */
 window.NW_MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-window.waHowGet=function(){ if(NW_MOBILE) return 'wa'; var v=''; try{ v=localStorage.getItem('nwWaHow')||''; }catch(e){} return v==='web'?'web':'app'; };
+window.waHowGet=function(){ if(NW_MOBILE) return 'wa'; var v=''; try{ v=localStorage.getItem('nwWaHow')||''; }catch(e){} return v==='app'?'app':'web'; };   // الافتراضي واتساب ويب (يشتغل على أي جهاز) — التطبيق لمن يختاره
 window.waHowSet=function(v){ try{ localStorage.setItem('nwWaHow',v); }catch(e){} };
 window.waLink=function(num,text,how){ how=how||waHowGet(); var d=String(num||'').replace(/\D/g,''), t=text?encodeURIComponent(text):'';
   /* رقم سعودي محلي (05xxxxxxxx أو 5xxxxxxxx) → نضيف 966 — وإلا واتساب يقول «الرقم غير موجود» */
