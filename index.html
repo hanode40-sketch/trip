@@ -2432,11 +2432,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const dTag=d=>d==null?'':d<=0?`<span class="ops-ok">${d<0?'مبكر '+(-d)+' د':'في الوقت'}</span>`:`<span class="${d>10?'ops-bad':'ops-warn'}">متأخر ${d} د</span>`;
   /* المغادرة قبل الموعد (مخالفة): للمغادرة الفعلية المسجّلة، أو تُستنتج من وصول المحطة اللي بعدها − زمن الطريق المجدول
      (يعني لو وصل المحطة الجاية أبكر من الممكن، أكيد غادر قبل موعده). المسجّلة: مسموح دقيقتين · المستنتجة: أكثر من 10 د (سرعة الطريق تختلف). */
-  const depTag=d=>d==null?'':d< -2?`<span class="ops-bad">⚠️ غادر قبل الموعد ${-d} د</span>`:dTag(d);
+  /* حالة المغادرة: Early = قبل الموعد بأكثر من 59 ثانية · On-time = من 59 ث قبل لين أقل من 21 د تأخير · Delayed = 21 د فأكثر (الأوقات بالدقيقة) */
+  const depTag=d=>{ if(d==null) return ''; const pill=(c,bg,t)=>`<span style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:12px;color:${c}"><span style="width:9px;height:9px;border-radius:50%;background:${bg}"></span>${t}</span>`;
+    return d<0?pill('#B45309','#F5B82E','Early · مبكر '+(-d)+' د'):d<21?pill('#15803D','#3DD68C','On-time'+(d>0?' · متأخر '+d+' د':'')):pill('#DC2626','#F2555A','Delayed · متأخر '+d+' د'); };
   function opsEarly(S,R){ const out={};
     S.forEach((st,i)=>{ if(i===S.length-1||!st.dep) return; const r=R[i]||{}; if(r.skip) return;
       const est=/مغادرة تقديرية/.test(r.note||'');
-      if(r.dep&&!est){ const d=dMin(r.dep,st.dep); if(d!=null&&d< -2) out[i]={min:-d,real:1}; return; }
+      if(r.dep&&!est){ const d=dMin(r.dep,st.dep); if(d!=null&&d<0) out[i]={min:-d,real:1}; return; }
       for(let j=i+1;j<S.length;j++){ const q=R[j]||{}; if(q.skip) continue; if(!q.arr||!S[j].arr) return;
         const tr=dMin(S[j].arr,st.dep); if(tr==null||tr<0) return; const imp=mins(q.arr)-tr, sd=mins(st.dep); let e=sd-imp; if(e<-720) e+=1440; if(e>720) e-=1440;
         if(e>10) out[i]={min:e,real:0,at:String(Math.floor(((imp%1440)+1440)%1440/60)).padStart(2,'0')+':'+String((((imp%1440)+1440)%1440)%60).padStart(2,'0')}; return; } });
@@ -2529,14 +2531,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
       ${tile(need.length,'🔴 يحتاج إجراء',need.length?'#fee2e2':'#f1f5f9',need.length?'#b91c1c':'#475569')}${tile(capOpen,'🚨 بلاغات كباتن',capOpen?'#fef3c7':'#f1f5f9',capOpen?'#92400e':'#475569')}
       ${tile(run.length,'🟢 جارية تمام','#dcfce7','#166534')}${tile(upc.length,'⏳ قادمة خلال ساعتين','#f1f5f9','#334155')}</div>`;
     const lastEv=x=>{ let li=-1; x.s.R.forEach((r,i)=>{ if(r&&(r.arr||r.dep)) li=i; }); if(li<0) return ''; const r=x.s.R[li], st=x.s.S[li].st;
-      return r.dep?`غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b>`:`وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
+      return r.dep?`غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b> ${x.s.S[li].dep?depTag(dMin(r.dep,x.s.S[li].dep)):''}`:`وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
     const prog=x=>{ const n=x.s.S.length, d=x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length; return d+' من '+n+' محطات'; };
     const actBtn=x=>{ if(!opsCanW()) return ''; const nx=opsNext(x.t,x.s); if(!nx) return ''; const a=`data-trip="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}"`;
       const lbl=nx.kind==='dep'?'🚌 غادرت الآن':nx.kind==='arr'?(nx.i===x.s.S.length-1?'📍 وصلت (الأخيرة)':'📍 وصلت الآن'):'🏁 دخلت الكراج';
       return `<button class="bbtn sm" data-qact="${nx.kind}" data-i="${nx.i??''}" ${a} style="white-space:nowrap">${lbl}</button>`; };
     const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>drvCtc(iq,1)).join(' + ');
       const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
-        :mode==='run'?`${lastEv(x)||'🟢 جارية'} ${x.s.d!=null?dTag(x.s.d):''}`:mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
+        :mode==='run'?(()=>{ const le=lastEv(x); return `${le||'🟢 جارية'} ${x.s.d!=null&&!/Early|On-time|Delayed/.test(le)?dTag(x.s.d):''}`; })():mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
       const ne=ear(x), what2=what+(ne?` · <span class="ops-bad">⚠️ مخالفة مغادرة في ${ne} محطة</span>`:'');
       return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)">
         <div data-opsopen="${esc(x.t.trip)}" style="display:grid;grid-template-columns:minmax(90px,110px) minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;cursor:pointer">
