@@ -2485,6 +2485,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <a class="bbtn sm" ${wa} style="text-decoration:none">💬 واتساب</a></span>`; }
   /* طريقة فتح واتساب من غرفة العمليات (الكمبيوتر): تطبيق واتساب أو واتساب ويب — نفس إعداد لوحة الإرسال */
   const waHowSel=()=>NW_MOBILE?'':`<span class="bnote" style="margin:0;display:inline-flex;gap:4px;align-items:center">💬 واتساب: <button class="bchip${waHowGet()==='app'?' on':''}" data-wahow="app">التطبيق</button><button class="bchip${waHowGet()==='web'?' on':''}" data-wahow="web">ويب</button></span>`;
+  // بلاغ كابتن ← فتح كارت الرحلة والنزول له (لو مخفية بالفلتر أو قسم مطوي نفتحها)
+  $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgo]'); if(!g) return; const k=g.dataset.capgo;
+    const find=()=>document.querySelector(`[data-opsopen="${CSS.escape(k)}"]`)||document.querySelector(`tr[data-ops="${CSS.escape(k)}"]`);
+    OPS_OPEN.add(k); Object.keys(OPS_SEC).forEach(x=>OPS_SEC[x]=true); drawOps(); let el=find();
+    if(!el&&$('bQ').value){ $('bQ').value=''; $('bQ').dispatchEvent(new Event('input',{bubbles:true})); drawOps(); el=find(); }
+    if(!el){ alert('الرحلة '+k+' مو موجودة في رحلات هذا اليوم — غيّر التاريخ أو الكراج.'); return; }
+    const box=el.closest('[data-opsopen]')||el.closest('table')||el; window.scrollBy({top:box.getBoundingClientRect().top-100,behavior:'smooth'});
+    box.style.transition='box-shadow .3s'; box.style.boxShadow='0 0 0 3px #f59e0b'; setTimeout(()=>{ box.style.boxShadow=''; },2500); });
   $('bList').addEventListener('click',e=>{ const w=e.target.closest('[data-wahow]'); if(w){ waHowSet(w.dataset.wahow); drawOps(); } });
   function capIssuesHtml(legs){
     const L=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c), done=OPS.issues.find(i=>i.id===id), lg=legs.find(x=>x.t.trip===c.trip);
@@ -2497,7 +2505,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
     const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>drvCtc(iq)).join(''):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
-        <div><b dir="ltr">${esc(c.at)}</b> · <b>${esc(c.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(c.duty||'')}</span> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
+        <div><button type="button" data-capgo="${esc(c.trip)}" title="فتح الرحلة" style="font:inherit;font-weight:800;cursor:pointer;padding:3px 10px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit"><span dir="ltr">${esc(c.at)}</span> · ${esc(c.trip)} <span style="font-weight:500;opacity:.8">· واجب ${esc(c.duty||'')}</span> ↗</button> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
           ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
         ${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">✓ تم التعامل</button>`:''}</div>`; };
     return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
