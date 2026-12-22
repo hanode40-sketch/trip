@@ -66,3 +66,38 @@ NWI18N.add({}, [[/^⛔ سكيب — بعيد (.+) كم$/, '⛔ Skipped — $1 km
 NWI18N.add({}, [[/^⚠️ قبل الموعد بـ(\d+) د — تأكد من أفاقي قبل الاعتماد$/, '⚠️ $1 min before schedule — check Afaqi before approving'], [/^🚨 بلاغ الكابتن$/, '🚨 Captain report'], [/^📍 موقعه$/, '📍 location']]);
 NWI18N.add({}, [[/^📍 كان عند (.+)$/, '📍 was at $1']]);
 NWI18N.add({}, [[/^⚠️ لم يتم تسجيل الوصول — المجدول (\S+) \(فات (\d+) (س|د)\)$/, (m, t, n, u) => '⚠️ Arrival not recorded — scheduled ' + t + ' (' + n + (u === 'س' ? ' h' : ' min') + ' ago)']]);
+/* غرفة العمليات: العرض المختصر، بلاغات الكباتن، الواتساب، حالات المغادرة وزر «غادرت» */
+(function () {
+  const ISS = { 'طريق مقفول': 'Road closed', 'عطل في الحافلة': 'Bus breakdown', 'حادث': 'Accident', 'زحمة / تأخير': 'Traffic / delay', 'مشكلة راكب': 'Passenger issue', 'مشكلة ثانية': 'Other issue' };
+  const iss = t => ISS[t] || t;
+  NWI18N.add(Object.assign({
+    'أمس': 'Yesterday', '💬 واتساب:': '💬 WhatsApp:', '💬 واتساب': '💬 WhatsApp', 'التطبيق': 'App', 'ويب': 'Web',
+    '☰ العرض الكامل': '☰ Full view', '▦ العرض المختصر': '▦ Compact view', 'عرض': 'Show', 'إخفاء': 'Hide',
+    '🚨 بلاغات الكباتن — كلها تم التعامل معها': '🚨 Captain reports — all handled', '✓ تم التعامل': '✓ Handled',
+    '🔴 يحتاج إجراء': '🔴 Needs action', '🚨 بلاغات كباتن': '🚨 Captain reports', '🟢 جارية تمام': '🟢 Running OK', '⏳ قادمة خلال ساعتين': '⏳ Next 2 hours',
+    '📍 وصلت (الأخيرة)': '📍 Arrived (last)', '📍 وصلت الآن': '📍 Arrived now', '🚌 غادرت الآن': '🚌 Departed now', '🏁 دخلت الكراج': '🏁 Entered depot',
+    '🟢 جارية': '🟢 Running', 'غادرت': 'Departed', 'وصلت': 'Arrived', '📍 موقعه': '📍 location',
+    '⚠️ ما ضغط «غادرت» — المغادرة تقديرية': '⚠️ Did not tap «Departed» — departure is estimated',
+    '⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)': '⚠️ Left before tapping «Departed» (tapped away from the stop)',
+    '✖ إلغاء الرحلة': '✖ Cancel trip', '⛔ الرحلة ملغاة': '⛔ Trip cancelled', '↩ تراجع': '↩ Undo'
+  }, ISS), [
+    [/^✅ ما فيه (?:رحلات|trips) تحتاج إجراء الحين$/, '✅ No trips need action now'],
+    [/^🚨 بلاغات الكباتن — (\d+) بانتظار التعامل$/, '🚨 Captain reports — $1 awaiting action'],
+    [/^(عرض|إخفاء) المنتهية \((\d+)\)$/, (m, a, n) => (a === 'عرض' ? 'Show' : 'Hide') + ' handled (' + n + ')'],
+    [/^🔴 يحتاج إجراء \((\d+)\)$/, '🔴 Needs action ($1)'], [/^🟢 جارية تمام \((\d+)\)$/, '🟢 Running OK ($1)'],
+    [/^⏳ قادمة خلال ساعتين \((\d+)\)$/, '⏳ Next 2 hours ($1)'], [/^✅ وصلت \((\d+)\)$/, '✅ Arrived ($1)'],
+    [/^⚪ ما انسجلت مغادرتها \(فات أكثر من ساعة\) \((\d+)\)$/, '⚪ Departure not recorded (over 1 h ago) ($1)'],
+    [/^⚠️ مخالفة (?:مغادرة|Dep|Departure) في (\d+) محطة$/, '⚠️ Departure violation at $1 stop(s)'],
+    [/^(\d+) (?:من|of) (\d+) محطات$/, '$1 of $2 stops'],
+    [/^غادر ([A-Za-z0-9].*)$/, 'Departed $1'], [/^وصل ([A-Za-z0-9].*)$/, 'Arrived $1'],
+    [/^Early · مبكر (\d+) د$/, 'Early · $1 min early'], [/^(On-time|Delayed) · متأخر (\d+) د$/, '$1 · $2 min late'],
+    [/^مبكر (\d+) د$/, '$1 min early'], [/^متأخر (\d+) د$/, '$1 min late'], [/^في الوقت$/, 'On time'],
+    [/^·\s*سجّل (\d+) محطة بالطريق(\s*·)?$/, (m, n, d) => '· checked in at ' + n + ' stops on the way' + (d ? ' ·' : '')],
+    [/^:\s*(.+?)\s*·$/, (m, t) => ': ' + iss(t) + ' ·'], [/^بلاغ: (.+)$/, (m, t) => 'Report: ' + iss(t)],
+    [/^الكابتن \(تلقائي\)(.*)$/, 'Captain (auto)$1'],
+    [/^≈ (?:المغادرة|Departure) تقديرية \((?:الوصول|Arrival) \+ مدة الوقوف\)$/, '≈ Estimated departure (arrival + dwell time)'],
+    [/^⚠️ غالباً غادر قبل الموعد ~(\d+) د$/, '⚠️ Likely left early ~$1 min'],
+    [/^حسب وصوله للمحطة اللي بعدها \(غادر تقريباً (.+)\)$/, 'based on arrival at the next stop (left ≈ $1)'],
+    [/^واجب (.+)$/, 'Duty $1'], [/^✓ تم التعامل —(.*)$/, '✓ Handled —$1']
+  ]);
+})();
