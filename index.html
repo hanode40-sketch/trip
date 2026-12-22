@@ -1259,7 +1259,7 @@ function captInit(groups,D){
   const T={done:'✓',
     safe:'⚠️ اضغط الأزرار والحافلة واقفة — لا تستخدم الجوال وأنت تسوق · Use only when the bus is stopped · گاڑی چلاتے وقت فون استعمال نہ کریں',
     go:(a,b)=>`🚌 بدأت من ${a}<br><small>Start at ${a} · ${a} سے سفر شروع · يفتح موقع المحطة الجاية</small>`,
-    nx:(a,b)=>`✅ وصلت ${a}<br><small>Arrived at ${a} · ${a} پہنچ گیا · يفتح موقع المحطة الجاية</small>`,
+    nx:(a,b)=>`📍 وصلت ${a}<br><small>Arrived at ${a} · ${a} پہنچ گیا · يفتح موقع المحطة الجاية</small>`,
     end:a=>`🏁 وصلت ${a}<br><small>Arrived · پہنچ گیا</small>`};
   const esc2=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // المسافة لأقرب نقطة للمحطة: بعض المحطات لها أكثر من موقع (مثل «Buraydah Airport» و«Buraydah Airport 2»)
@@ -1310,6 +1310,11 @@ function captInit(groups,D){
     EV.push({trip:g.code,seq:i,kind:'arr',at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); paint(); setTimeout(paint,UNDO_MS+1000);
     if(isSkip({d:ev.dist})) setTimeout(()=>alert('⛔ أنت بعيد عن المحطة ('+km(ev.dist)+') — تم تسجيلها «سكيب».\nYou are far from the stop — recorded as SKIPPED.'),300);
     if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); } }
+  async function recDep(g,i,btn){ btn.disabled=true; btn.textContent='⏳ ...';
+    if(!pos()) await new Promise(r=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; r(); },()=>r(),{enableHighAccuracy:true,timeout:8000,maximumAge:60000}); }catch(_){ r(); } });
+    const ev=mk(g,i,'dep'); EV.push({trip:g.code,seq:i,kind:'dep',at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); paint();
+    if(isSkip({d:ev.dist})) setTimeout(()=>alert('⚠️ أنت بعيد عن المحطة ('+km(ev.dist)+') — اضغط «غادرت» لحظة تحركك من المحطة نفسها.\nYou are far from the stop — tap «Departed» at the stop when you move.'),300);
+    if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); } }
   const BTN='display:block;width:100%;font:inherit;font-size:16px;font-weight:700;line-height:1.4;padding:12px;border:0;border-radius:12px;color:#fff;text-align:center;text-decoration:none;cursor:pointer';
   function paint(){
     const gEls=[...box.children].filter(x=>!x.classList.contains('cpt-note')); let active=false;
@@ -1320,10 +1325,13 @@ function captInit(groups,D){
       rows.forEach((row,i)=>{ let b=row.querySelector('.cpt-b'); if(!b){ b=document.createElement('div'); b.className='cpt-b'; b.style.cssText='width:100%;margin-top:8px'; row.style.flexWrap='wrap'; row.appendChild(b); }
         const a=row.querySelector('a[href]'), aN=rows[i+1]?rows[i+1].querySelector('a[href]'):null, ev=EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'));
         let html='';
-        if(ev) html=`${isSkip(ev)?`<span style="color:#b91c1c;font-weight:700;font-size:13px">⛔ سكيب · SKIPPED ${esc2(ev.at)} — بعيد ${km(+ev.d)}</span>`:`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2(ev.at)}</span>`}${i===k&&gi===lastG&&ev.ts&&Date.now()-ev.ts<UNDO_MS&&!isNear(ev)&&!UND.has(g.code+'|'+i)?` <button type="button" class="cpt-undo" style="font:inherit;font-size:12px;margin-inline-start:8px;padding:4px 10px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#b91c1c">↺ ضغطت بالغلط · Undo · غلطی سے دبایا</button>`:''}`;
-        // وصل محطة بالطريق قبل موعد مغادرتها: ينتظر لين المغادرة المجدولة (المغادرة قبل الموعد مخالفة)
-        if(ev&&i===k&&i>0&&i<last&&!isSkip(ev)){ const dm=mm((g.stops[i]||[])[2]); if(dm!=null){ const n0=new Date(), nm0=n0.getHours()*60+n0.getMinutes(), w=(dm-nm0+1440)%1440;
-          if(w>0&&w<=180){ const t=esc2(g.stops[i][2]); html+=`<div style="margin-top:6px;background:#FEF3C7;color:#78350F;border:2px solid #F59E0B;border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.6">⏳ <b>المغادرة من هنا الساعة <span dir="ltr">${t}</span> — لا تغادر قبلها</b> (باقي ${w} د)<br><small>Departure at ${t} — do not leave earlier · ${t} سے پہلے روانہ نہ ہوں · ${t} से पहले न निकलें</small></div>`; } } }
+        if(ev) html=`${isSkip(ev)?`<span style="color:#b91c1c;font-weight:700;font-size:13px">⛔ سكيب · SKIPPED ${esc2(ev.at)} — بعيد ${km(+ev.d)}</span>`:`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${i===0?'بدأت · Started':'وصلت · Arrived'} <span dir="ltr">${esc2(ev.at)}</span></span>`}${i===k&&gi===lastG&&!(i>0&&has(g.code,i,'dep'))&&ev.ts&&Date.now()-ev.ts<UNDO_MS&&!isNear(ev)&&!UND.has(g.code+'|'+i)?` <button type="button" class="cpt-undo" style="font:inherit;font-size:12px;margin-inline-start:8px;padding:4px 10px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#b91c1c">↺ ضغطت بالغلط · Undo · غلطی سے دبایا</button>`:''}`;
+        // محطة بالطريق: بعد «وصلت» يطلع زر «غادرت» (برتقالي) — ما يتفعّل إلا بعد موعد المغادرة المجدول (المغادرة قبل الموعد مخالفة)
+        if(ev&&i===k&&i>0&&i<last&&!isSkip(ev)){ const dv=EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind==='dep');
+          if(dv) html+=`<div style="margin-top:6px;color:#C2410C;font-weight:800;font-size:14px">🚌 غادرت · Departed <span dir="ltr">${esc2(dv.at)}</span></div>`;
+          else { const dm=mm((g.stops[i]||[])[2]), n0=new Date(), nm0=n0.getHours()*60+n0.getMinutes(), w=dm==null?0:(dm-nm0+1440)%1440, t=dm==null?'':esc2(g.stops[i][2]);
+            if(w>0&&w<=180) html+=`<div style="${BTN};margin-top:8px;background:#FED7AA;color:#7C2D12;border:2px dashed #EA580C;cursor:default">⏳ زر <b>«غادرت»</b> يتفعّل الساعة <b dir="ltr">${t}</b> — لا تغادر قبلها (باقي ${w} د)<br><small>Departure button opens at ${t} — do not leave earlier · ${t} سے پہلے روانہ نہ ہوں</small></div>`;
+            else html+=`<button type="button" class="cpt-dep" style="${BTN};margin-top:8px;background:#EA580C">🚌 غادرت ${esc2(g.stops[i][0])}<br><small>Departed from ${esc2(g.stops[i][0])} · ${esc2(g.stops[i][0])} سے روانہ · اضغطه لحظة تحركك</small></button>`; } }
         const oa=j===0?openAt(g):null, early=oa!=null&&Date.now()<oa, gps=!!pos(), slot=mine&&((i===j&&aN)||(i===last&&j===last));
         if(slot&&early) html+=`<div style="${BTN};background:#475569;cursor:default">⏳ زر بداية الرحلة يتفعّل ${dayAr(oa)} الساعة <b dir="ltr">${hm2(oa)}</b><br><small>Start button opens ${dayEn(oa)} at ${hm2(oa)} · ${dayEn(oa)} ${hm2(oa)} بجے کھلے گا</small></div>`;
         else if(slot&&!gps) html+=`<button type="button" class="cpt-gps" style="${BTN};background:#b45309">${GPSMSG[GERR==='denied'?'denied':'na']}</button>`;
@@ -1332,6 +1340,7 @@ function captInit(groups,D){
         b.innerHTML=html; b.style.display=html?'':'none';
         const go=b.querySelector('.cpt-go'); if(go) go.onclick=()=>recOpen(g,j,j===0?'dep':'arr',aN.href);
         const en=b.querySelector('.cpt-end'); if(en) en.onclick=()=>recEnd(g,last,en);
+        const dpb=b.querySelector('.cpt-dep'); if(dpb) dpb.onclick=()=>recDep(g,i,dpb);
         const gb=b.querySelector('.cpt-gps'); if(gb) gb.onclick=()=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; GERR=''; paint(); },
             e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); if(GERR==='denied') alert('الموقع مرفوض للمتصفح — افتح إعدادات الجوال واسمح بالموقع للمتصفح (Chrome / Safari) ثم ارجع للرابط.\nLocation is blocked for the browser — allow it in phone settings, then reopen the link.'); },{enableHighAccuracy:true,timeout:10000,maximumAge:60000}); }catch(_){} };
         const un=b.querySelector('.cpt-undo'); if(un) un.onclick=()=>{ if(!confirm('تلغي تسجيل «'+g.stops[i][0]+'»؟ بعدها اضغط الزر وأنت في موقع المحطة الصحيح.\nCancel this check-in? Then tap again at the correct stop location.')) return;
