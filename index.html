@@ -2165,10 +2165,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // غرفة العمليات مخفية — قيد البناء: تظهر للمدير بس، وبعد فتح الصفحة مرة بـ ?ops=1 (يتذكرها المتصفح). ?ops=0 يخفيها
   const OPS_PREVIEW=(()=>{ const isM=auth.role==='مدير'||auth.role==='مدير تنفيذي'; let f=''; try{ const q=new URLSearchParams(location.search).get('ops');
       if(q==='1') localStorage.removeItem('nwOpsPreview'); if(q==='0') localStorage.setItem('nwOpsPreview','0'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
-    return isM&&f!=='0'; })();   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
+    return (isM&&f!=='0')||auth.role==='غرفة العمليات'; })();   // حساب غرفة العمليات (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
   if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ غرفة العمليات (تجريبي)'; } }
   else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
-  tab((()=>{ const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());
+  tab((()=>{ if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على غرفة العمليات
 
   /* ---------- الجدول ---------- */
   /* نسختين: الجدول الحالي + السابق. أي تاريخ قبل بداية الجدول الحالي يقرأ السابق */
