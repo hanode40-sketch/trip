@@ -2534,12 +2534,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const ago=x=>{ const t0=mins(x.t.t0); if(t0==null||!today) return 0; let d=nm-t0; if(d<-720) d+=1440; return d; };
     const oldNoDep=x=>x.s.k==='late'&&!started(x)&&(!today||ago(x)>60);
     const ear=x=>Object.keys(opsEarly(x.s.S,x.s.R)).length;   // محطات غادر منها قبل الموعد
-    const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)||(x.s.k==='run'&&ear(x))), needS=new Set(need);
+    const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c))).map(c=>c.trip));   // رحلة فيها بلاغ كابتن مفتوح = تحتاج إجراء (حتى لو لسا ما بدأت)
+    const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)||(x.s.k==='run'&&ear(x))||capTrips.has(x.t.trip)), needS=new Set(need);
     const stale=legs.filter(x=>oldNoDep(x)&&!needS.has(x));
     const run=legs.filter(x=>x.s.k==='run'&&!needS.has(x));
-    const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })()));
+    const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||OPS_OPEN.has(x.t.trip)||(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })()));
     const done=legs.filter(x=>x.s.k==='done'&&!needS.has(x));
-    need.sort((a,b)=>(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    need.sort((a,b)=>(capTrips.has(b.t.trip)?1:0)-(capTrips.has(a.t.trip)?1:0)||(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     [run,upc,done,stale].forEach(L=>L.sort((a,b)=>(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     const tile=(n,lbl,bg,fg)=>`<div style="background:${bg};border-radius:10px;padding:10px 14px"><div style="font-size:15px;font-weight:800;color:${fg}">${lbl}</div><div style="font-size:30px;font-weight:900;color:${fg}">${n}</div></div>`;
     let h=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0 12px">
@@ -2552,7 +2553,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const lbl=nx.kind==='dep'?'🚌 غادرت الآن':nx.kind==='arr'?(nx.i===x.s.S.length-1?'📍 وصلت (الأخيرة)':'📍 وصلت الآن'):'🏁 دخلت الكراج';
       return `<button class="bbtn sm" data-qact="${nx.kind}" data-i="${nx.i??''}" ${a} style="white-space:nowrap">${lbl}</button>`; };
     const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>drvCtc(iq,1)).join(' + ');
-      const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
+      const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${capTrips.has(x.t.trip)?' · <span class="ops-bad">🚨 بلاغ كابتن</span>':''}${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
         :mode==='run'?(()=>{ const le=lastEv(x); return `${le||'🟢 جارية'} ${x.s.d!=null&&!/Early|On-time|Delayed/.test(le)?dTag(x.s.d):''}`; })():mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
       const ne=ear(x), what2=what+(ne?` · <span class="ops-bad">⚠️ مخالفة مغادرة في ${ne} محطة</span>`:'');
       return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)">
