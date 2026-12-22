@@ -1321,6 +1321,7 @@ function captInit(groups,D){
     if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); } }
   const BTN='display:block;width:100%;font:inherit;font-size:16px;font-weight:700;line-height:1.4;padding:12px;border:0;border-radius:12px;color:#fff;text-align:center;text-decoration:none;cursor:pointer';
   function paint(){
+    try{ window.__updIss&&window.__updIss(); }catch(_){}
     const gEls=[...box.children].filter(x=>!x.classList.contains('cpt-note')); let active=false;
     let lastG=-1; groups.forEach((g,gi)=>{ if(g.stops&&g.stops.some((_,i)=>reg(g.code,i))) lastG=gi; });   // التراجع بس في آخر رحلة فيها تسجيل
     groups.forEach((g,gi)=>{ const ge=gEls[gi]; if(!ge||!g.stops) return; const rows=[...ge.children].slice(2), n=g.stops.length, last=n-1;
@@ -1379,7 +1380,14 @@ function captInit(groups,D){
   const OPSC=window.__tcOps, opsWa=()=>{ const t=`كابتن ${(D.p1&&D.p1.name)||''} — رحلة ${(groups[0]||{}).code||''} · واجب ${D.code||''}:\n`; return 'https://wa.me/'+OPSC.wa+'?text='+encodeURIComponent(t); };
   const opsBtns=()=>OPSC?`<div style="display:flex;gap:8px;margin-top:8px">${OPSC.call?`<a href="tel:${OPSC.call}" style="${BTN};flex:1;background:#0f766e">📞 اتصل بغرفة العمليات<br><small>Call operations room</small><br><span dir="ltr" style="font-size:15px">${OPSC.call.replace(/^(800)(\d{3})(\d+)$/,'$1 $2 $3')}</span></a>`:''}${OPSC.wa?`<a href="${opsWa()}" target="_blank" rel="noopener" style="${BTN};flex:1;background:#16a34a">💬 واتساب غرفة العمليات<br><small>WhatsApp operations room</small></a>`:''}</div><div style="font-size:12px;color:#64748b;text-align:center;margin-top:4px">🚫 اتصل والحافلة واقفة · Call only when the bus is stopped · بس رکی ہو تب کال کریں</div>`:'';
   if(OPSC){ const oc=document.createElement('div'); oc.innerHTML=opsBtns(); ib.appendChild(oc); }
-  ib.querySelector('button').onclick=()=>{
+  // «عندي مشكلة» يتفعّل مع بداية الرحلة (لما ينفتح زر «بدأت» أو يسجّل البداية) — يمنع البلاغات قبل الرحلة بالغلط
+  const issBtn=ib.querySelector('button'), issHtml=issBtn.innerHTML;
+  const issOpen=()=>{ const g0=groups[0]; if(!g0) return true; if(groups.some(g=>g.stops&&reg(g.code,0))) return true; const oa=openAt(g0); return oa==null||Date.now()>=oa; };
+  const updIss=()=>{ const ok=issOpen(); issBtn.disabled=!ok; issBtn.style.opacity=ok?'1':'.75'; issBtn.style.cursor=ok?'pointer':'default';
+    issBtn.style.background=ok?'#b45309':'#64748b'; const oa=groups[0]&&openAt(groups[0]);
+    issBtn.innerHTML=ok?issHtml:`⏳ «عندي مشكلة» يتفعّل مع بداية الرحلة${oa?` — ${dayAr(oa)} <b dir="ltr">${hm2(oa)}</b>`:''}<br><small>Problem button opens when the trip starts${oa?' · '+hm2(oa):''}</small>`; };
+  updIss(); setInterval(updIss,60e3); window.__updIss=updIss;
+  ib.querySelector('button').onclick=()=>{ if(!issOpen()) return;
     const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding:12px';
     m.innerHTML=`<div style="background:#fff;color:#0f172a;border-radius:16px;padding:16px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:8px">
       <div style="font-weight:700;font-size:17px">⚠️ إيش المشكلة؟ <small style="font-weight:400">· What is the problem?</small></div>
