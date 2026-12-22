@@ -155,11 +155,11 @@ window.waAnchor=function(a,num){ var how=waHowGet(); a.href=waLink(num,'',how); 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
     <div>
       <label id="label-arrival" style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px">وقت الحضور للمكتب (استلام الحافلة)</label>
-      <input id="arrival-time-input" type="time" style="width:100%;box-sizing:border-box"/>
+      <input id="arrival-time-input" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" style="width:100%;box-sizing:border-box"/>
     </div>
     <div>
       <label id="label-departure" style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px">وقت المغادرة</label>
-      <input id="departure-time-input" type="time" style="width:100%;box-sizing:border-box"/>
+      <input id="departure-time-input" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" style="width:100%;box-sizing:border-box"/>
     </div>
   </div>
   <p id="time-auto-note" style="font-size:11px;color:var(--text-success);margin:8px 0 0;display:none"></p>
@@ -1990,7 +1990,7 @@ function captInit(groups,D){
   .xform input,.xform select,.xform textarea{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1px solid var(--nw-line,#d6dee9);background:var(--nw-card,#fff);color:var(--nw-ink,#0f1e3d);font:inherit;font-size:14px;font-weight:600;min-height:42px}
   .xform input:focus,.xform select:focus{outline:2px solid #3b82f6;outline-offset:0;border-color:transparent}
   html[data-theme="dark"] .xform input,html[data-theme="dark"] .xform select,html[data-theme="dark"] .xform textarea{background:#0f1626;color-scheme:dark}
-  .xform input[type=time]{direction:ltr;text-align:right}
+  .xform input.t24{direction:ltr;text-align:right}
   @media (max-width:560px){ .xform{grid-template-columns:1fr} }
   .bmod textarea{width:100%;box-sizing:border-box;min-height:240px;font:inherit;font-size:13px}
 
@@ -2537,8 +2537,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       let inBus=0; const rows=s.S.map((st,i)=>{ const r=s.R[i]||{}, on=+r.on||0, off=+r.off||0; if(!r.skip) inBus+=on-off; const dis=opsCanW()?'':' disabled', first=i===0, last=i===s.S.length-1;
         return `<tr class="${r.skip?'ops-skip':''}" data-ops="${esc(t.trip)}" data-seq="${i}" data-st="${esc(st.st)}" data-duty="${esc(it.duty)}">
           <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
-          <td>${first?'—':`<div class="ops-tm"><input type="time" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
-          <td>${last?'—':`<div class="ops-tm"><input type="time" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${r.dep&&st.dep?dTag(dMin(r.dep,st.dep)):''}`}</td>
+          <td>${first?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
+          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${r.dep&&st.dep?dTag(dMin(r.dep,st.dep)):''}`}</td>
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
@@ -2563,7 +2563,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function opsTripForm(it,t,s){
     const r=OPS.trips[t.trip]||{}, dis=opsCanW()?'':' disabled', late=s.k==='late'||(s.R.some(x=>x&&(x.arr||x.dep))&&s.lbl&&/متأخر/.test(s.lbl));
     const yn=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><select data-tf="${f}"${dis}><option value=""></option><option value="YES"${r[f]==='YES'?' selected':''}>YES</option><option value="NO"${r[f]==='NO'?' selected':''}>NO</option></select></label>`;
-    const tm=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><input type="time" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
+    const tm=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
     const nu=(f,lbl)=>`<label class="ops-f"><span>${lbl}</span><input type="number" min="0" max="999" inputmode="numeric" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
     const tx=(f,lbl,w)=>`<label class="ops-f"${w?' style="grid-column:1/-1"':''}><span>${lbl}</span><input type="text" data-tf="${f}" value="${esc(r[f]||'')}"${dis}></label>`;
     const rs=OPS_REASONS.includes(r.reason)||!r.reason?OPS_REASONS:[r.reason].concat(OPS_REASONS);
@@ -3719,8 +3719,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <label>رقم الحافلة / اللوحة<span class="spw"><input id="spB" inputmode="numeric" autocomplete="off" value="${esc(ed?ed.bus:'')}" data-plate="${esc(ed?ed.plate:'')}" placeholder="اضغط للقائمة أو ابحث برقم الحافلة أو اللوحة"><div class="spbox" id="spBb"></div></span></label>
         <label>الكراج <select id="spG">${GKNOWN.map(g=>`<option${gDef===g?' selected':''}>${g}</option>`).join('')}</select></label>
         <label class="full">الكابتن<span class="spw"><input id="spD" autocomplete="off" value="${esc(ed?ed.name+' — '+ed.iqama:'')}" ${ed?`data-iq="${esc(ed.iqama)}"`:''} placeholder="ابحث برقم الإقامة أو الاسم"><div class="spbox" id="spDb"></div></span><small id="spDh" class="spdh"></small></label>
-        <label>وقت الخروج <input id="spO" type="time" value="${esc(ed?ed.out:hm)}"></label>
-        <label>وقت العودة المتوقع <input id="spR" type="time" value="${esc(ed?ed.back:'')}"></label>
+        <label>وقت الخروج <input id="spO" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" value="${esc(ed?ed.out:hm)}"></label>
+        <label>وقت العودة المتوقع <input id="spR" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" value="${esc(ed?ed.back:'')}"></label>
         <label class="full">الوجهة / المكان <input id="spDest" value="${esc(ed?ed.dest:'')}" placeholder="مثال: ورشة الوكالة — الرياض"></label>
         <label>الجهة الطالبة <input id="spQ" list="spQl" value="${esc(ed?ed.reqBy:'')}" placeholder="مثال: الصيانة"><datalist id="spQl">${SP_REQ.map(x=>`<option>${x}</option>`).join('')}</datalist></label>
         <label>الموافق (الاسم) <input id="spA" value="${esc(ed?ed.approver:'')}" placeholder="اسم من وافق على الخروج"></label>
@@ -4184,9 +4184,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <label>من <input id="xFr" list="xSt" value="${esc(ed?ed.fr:'')}"></label><label>إلى <input id="xTo" list="xSt" value="${esc(ed?ed.to:'')}"></label>
           <label>الخروج من الكراج <select id="xDisp">${GKNOWN.map(g=>`<option${ed&&garOf(ed.disp)===g?' selected':''}>${g}</option>`).join('')}</select></label>`
         :`<label class="full">${L("الرحلة","Trip")} <select id="xTrip"${ed?' disabled':''}>${trips.map((t,i)=>`<option value="${i}"${ed&&nk(ed.parent)===nk(t.trip)?' selected':''}>${esc(t.trip)} · ${esc(t.fr)} ← ${esc(t.to)} · ${esc(t.t0)}</option>`).join('')}</select></label>`}
-        <label>وقت الخروج من الكراج <input id="xDt" type="time"></label>
-        <label>المغادرة <input id="xT0" type="time"></label>
-        <label>الوصول <input id="xT1" type="time"></label>
+        <label>وقت الخروج من الكراج <input id="xDt" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off"></label>
+        <label>المغادرة <input id="xT0" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off"></label>
+        <label>الوصول <input id="xT1" type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off"></label>
         <label>السبب <select id="xReason">${XREASONS.map(r=>`<option${ed&&ed.reason===r?' selected':''}>${r}</option>`).join('')}</select></label>
         <label class="full">نوع الرحلة <select id="xKind"><option value="stops">🛑 بنقاط توقف</option><option value="direct"${ed&&(ed.stops||[]).length<=2?' selected':''}>🚀 مباشر (دايركت) — بدون توقف</option></select></label>
         <label class="full" id="xStopsW">نقاط التوقف <textarea id="xStops" rows="4" style="min-height:90px" placeholder="محطة في كل سطر — وتقدر تكتب الوقت بعدها، مثال:&#10;Al Jumum 02:10&#10;Taif Bus Station 04:20">${esc(ed&&custom?(ed.stops||[]).slice(1,-1).map(x=>x[0]+(x[2]||x[1]?' '+(x[2]||x[1]):'')).join('\n'):'')}</textarea></label>
@@ -4477,5 +4477,18 @@ html.nw-ro [data-fnok]{pointer-events:none}
 })();
 </script>
 
+<script>/* حقول الوقت بنظام 24 ساعة (بدل حقل الوقت حق المتصفح اللي يطلع ص/م): أرقام بس، والنقطتين تنضاف تلقائياً، وأي قيمة غلط تنمسح */
+(function(){
+  const AD='٠١٢٣٤٥٦٧٨٩', en=v=>String(v||'').replace(/[٠-٩]/g,d=>AD.indexOf(d));
+  const fix=v=>{ v=en(v).replace(/[^\d:]/g,'');
+    const m=v.match(/^(\d{1,2}):(\d{1,2})$/)||(/^\d{3,4}$/.test(v)?[v,v.slice(0,v.length-2),v.slice(-2)]:null);
+    if(!m) return v===''?'':null; const h=+m[1], mi=+m[2]; if(h>23||mi>59) return null; return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0'); };
+  document.addEventListener('input',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('t24')) return;
+    let v=en(el.value).replace(/[^\d:]/g,'');
+    if(/^\d{3,4}$/.test(v)&&e.inputType!=='deleteContentBackward') v=v.slice(0,2)+':'+v.slice(2);
+    if(v!==el.value) el.value=v.slice(0,5); el.style.outline=''; },true);
+  document.addEventListener('blur',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('t24')) return;
+    const f=fix(el.value); if(f===null){ el.style.outline='2px solid #dc2626'; el.value=''; el.title='اكتب الوقت بنظام 24 ساعة مثل 14:30'; } else el.value=f; },true);
+})();</script>
 </body>
 </html>
