@@ -1167,7 +1167,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
       window.__tcApi=api; window.__tcId=cid;
       const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
       if(!j||!j.ok||!j.data) throw (j&&j.error==='NOT_FOUND'?{nf:1}:0);
-      window.__tcSched=j.sched||{};   // مواعيد المغادرة المجدولة لمحطات الطريق (زر «غادرت»)
+      window.__tcSched=j.sched||{}; window.__tcOps=j.ops||null;   // أرقام غرفة العمليات (من الخادم)   // مواعيد المغادرة المجدولة لمحطات الطريق (زر «غادرت»)
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
       [x.p1,x.p2].forEach((p,i)=>{ if(p){ n.set('n'+(i+1),p.name||''); n.set('i'+(i+1),p.iqama||''); n.set('m'+(i+1),p.mobile||''); } });
       if(x.ex) n.set('x',JSON.stringify(x.ex));
@@ -1375,6 +1375,10 @@ function captInit(groups,D){
   const ib=document.createElement('div'); ib.className='cpt-note'; ib.style.cssText='margin:0 0 12px';
   ib.innerHTML=`<button type="button" style="${BTN};background:#b45309">⚠️ عندي مشكلة في الطريق<br><small>I have a problem on the road · راستے میں مسئلہ · रास्ते में समस्या</small></button>`;
   note.after(ib);
+  // 📞 التواصل مع غرفة العمليات: الأرقام من الخادم (ما تنكتب في الصفحة)
+  const OPSC=window.__tcOps, opsWa=()=>{ const t=`كابتن ${(D.p1&&D.p1.name)||''} — رحلة ${(groups[0]||{}).code||''} · واجب ${D.code||''}:\n`; return 'https://wa.me/'+OPSC.wa+'?text='+encodeURIComponent(t); };
+  const opsBtns=()=>OPSC?`<div style="display:flex;gap:8px;margin-top:8px">${OPSC.call?`<a href="tel:${OPSC.call}" style="${BTN};flex:1;background:#0f766e">📞 اتصل بغرفة العمليات<br><small>Call operations room</small><br><span dir="ltr" style="font-size:15px">${OPSC.call.replace(/^(800)(\d{3})(\d+)$/,'$1 $2 $3')}</span></a>`:''}${OPSC.wa?`<a href="${opsWa()}" target="_blank" rel="noopener" style="${BTN};flex:1;background:#16a34a">💬 واتساب غرفة العمليات<br><small>WhatsApp operations room</small></a>`:''}</div><div style="font-size:12px;color:#64748b;text-align:center;margin-top:4px">🚫 اتصل والحافلة واقفة · Call only when the bus is stopped · بس رکی ہو تب کال کریں</div>`:'';
+  if(OPSC){ const oc=document.createElement('div'); oc.innerHTML=opsBtns(); ib.appendChild(oc); }
   ib.querySelector('button').onclick=()=>{
     const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding:12px';
     m.innerHTML=`<div style="background:#fff;color:#0f172a;border-radius:16px;padding:16px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:8px">
@@ -1387,7 +1391,9 @@ function captInit(groups,D){
       let g=groups.find(x=>x.stops&&x.stops.some((_,i)=>!reg(x.code,i)))||groups[groups.length-1]||{code:'',stops:[]}, k=-1; (g.stops||[]).forEach((_,i)=>{ if(reg(g.code,i)) k=i; });
       const ev=Object.assign(mk(g,Math.max(k,0),'issue'),{issue:b.dataset.iss}); ev.dist='';
       const ok=await send(ev); if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); }
-      m.remove(); alert('✅ وصل البلاغ لغرفة العمليات — إذا تحتاج مساعدة عاجلة اتصل فيهم.\nYour report was sent to the operations room — call them if you need urgent help.'); }); };
+      m.remove();
+      if(OPSC&&OPSC.call){ if(confirm('✅ وصل البلاغ لغرفة العمليات.\nتبي تتصل فيهم الحين؟ (والحافلة واقفة)\n\nYour report was sent. Call the operations room now?')) location.href='tel:'+OPSC.call; }
+      else alert('✅ وصل البلاغ لغرفة العمليات — إذا تحتاج مساعدة عاجلة اتصل فيهم.\nYour report was sent to the operations room — call them if you need urgent help.'); }); };
   paint(); flush(); window.addEventListener('online',flush); setInterval(paint,60e3);
   // تسجيلات الواجب من النظام (من أي رابط — الكابتن الثاني يكمل من حيث وصل الأول). تتحدث كل ما يرجع الكابتن للصفحة
   const pull=()=>fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
