@@ -2449,7 +2449,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
     const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + '):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
-        <div><b dir="ltr">${esc(c.at)}</b> · <b>${esc(c.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(c.duty||'')}</span> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener">📍 موقعه</a>`:''}
+        <div><b dir="ltr">${esc(c.at)}</b> · <b>${esc(c.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(c.duty||'')}</span> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
           ${drv?`<div class="bnote" style="margin:0">👤 ${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
         ${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">✓ تم التعامل</button>`:''}</div>`; };
     return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
@@ -2468,17 +2468,22 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* ---- ▦ العرض المختصر لغرفة العمليات: عدادات + «يحتاج إجراء» فوق + الجارية سطر لكل رحلة + القادمة/المنتهية مطوية.
      الضغط على الرحلة يفتح نفس كارتها الكامل تحتها ---- */
   let OPS_VIEW='compact'; try{ OPS_VIEW=localStorage.getItem('nwOpsView')||'compact'; }catch(_){}
-  let OPS_SEC={upc:false,done:false};
+  let OPS_SEC={upc:false,done:false,stale:false};
   function opsCompact(legs,opsCard){
     const today=$('bDate').value===iso(new Date()), nm=mins(nowHM());
     const openI=t=>OPS.issues.filter(i=>i.trip===t.trip&&i.status==='مفتوح').length;
     const capOpen=(OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.find(i=>i.id===capId(c))).length;
-    const need=legs.filter(x=>x.s.k==='late'||openI(x.t)), needS=new Set(need);
+    // «ما تسجّلت مغادرتها» من أكثر من ساعة = غالباً رحلة ما تابعها أحد — ما نغرق فيها «يحتاج إجراء»؛ تنعرض لحالها مطوية
+    const started=x=>{ const r=x.s.R[0]; return !!(r&&(r.dep||r.skip)); };
+    const ago=x=>{ const t0=mins(x.t.t0); if(t0==null||!today) return 0; let d=nm-t0; if(d<-720) d+=1440; return d; };
+    const oldNoDep=x=>x.s.k==='late'&&!started(x)&&(!today||ago(x)>60);
+    const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)), needS=new Set(need);
+    const stale=legs.filter(x=>oldNoDep(x)&&!needS.has(x));
     const run=legs.filter(x=>x.s.k==='run'&&!needS.has(x));
     const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })()));
     const done=legs.filter(x=>x.s.k==='done'&&!needS.has(x));
     need.sort((a,b)=>(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
-    [run,upc,done].forEach(L=>L.sort((a,b)=>(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    [run,upc,done,stale].forEach(L=>L.sort((a,b)=>(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     const tile=(n,lbl,bg,fg)=>`<div style="background:${bg};border-radius:10px;padding:10px 14px"><div style="font-size:12px;color:${fg}">${lbl}</div><div style="font-size:26px;font-weight:800;color:${fg}">${n}</div></div>`;
     let h=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0 12px">
       ${tile(need.length,'🔴 يحتاج إجراء',need.length?'#fee2e2':'#f1f5f9',need.length?'#b91c1c':'#475569')}${tile(capOpen,'🚨 بلاغات كباتن',capOpen?'#fef3c7':'#f1f5f9',capOpen?'#92400e':'#475569')}
@@ -2507,6 +2512,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!need.length) h+='<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج إجراء الحين</div>';
     h+=sec('🟢 جارية تمام','#166534',run,'run');
     h+=sec('⏳ قادمة خلال ساعتين','#334155',upc,'upc','upc');
+    h+=sec('⚪ ما انسجلت مغادرتها (فات أكثر من ساعة)','#64748b',stale,'need','stale');
     h+=sec('✅ وصلت','#475569',done,'done','done');
     return h;
   }
