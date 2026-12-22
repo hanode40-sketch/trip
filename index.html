@@ -2450,7 +2450,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     // تواصل مباشر مع الكابتن: اتصال + واتساب (نفس رقم الواتساب المعتمد في لوحة الإرسال)
     const ctc=iq=>{ let ph=''; try{ ph=String(typeof waNum==='function'?waNum(iq):'').replace(/\D/g,''); }catch(_){}
       const nm=esc((DRV[iq]||[])[1]||iq); if(!ph) return `<span style="white-space:nowrap">👤 ${nm} <span class="bnote" style="margin:0">(ما له رقم)</span></span>`;
-      const tel=ph.replace(/^966/,'0');
+      const tel=ph.replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1');
       return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-end:10px">👤 <b>${nm}</b> <span dir="ltr" class="bnote" style="margin:0">${esc(tel)}</span>
         <a class="bbtn sm" href="tel:${esc(tel)}" style="text-decoration:none">📞 اتصال</a><a class="bbtn sm" href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" style="text-decoration:none">💬 واتساب</a></span>`; };
     const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(ctc).join(''):'';
