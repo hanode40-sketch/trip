@@ -2247,7 +2247,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       EXTRAS=(r&&r.extras)||[]; buildExtras();
       const T2D={}; (SCHED||[]).forEach(t=>T2D[nk(t.trip)]=t.duty);
       SUBS.forEach(x=>{ const du=DUTIES.find(d=>d.duty===T2D[nk(x.trip)]); if(!du) return; const e=ROSTER[nk(du.disp.trip)];
-        if(e){ const i=e.indexOf(x.orig); if(i>-1) e[i]=x.rep; } });
+        if(e){ const i=e.indexOf(x.orig), j=e.indexOf(x.rep); if(i>-1){ if(j>-1&&j!==i) e[j]=x.orig; e[i]=x.rep; } } });   // البديل أصلاً بنفس الرحلة = تبادل الأول↔الثاني
       ROSTER.__n=((r&&r.rows)||[]).length; ROSTER.__by=r&&r.by; ROSTER.__at=r&&r.at;
       ROSTER.__sig=((r&&r.at)||'')+'|'+((r&&r.rows)||[]).length+'|'+((r&&r.subs)||[]).length+'|'+((r&&r.extras)||[]).length; { const b=$('bRosterNew'); if(b) b.remove(); }
       SENT={}; ((s&&s.ok&&s.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SENT[k]=SENT[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
@@ -4278,7 +4278,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         if(k.includes('+')) k.split('+').forEach(p=>{ if(p&&!ROSTER[p]) ROSTER[p]=v; }); });
       SUBS=(r&&r.subs)||[]; EXTRAS=(r&&r.extras)||[]; buildExtras();
       const T2D={}; (SCHED||[]).forEach(t=>T2D[nk(t.trip)]=t.duty);
-      SUBS.forEach(x=>{ const du=DUTIES.find(d=>d.duty===T2D[nk(x.trip)]); if(!du) return; const e=ROSTER[nk(du.disp.trip)]; if(e){ const k=e.indexOf(x.orig); if(k>-1) e[k]=x.rep; } });
+      SUBS.forEach(x=>{ const du=DUTIES.find(d=>d.duty===T2D[nk(x.trip)]); if(!du) return; const e=ROSTER[nk(du.disp.trip)]; if(e){ const k=e.indexOf(x.orig), j=e.indexOf(x.rep); if(k>-1){ if(j>-1&&j!==k) e[j]=x.orig; e[k]=x.rep; } } });
       const B=(s2&&s2.ok&&s2.buses)||{}, SN={};
       ((s2&&s2.ok&&s2.sent)||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (SN[k]=SN[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); });
       return dayItems().map(it=>Object.assign(it,{bus0:(B[it.duty]||[])[0]||'',snt:SN}));
