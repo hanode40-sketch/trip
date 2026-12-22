@@ -6,6 +6,8 @@
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
 if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js"><\/script>');}
+/* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
+else{document.documentElement.classList.add('tc-mode');document.write('<style>.tc-mode .wrap>*:not(:first-child):not(#card-view){display:none!important}.tc-mode #card-view{display:block!important}</style>');}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>نورث ويست باص - إرسال مسار الرحلة للكابتن</title>
@@ -1158,7 +1160,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
   let q=new URLSearchParams(location.search);
   const cid=q.get('c');
   if(cid&&!q.get('card')){
-    const cv0=document.getElementById('card-view'); document.querySelectorAll('.wrap > *').forEach((el,i)=>{ if(i>0&&el.id!=='card-view') el.style.display='none'; }); cv0.style.display='block';
+    const cv0=document.getElementById('card-view'); document.querySelectorAll('.wrap > *').forEach((el,i)=>{ if(i>0&&el.id!=='card-view') el.style.display='none'; }); document.documentElement.classList.remove('tc-mode'); cv0.style.display='block';
     const st0=document.getElementById('cv-status'); st0.textContent='⏳ جاري تحميل جدول الرحلة… Loading';
     try{
       const html=await fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()), api=(html.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1];
@@ -1174,7 +1176,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
   }
   const code=q.get('card');
   if(!code) return;
-  document.querySelectorAll('.wrap > *').forEach((el,i)=>{ if(i>0&&el.id!=='card-view') el.style.display='none'; });
+  document.querySelectorAll('.wrap > *').forEach((el,i)=>{ if(i>0&&el.id!=='card-view') el.style.display='none'; }); document.documentElement.classList.remove('tc-mode');
   const cv=document.getElementById('card-view'); cv.style.display='block';
   const st=document.getElementById('cv-status'), op=document.getElementById('cv-open'), dl=document.getElementById('cv-dl'), im=document.getElementById('cv-img');
   const p=i=>q.get('n'+i)?{name:q.get('n'+i),iqama:q.get('i'+i)||'',mobile:q.get('m'+i)||''}:null;
