@@ -2447,10 +2447,16 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(CAP_SEEN===null){ CAP_SEEN=new Set(L.map(x=>x.id)); if(open.length) setTimeout(capBeep,300); }
     else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
-    const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + '):'';
+    // تواصل مباشر مع الكابتن: اتصال + واتساب (نفس رقم الواتساب المعتمد في لوحة الإرسال)
+    const ctc=iq=>{ let ph=''; try{ ph=String(typeof waNum==='function'?waNum(iq):'').replace(/\D/g,''); }catch(_){}
+      const nm=esc((DRV[iq]||[])[1]||iq); if(!ph) return `<span style="white-space:nowrap">👤 ${nm} <span class="bnote" style="margin:0">(ما له رقم)</span></span>`;
+      const tel=ph.replace(/^966/,'0');
+      return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-end:10px">👤 <b>${nm}</b> <span dir="ltr" class="bnote" style="margin:0">${esc(tel)}</span>
+        <a class="bbtn sm" href="tel:${esc(tel)}" style="text-decoration:none">📞 اتصال</a><a class="bbtn sm" href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" style="text-decoration:none">💬 واتساب</a></span>`; };
+    const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(ctc).join(''):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
         <div><b dir="ltr">${esc(c.at)}</b> · <b>${esc(c.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(c.duty||'')}</span> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
-          ${drv?`<div class="bnote" style="margin:0">👤 ${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
+          ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
         ${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">✓ تم التعامل</button>`:''}</div>`; };
     return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:#dc2626">🚨 بلاغات الكباتن — ${open.length?open.length+' بانتظار التعامل':'كلها تم التعامل معها'}</b>
