@@ -1283,7 +1283,7 @@ function captInit(groups,D){
   const hm2=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
   const GPSMSG={denied:'📍 الموقع مقفول — فعّله من إعدادات الجوال (الموقع ← السماح للمتصفح) عشان ينحسب تسجيلك<br><small>Location is blocked — allow it in phone settings · لوکیشن بند ہے — فون کی سیٹنگ سے اجازت دیں</small>',
     na:'📍 اضغط هنا لتشغيل الموقع (GPS) — بدونه ما ينحسب تسجيلك<br><small>Tap to turn on location · لوکیشن آن کریں</small>'};
-  const post=ev=>JSON.stringify(Object.assign({action:'tcEvt',id},ev));
+  const post=ev=>JSON.stringify(Object.assign({action:'tcEvt',id},ev,{age:ev.ts?Math.max(0,Date.now()-ev.ts):0}));   // age: كم مضى من الضغط (لو انرسل متأخر بسبب النت)
   const send=async ev=>{ try{ const j=await fetch(api,{method:'POST',body:post(ev)}).then(r=>r.json()); return !!(j&&(j.ok||/^(OUT_OF_TIME|BAD_DATA|TOO_FAST|UNDO_LIMIT|UNDO_NEAR|UNDO_LATE|LIMIT|NOT_FOUND)$/.test(j.error||''))); }catch(_){ return false; } };
   const flush=async()=>{ const q=ld(QK); if(!q.length) return; const rest=[]; for(const ev of q){ if(!(await send(ev))) rest.push(ev); } sv(QK,rest); };
   function mk(g,i,kind){ const now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'), c=pos(), st=(g.stops[i]||[])[0]||'';
@@ -2438,6 +2438,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
       for(let j=i+1;j<S.length;j++){ const q=R[j]||{}; if(q.skip) continue; if(!q.arr||!S[j].arr) return;
         const tr=dMin(S[j].arr,st.dep); if(tr==null||tr<0) return; const imp=mins(q.arr)-tr, sd=mins(st.dep); let e=sd-imp; if(e<-720) e+=1440; if(e>720) e-=1440;
         if(e>10) out[i]={min:e,real:0,at:String(Math.floor(((imp%1440)+1440)%1440/60)).padStart(2,'0')+':'+String((((imp%1440)+1440)%1440)%60).padStart(2,'0')}; return; } });
+    // زر «غادرت» من رابط الكابتن: ما ضغطه (المغادرة تقديرية) أو ضغطه وهو بعيد عن المحطة
+    S.forEach((st,i)=>{ const n=(R[i]||{}).note||''; const np=/ما ضغط غادرت/.test(n), far=/غادر قبل الضغط/.test(n);
+      if(np||far) out[i]=Object.assign(out[i]||{min:0,real:1},{np,far}); });
     return out; }
   function legStops(t){ let L=(t.stops||[]).map(s=>({st:s[0],arr:s[1]||'',dep:s[2]||''}));
     if(!L.length) L=[{st:t.fr,arr:'',dep:t.t0},{st:t.to,arr:t.t1,dep:''}];
@@ -2532,7 +2535,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>drvCtc(iq,1)).join(' + ');
       const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
         :mode==='run'?`${lastEv(x)||'🟢 جارية'} ${x.s.d!=null?dTag(x.s.d):''}`:mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
-      const ne=ear(x), what2=what+(ne?` · <span class="ops-bad">⚠️ غادر قبل الموعد من ${ne} محطة</span>`:'');
+      const ne=ear(x), what2=what+(ne?` · <span class="ops-bad">⚠️ مخالفة مغادرة في ${ne} محطة</span>`:'');
       return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)">
         <div data-opsopen="${esc(x.t.trip)}" style="display:grid;grid-template-columns:minmax(90px,110px) minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;cursor:pointer">
           <div><b style="font-size:15px">${esc(x.t.trip)}</b><div class="bnote" style="margin:0">${esc(x.it.duty)}</div></div>
@@ -2575,7 +2578,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         return `<tr class="${r.skip?'ops-skip':''}" data-ops="${esc(t.trip)}" data-seq="${i}" data-st="${esc(st.st)}" data-duty="${esc(it.duty)}">
           <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
           <td>${first?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
-          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${EAR[i]&&!EAR[i].real?`<span class="ops-bad">⚠️ غالباً غادر قبل الموعد ~${EAR[i].min} د</span><div class="bnote" style="margin:0">حسب وصوله للمحطة اللي بعدها (غادر تقريباً ${EAR[i].at})</div>`:r.dep&&st.dep?depTag(dMin(r.dep,st.dep)):''}`}</td>
+          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${EAR[i]&&EAR[i].np?'<span class="ops-bad">⚠️ ما ضغط «غادرت» — المغادرة تقديرية</span>':''}${EAR[i]&&EAR[i].far?'<span class="ops-bad">⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)</span>':''}${EAR[i]&&!EAR[i].real&&EAR[i].min?`<span class="ops-bad">⚠️ غالباً غادر قبل الموعد ~${EAR[i].min} د</span><div class="bnote" style="margin:0">حسب وصوله للمحطة اللي بعدها (غادر تقريباً ${EAR[i].at})</div>`:r.dep&&st.dep?depTag(dMin(r.dep,st.dep)):''}`}</td>
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
