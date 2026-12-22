@@ -2484,7 +2484,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const done=legs.filter(x=>x.s.k==='done'&&!needS.has(x));
     need.sort((a,b)=>(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     [run,upc,done,stale].forEach(L=>L.sort((a,b)=>(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
-    const tile=(n,lbl,bg,fg)=>`<div style="background:${bg};border-radius:10px;padding:10px 14px"><div style="font-size:12px;color:${fg}">${lbl}</div><div style="font-size:26px;font-weight:800;color:${fg}">${n}</div></div>`;
+    const tile=(n,lbl,bg,fg)=>`<div style="background:${bg};border-radius:10px;padding:10px 14px"><div style="font-size:15px;font-weight:800;color:${fg}">${lbl}</div><div style="font-size:30px;font-weight:900;color:${fg}">${n}</div></div>`;
     let h=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0 12px">
       ${tile(need.length,'🔴 يحتاج إجراء',need.length?'#fee2e2':'#f1f5f9',need.length?'#b91c1c':'#475569')}${tile(capOpen,'🚨 بلاغات كباتن',capOpen?'#fef3c7':'#f1f5f9',capOpen?'#92400e':'#475569')}
       ${tile(run.length,'🟢 جارية تمام','#dcfce7','#166534')}${tile(upc.length,'⏳ قادمة خلال ساعتين','#f1f5f9','#334155')}</div>`;
