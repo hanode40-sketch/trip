@@ -2441,10 +2441,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* تواصل مباشر مع الكابتن (غرفة العمليات): اتصال + واتساب — نفس رقم الواتساب المعتمد في لوحة الإرسال. mini = أيقونات بس (سطر العرض المختصر) */
   function drvCtc(iq,mini){ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,''); }catch(_){}
     const nm=esc((DRV[iq]||[])[1]||iq), tel=ph.replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1');
-    if(mini) return ph?`<span style="white-space:nowrap">${nm} <a href="tel:${esc(tel)}" title="اتصال ${esc(tel)}" style="text-decoration:none">📞</a> <a href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" title="واتساب" style="text-decoration:none">💬</a></span>`:`<span>${nm}</span>`;
+    const how=waHowGet(), tg=how==='app'?'_self':how==='web'?'nwWaWeb':'_blank', wa=ph?`href="${esc(waLink(ph,'',how))}" target="${tg}" rel="noopener"`:'';
+    if(mini) return ph?`<span style="white-space:nowrap">${nm} <a ${wa} title="واتساب ${esc(tel)}" style="text-decoration:none">💬</a></span>`:`<span>${nm}</span>`;
     if(!ph) return `<span style="white-space:nowrap">👤 ${nm} <span class="bnote" style="margin:0">(ما له رقم)</span></span>`;
     return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-end:10px">👤 <b>${nm}</b> <span dir="ltr" class="bnote" style="margin:0">${esc(tel)}</span>
-      <a class="bbtn sm" href="tel:${esc(tel)}" style="text-decoration:none">📞 اتصال</a><a class="bbtn sm" href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" style="text-decoration:none">💬 واتساب</a></span>`; }
+      <a class="bbtn sm" ${wa} style="text-decoration:none">💬 واتساب</a></span>`; }
+  /* طريقة فتح واتساب من غرفة العمليات (الكمبيوتر): تطبيق واتساب أو واتساب ويب — نفس إعداد لوحة الإرسال */
+  const waHowSel=()=>NW_MOBILE?'':`<span class="bnote" style="margin:0;display:inline-flex;gap:4px;align-items:center">💬 واتساب: <button class="bchip${waHowGet()==='app'?' on':''}" data-wahow="app">التطبيق</button><button class="bchip${waHowGet()==='web'?' on':''}" data-wahow="web">ويب</button></span>`;
+  $('bList').addEventListener('click',e=>{ const w=e.target.closest('[data-wahow]'); if(w){ waHowSet(w.dataset.wahow); drawOps(); } });
   function capIssuesHtml(legs){
     const L=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c), done=OPS.issues.find(i=>i.id===id), lg=legs.find(x=>x.t.trip===c.trip);
       return {c,id,done,it:lg&&lg.it}; }).sort((a,b)=>String(b.c.at)<String(a.c.at)?-1:1);
@@ -2536,7 +2540,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const L=legs.filter(F[OPS_F]||F.all).sort((a,b)=>(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));   // «ما انسجل الوصول» فوق
     const chip=(k,lbl)=>`<button class="bchip${OPS_F===k?' on':''}" data-opsf="${k}">${lbl} (${C[k]})</button>`;
     let h=`<div class="ops-top"><div class="bchips" style="margin:0">${chip('live','📡 الجارية والقريبة')}${chip('late','🔴 متأخرة')}${chip('run','🟢 جارية')}${chip('done','✅ وصلت')}${chip('iss','⚠️ أعطال مفتوحة')}${chip('all','الكل')}</div>
-      <span class="bnote" style="margin:0"><button class="bbtn sm" data-opsview>${OPS_VIEW==='compact'?'☰ العرض الكامل':'▦ العرض المختصر'}</button> التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
+      <span class="bnote" style="margin:0">${waHowSel()} <button class="bbtn sm" data-opsview>${OPS_VIEW==='compact'?'☰ العرض الكامل':'▦ العرض المختصر'}</button> التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
     h+=capIssuesHtml(legs);
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
     const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(t.trip), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
