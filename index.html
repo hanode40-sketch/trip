@@ -2432,6 +2432,39 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d}:{k:'run',lbl:'🟢 جارية',R,S,d}; }
     if(today&&t0!=null&&nm!=null&&nm-t0>10) return {k:'late',lbl:'🔴 ما تسجّلت مغادرتها',R,S};   // بدون لفّ منتصف الليل: رحلة 13:00 ما تصير «متأخرة» الساعة 00:20
     return {k:'wait',lbl:'⏳ لم تبدأ',R,S}; }
+  /* ---- 🚨 بلاغات الكباتن (زر «عندي مشكلة في الطريق» في رابط جدول الرحلة): قائمة أعلى غرفة العمليات + تنبيه صوتي للجديد
+     «تم التعامل» ينحفظ كسجل في «الأعطال والمشاكل» بمعرّف ثابت (CAP-رحلة-وقت) فيشوفه كل الموظفين ---- */
+  const capId=c=>'CAP-'+nk(c.trip)+'-'+String(c.at||'').replace(/\D/g,'');
+  const capTxt=c=>String(c.station||'').replace(/^بلاغ:\s*/,'');
+  let CAP_SEEN=null, CAP_SHOW_DONE=false;
+  function capBeep(){ try{ const A=new (window.AudioContext||window.webkitAudioContext)(); [0,0.35,0.7].forEach(t=>{ const o=A.createOscillator(), g=A.createGain(); o.frequency.value=880; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(0.25,A.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001,A.currentTime+t+0.3); o.start(A.currentTime+t); o.stop(A.currentTime+t+0.3); }); }catch(_){} }
+  function capIssuesHtml(legs){
+    const L=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c), done=OPS.issues.find(i=>i.id===id), lg=legs.find(x=>x.t.trip===c.trip);
+      return {c,id,done,it:lg&&lg.it}; }).sort((a,b)=>String(b.c.at)<String(a.c.at)?-1:1);
+    if(!L.length) return '';
+    const open=L.filter(x=>!x.done), ok=L.filter(x=>x.done);
+    // تنبيه صوتي لأي بلاغ جديد ما انشاف من فتح الصفحة
+    if(CAP_SEEN===null){ CAP_SEEN=new Set(L.map(x=>x.id)); if(open.length) setTimeout(capBeep,300); }
+    else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
+    if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
+    const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + '):'';
+      return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
+        <div><b dir="ltr">${esc(c.at)}</b> · <b>${esc(c.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(c.duty||'')}</span> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener">📍 موقعه</a>`:''}
+          ${drv?`<div class="bnote" style="margin:0">👤 ${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
+        ${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">✓ تم التعامل</button>`:''}</div>`; };
+    return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:#dc2626">🚨 بلاغات الكباتن — ${open.length?open.length+' بانتظار التعامل':'كلها تم التعامل معها'}</b>
+        ${ok.length?`<button class="bbtn sm" data-capdone>${CAP_SHOW_DONE?'إخفاء':'عرض'} المنتهية (${ok.length})</button>`:''}</div>
+      ${open.map(row).join('')}${CAP_SHOW_DONE?ok.map(row).join(''):''}</div>`;
+  }
+  async function capOk(id){
+    const c=(OPS.capt||[]).find(v=>v.kind==='issue'&&capId(v)===id); if(!c) return;
+    const act=prompt('🚨 '+c.trip+' — '+capTxt(c)+' ('+c.at+')\n\nوش الإجراء اللي تم؟ (مثلاً: تواصلنا مع الكابتن / أرسلنا حافلة إسناد)',''); if(act===null) return;
+    const j=await auth.call('opsIssue',{date:$('bDate').value,trip:c.trip,duty:c.duty||'',station:'بلاغ الكابتن '+c.at,kind:'بلاغ الكابتن',note:capTxt(c)+(act.trim()?' — '+act.trim():''),id,status:'تم الحل'}).catch(()=>null);
+    if(!j||!j.ok) return alert('تعذّر الحفظ: '+((j&&j.error)||''));
+    opsLoad(true);
+  }
+  $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-capok]'), d=e.target.closest('[data-capdone]'); if(a) capOk(a.dataset.capok); else if(d){ CAP_SHOW_DONE=!CAP_SHOW_DONE; drawOps(); } });
   function drawOps(){
     const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase(), legs=[];
     dayItems().filter(it=>gOk(it,g)&&!it.off).forEach(it=>it.trips.forEach(t=>{ if(q&&!(it.duty+' '+t.trip+' '+(busOf(it)||'')+' '+it.drivers.map(iq=>(DRV[iq]||[])[1]||'').join(' ')).toLowerCase().includes(q)) return; legs.push({it,t,s:legState(it,t)}); }));
@@ -2443,6 +2476,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const chip=(k,lbl)=>`<button class="bchip${OPS_F===k?' on':''}" data-opsf="${k}">${lbl} (${C[k]})</button>`;
     let h=`<div class="ops-top"><div class="bchips" style="margin:0">${chip('live','📡 الجارية والقريبة')}${chip('late','🔴 متأخرة')}${chip('run','🟢 جارية')}${chip('done','✅ وصلت')}${chip('iss','⚠️ أعطال مفتوحة')}${chip('all','الكل')}</div>
       <span class="bnote" style="margin:0">التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
+    h+=capIssuesHtml(legs);
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
     L.forEach(({it,t,s})=>{ const op=OPS_OPEN.has(t.trip), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
       const dep0=s.R[0]&&s.R[0].dep, dd=dep0?dMin(dep0,t.t0):null, lastR=s.R[s.R.length-1], da=lastR&&lastR.arr?dMin(lastR.arr,t.t1):null;
