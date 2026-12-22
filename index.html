@@ -2438,6 +2438,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const capTxt=c=>String(c.station||'').replace(/^بلاغ:\s*/,'');
   let CAP_SEEN=null, CAP_SHOW_DONE=false;
   function capBeep(){ try{ const A=new (window.AudioContext||window.webkitAudioContext)(); [0,0.35,0.7].forEach(t=>{ const o=A.createOscillator(), g=A.createGain(); o.frequency.value=880; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(0.25,A.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001,A.currentTime+t+0.3); o.start(A.currentTime+t); o.stop(A.currentTime+t+0.3); }); }catch(_){} }
+  /* تواصل مباشر مع الكابتن (غرفة العمليات): اتصال + واتساب — نفس رقم الواتساب المعتمد في لوحة الإرسال. mini = أيقونات بس (سطر العرض المختصر) */
+  function drvCtc(iq,mini){ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,''); }catch(_){}
+    const nm=esc((DRV[iq]||[])[1]||iq), tel=ph.replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1');
+    if(mini) return ph?`<span style="white-space:nowrap">${nm} <a href="tel:${esc(tel)}" title="اتصال ${esc(tel)}" style="text-decoration:none">📞</a> <a href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" title="واتساب" style="text-decoration:none">💬</a></span>`:`<span>${nm}</span>`;
+    if(!ph) return `<span style="white-space:nowrap">👤 ${nm} <span class="bnote" style="margin:0">(ما له رقم)</span></span>`;
+    return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-end:10px">👤 <b>${nm}</b> <span dir="ltr" class="bnote" style="margin:0">${esc(tel)}</span>
+      <a class="bbtn sm" href="tel:${esc(tel)}" style="text-decoration:none">📞 اتصال</a><a class="bbtn sm" href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" style="text-decoration:none">💬 واتساب</a></span>`; }
   function capIssuesHtml(legs){
     const L=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c), done=OPS.issues.find(i=>i.id===id), lg=legs.find(x=>x.t.trip===c.trip);
       return {c,id,done,it:lg&&lg.it}; }).sort((a,b)=>String(b.c.at)<String(a.c.at)?-1:1);
@@ -2447,13 +2454,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(CAP_SEEN===null){ CAP_SEEN=new Set(L.map(x=>x.id)); if(open.length) setTimeout(capBeep,300); }
     else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
-    // تواصل مباشر مع الكابتن: اتصال + واتساب (نفس رقم الواتساب المعتمد في لوحة الإرسال)
-    const ctc=iq=>{ let ph=''; try{ ph=String(typeof waNum==='function'?waNum(iq):'').replace(/\D/g,''); }catch(_){}
-      const nm=esc((DRV[iq]||[])[1]||iq); if(!ph) return `<span style="white-space:nowrap">👤 ${nm} <span class="bnote" style="margin:0">(ما له رقم)</span></span>`;
-      const tel=ph.replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1');
-      return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-end:10px">👤 <b>${nm}</b> <span dir="ltr" class="bnote" style="margin:0">${esc(tel)}</span>
-        <a class="bbtn sm" href="tel:${esc(tel)}" style="text-decoration:none">📞 اتصال</a><a class="bbtn sm" href="${esc(waLink(ph,''))}" target="_blank" rel="noopener" style="text-decoration:none">💬 واتساب</a></span>`; };
-    const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(ctc).join(''):'';
+    const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>drvCtc(iq)).join(''):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
         <div><b dir="ltr">${esc(c.at)}</b> · <b>${esc(c.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(c.duty||'')}</span> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
           ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
@@ -2500,7 +2501,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const actBtn=x=>{ if(!opsCanW()) return ''; const nx=opsNext(x.t,x.s); if(!nx) return ''; const a=`data-trip="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}"`;
       const lbl=nx.kind==='dep'?'🚌 غادرت الآن':nx.kind==='arr'?(nx.i===x.s.S.length-1?'📍 وصلت (الأخيرة)':'📍 وصلت الآن'):'🏁 دخلت الكراج';
       return `<button class="bbtn sm" data-qact="${nx.kind}" data-i="${nx.i??''}" ${a} style="white-space:nowrap">${lbl}</button>`; };
-    const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + ');
+    const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>drvCtc(iq,1)).join(' + ');
       const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
         :mode==='run'?`${lastEv(x)||'🟢 جارية'} ${x.s.d!=null?dTag(x.s.d):''}`:mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
       return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)">
@@ -2552,7 +2553,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(t.trip)}">
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
-            <div class="bnote" style="margin:0">${it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + ')}</div></div>
+            <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px">${it.drivers.map(iq=>drvCtc(iq)).join('')}</div></div>
           <div style="text-align:end"><span class="ops-st">${s.lbl}</span>${dep0?`<div class="bnote" style="margin:0">غادرت <b dir="ltr">${esc(dep0)}</b> ${dTag(dd)}</div>`:''}${lastR&&lastR.arr?`<div class="bnote" style="margin:0">وصلت <b dir="ltr">${esc(lastR.arr)}</b> ${dTag(da)}</div>`:''}${openI?`<div class="ops-bad">⚠️ ${openI} مشكلة مفتوحة</div>`:''}<div class="bnote" style="margin:0">${op?'▲ إخفاء':'▼ التفاصيل'}</div></div></div>
         ${opsQuick(it,t,s,op)}${op?`<div class="ops-b"><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>#</th><th>المحطة (المجدول)</th><th>الوصول الفعلي</th><th>المغادرة الفعلية</th><th>ركوب</th><th>نزول</th><th>داخل الباص</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
           <div style="margin-top:8px">${iss.map(i=>`<div class="ops-i ${i.status==='مفتوح'?'open':''}">⚠️ <b>${esc(i.kind)}</b>${i.station?' — '+esc(i.station):''} · ${esc(i.note)} <span class="bnote" style="margin:0">(${esc(i.by)} · ${esc(String(i.at).slice(11,16))} · ${esc(i.status)})</span>
