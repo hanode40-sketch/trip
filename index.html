@@ -1997,7 +1997,7 @@ function captInit(groups,D){
 /* صلاحية «عرض» (nw-ro): يشوف اللوحة والسجلات والتقارير بدون إرسال أو تعديل */
 html.nw-ro [data-send],html.nw-ro [data-swap],html.nw-ro [data-unsub],html.nw-ro [data-staleun],html.nw-ro [data-staleok],html.nw-ro [data-stalewa],
 html.nw-ro [data-busin],html.nw-ro [data-bussave],html.nw-ro [data-busedit],html.nw-ro [data-sadd],html.nw-ro [data-sedit],html.nw-ro [data-sarr],
-html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-fnlink],html.nw-ro [data-fnsend],html.nw-ro #fnSend,
+html.nw-ro [data-sclose],html.nw-ro [data-swa],html.nw-ro [data-xadd],html.nw-ro [data-xedit],html.nw-ro [data-xcancel],html.nw-ro [data-tcan],html.nw-ro [data-tundo],html.nw-ro [data-fnlink],html.nw-ro [data-fnsend],html.nw-ro #fnSend,
 .spg{position:fixed;inset:0;z-index:3000;background:var(--nw-bg,#eef2f8);color:var(--nw-ink);overflow:auto}
 .spg-in{max-width:780px;margin:0 auto;padding:16px 14px 40px}.spg h2{margin:12px 0 8px;font-size:20px}
 .spg-top{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:var(--nw-bg,#eef2f8);padding:6px 0;z-index:2}
@@ -2110,7 +2110,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const NODISP=s=>/no dispatch/i.test(s||'');
 
   let OPS_MODE=false;   // تبويب غرفة العمليات
-  let SCHED=null, META={}, DUTIES=[], ROSTER=null, SENT={}, BUSES={}, MATES={}, SUBS=[], FILTER='miss', LOADING=0, EXTRAS=[], EXD=[];
+  let SCHED=null, META={}, DUTIES=[], ROSTER=null, SENT={}, BUSES={}, MATES={}, SUBS=[], FILTER='miss', LOADING=0, EXTRAS=[], EXD=[]; let CANC={};   // الرحلات الملغاة لهذا اليوم: رحلة الخروج ← {reason,by,at}
   const REASONS=['رفض الرحلة','مريض','غياب','ظرف طارئ','تأخر','أخرى'];
   const LEAD_H=6;    // احتياطي: لو ما فيه وردية تغطي وقت المغادرة — الموعد = المغادرة − 6 ساعات
   const URG_H=5;     // 🔴 تنبيه: باقي أقل من 5 ساعات على المغادرة وما انرسل المسار
@@ -2243,6 +2243,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         if(k.includes('+')) k.split('+').forEach(p=>{ if(p&&!ROSTER[p]) ROSTER[p]=v; }); });   // روستر قديم بأرقام مدموجة (A + B)
       // التبديلات (من إدارة الكباتن أو من هنا): الخادم يطبقها على رحلة وحدة — نطبقها على رحلة الخروج حق نفس الواجب
       SUBS=(r&&r.subs)||[];
+      CANC={}; ((r&&r.cancels)||[]).forEach(c=>{ CANC[nk(c.trip)]=c; });
       EXTRAS=(r&&r.extras)||[]; buildExtras();
       const T2D={}; (SCHED||[]).forEach(t=>T2D[nk(t.trip)]=t.duty);
       SUBS.forEach(x=>{ const du=DUTIES.find(d=>d.duty===T2D[nk(x.trip)]); if(!du) return; const e=ROSTER[nk(du.disp.trip)];
@@ -2875,7 +2876,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
             :`<button class="bbtn sm ${!busOf(it)?'':c.length?'wa':'cd'}" data-card="${esc(it.duty)}" data-iq="${esc(iq)}" ${busOf(it)?(c.length?'title="انبلغ — اضغط لإعادة الإبلاغ (لو تغيّرت الحافلة)"':'title="الكابتن ما انبلغ برقم الحافلة"'):'disabled title="يتفعّل بعد حفظ رقم الحافلة"'}>${c.length?'✓ انبلغ بالحافلة':busOf(it)?'🚌 أبلغ برقم الحافلة':'🚌 أبلغ برقم الحافلة (بعد حفظ الحافلة)'}</button><button class="bbtn sm" data-send="${esc(it.duty)}" data-iq="${esc(iq)}" title="إعادة إرسال المسار (لو تغيّر شي في الرحلة)" aria-label="إعادة إرسال المسار" style="padding-inline:8px">↻</button>`}${canSwap(it)?`<button class="bbtn sm" data-swap="${esc(it.duty)}" data-iq="${esc(iq)}" title="الكابتن متعذر؟ بدّله">🔁 تبديل</button>`:''}</div></div>`; }).join('');
     const viewBtn=(it.off?'':`<button class="bbtn sm" data-view="${esc(it.duty)}" style="margin-top:6px">🖼️ عرض جدول الرحلة</button>${SUP_OK?` <button class="bbtn sm" data-sadd="${esc(it.duty)}" style="margin-top:6px">🛠 حافلة إسناد</button>`:''}`)
       +(it.extra?`<div class="bnote" style="margin-top:8px;border-color:#f59e0b">➕ <b>رحلة إضافية</b>${it.extra.parent?L(' على ',' on ')+esc(it.extra.parent):' — مسار خاص'} · ${(it.extra.stops||[]).length<=2?'🚀 <b>مباشر</b>':'🛑 بنقاط توقف ('+((it.extra.stops||[]).length)+')'} · ${esc(it.extra.reason)}${it.extra.note?' · '+esc(it.extra.note):''} <span class="s">(${esc(it.extra.by)} ${esc(it.extra.at)})</span>${canUp?` <button class="bbtn sm" data-xedit="${esc(it.extra.id)}">✏️ تعديل</button> <button class="bbtn sm" data-xcancel="${esc(it.extra.id)}" style="color:#dc2626">✖ إلغاء الرحلة</button>`:''}</div>`
-        :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button>`:''));
+        :(canUp&&!it.off?` <button class="bbtn sm" data-xadd="${esc(it.duty)}" style="margin-top:6px">➕ رحلة إضافية</button> <button class="bbtn sm" data-tcan="${esc(it.duty)}" style="margin-top:6px;color:#dc2626">✖ إلغاء الرحلة</button>`:''))
+      +(()=>{ const c=it.off&&!it.extra&&CANC[nk(it.disp.trip)]; return c?`<div class="bnote" style="margin-top:8px;border-color:#dc2626">⛔ <b>${L('الرحلة ملغاة','Trip cancelled')}</b> · ${esc(c.reason||'')} <span class="s">(${esc(c.by)} ${esc(c.at)})</span>${canUp?` <button class="bbtn sm" data-tundo="${esc(it.duty)}">↩ ${L('تراجع عن الإلغاء','Undo')}</button>`:''}</div>`:''; })();
     return `<div class="bduty${dutyDone(it)?' done':''}${it.off?' off':''}" style="--bc:${B[0]}"><div class="bdh"><div><span class="t">${esc(it.duty)}</span><span class="btag" style="background:${B[1]};color:${B[2]}">${B[3]}</span>${it.trips.length>1?`<span class="btag" style="background:#ede9fe;color:#5b21b6">${it.trips.length} رحلات</span>`:''}</div>
       <div class="tm"><span class="bexit"><span>🏁 الخروج</span> <b dir="ltr">${esc(it.disp.dt||it.disp.t0)}</b>${prev?'<small>(الليلة اللي قبل)</small>':''}</span> · ${esc(it.garage)}${it.off?'':(()=>{ const p=prepWin(it), cs=curShift(), mine=p&&cs&&p[0]===cs.w[0], nm=p?(SHIFTS_T.find(z=>z.id===p[2])||{}).name||'':'';
         return `<br><span class="bbsh${mine?' me':''}" style="margin-top:4px">📤 المسار: ${mine?'<b>مهمة ورديتك ('+esc(nm)+')</b>':nm?'وردية <b>'+esc(nm)+'</b> '+fmtTs(p[0]).split(' ')[0]:'—'} · قبل ${fmtTs(dlTs(it))}${!dutyDone(it)&&Date.now()>dlTs(it)?' · <b>آخر مهلة '+fmtTs(hardTs(it))+'</b>':''}</span>`; })()}</div></div><div class="btrips">${trips}</div>${it.off?'':busRow(it)}${drv}${mateRow(it)}${staleHtml(it)}${supHtml(it)}${viewBtn}</div>`;
@@ -4326,6 +4328,18 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(date!==$('bDate').value){ $('bDate').value=date; await loadDay(); }   // واجب أمس: نفتح اللوحة على تاريخه عشان البلاغ ينحفظ عليه
       openSupport(duty); };
   }
+  /* ---- إلغاء رحلة عادية من الروستر: الكباتن ينشالون من كل رحلات الواجب (رحلات بعد منتصف الليل بتاريخ اليوم اللي بعده) ---- */
+  function tcanLegs(it){ let last=null, nx=false; return it.trips.map(t=>{ const m=mins(t.t0); if(m!=null&&last!=null&&m<last) nx=true; if(m!=null) last=m; return [nx?addDays(it.date,1):it.date, t.trip]; }); }
+  async function tripCancel(duty,undo){
+    const it=dayItems().find(x=>x.duty===duty&&!x.extra); if(!it) return;
+    let why='';
+    if(!undo){ why=prompt(L('إلغاء الواجب '+duty+' بتاريخ '+it.date+'؟\n('+it.trips.map(t=>t.trip).join(' + ')+')\n\nالكباتن ينشالون من الرحلة ويرجعون استعداد.\n\nسبب الإلغاء:','Cancel duty '+duty+' on '+it.date+'?\n\nReason:'),''); if(why===null) return; why=why.trim(); if(why.length<3) return alert(L('اكتب سبب الإلغاء','Enter a reason')); }
+    else if(!confirm(L('تراجع عن إلغاء '+duty+'؟ يرجع الكباتن حسب الروستر.','Undo cancelling '+duty+'?'))) return;
+    const j=await auth.call('tripCancel',{date:it.date,duty,legs:tcanLegs(it),reason:why,undo:!!undo}).catch(()=>null);
+    if(!j||!j.ok) return alert(L('تعذّر الحفظ: ','Could not save: ')+((j&&j.error)||''));
+    loadDay();
+  }
+  $('bList').addEventListener('click',e=>{ const tc=e.target.closest('[data-tcan]'), tu=e.target.closest('[data-tundo]'); if(tc) tripCancel(tc.dataset.tcan,false); else if(tu) tripCancel(tu.dataset.tundo,true); });
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-xadd]'), ed=e.target.closest('[data-xedit]'), c=e.target.closest('[data-xcancel]');
     if(a) openExtra(a.dataset.xadd,null); else if(ed) openExtra(null,ed.dataset.xedit); else if(c) cancelExtra(c.dataset.xcancel); });
   $('bUpSched').onclick=openSchedUp;
