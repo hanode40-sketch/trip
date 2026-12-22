@@ -1167,6 +1167,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
       window.__tcApi=api; window.__tcId=cid;
       const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
       if(!j||!j.ok||!j.data) throw (j&&j.error==='NOT_FOUND'?{nf:1}:0);
+      window.__tcSched=j.sched||{};   // مواعيد المغادرة المجدولة لمحطات الطريق (زر «غادرت»)
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
       [x.p1,x.p2].forEach((p,i)=>{ if(p){ n.set('n'+(i+1),p.name||''); n.set('i'+(i+1),p.iqama||''); n.set('m'+(i+1),p.mobile||''); } });
       if(x.ex) n.set('x',JSON.stringify(x.ex));
@@ -1248,6 +1249,7 @@ applyUILang();
    لو النت ضعيف: التسجيل ينحفظ في الجوال ويرسل نفسه لاحقاً. التسجيل مبدئي — غرفة العمليات تعتمده. */
 function captInit(groups,D){
   const id=window.__tcId, api=window.__tcApi, box=document.getElementById('cv-stops'); if(!id||!api||!box) return;
+  groups.forEach(g=>{ if(!g.stops) return; const o=(window.__tcSched||{})[g.code]||{}; g.stops=g.stops.map(s=>{ const c=s.slice(); if(o[c[0]]) c[2]=o[c[0]]; return c; }); });   // s[2] = موعد المغادرة من المحطة
   const QK='tcq_'+id, EK='tce_'+id, ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'[]')||[]; }catch(_){ return []; } }, sv=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
   const applyU=L=>{ const o=[]; L.forEach(e=>{ if(e.kind==='undo'){ for(let i=o.length-1;i>=0;i--) if(o[i].trip===e.trip&&o[i].seq===e.seq&&(o[i].kind==='dep'||o[i].kind==='arr')){ o.splice(i,1); break; } } else if(e.kind==='dep'||e.kind==='arr') o.push(e); }); return o; };
   let EV=applyU(ld(EK)), POS=null;
