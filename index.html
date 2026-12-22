@@ -1321,6 +1321,9 @@ function captInit(groups,D){
         const a=row.querySelector('a[href]'), aN=rows[i+1]?rows[i+1].querySelector('a[href]'):null, ev=EV.find(e=>e.trip===g.code&&e.seq===i&&e.kind===(i===0?'dep':'arr'));
         let html='';
         if(ev) html=`${isSkip(ev)?`<span style="color:#b91c1c;font-weight:700;font-size:13px">⛔ سكيب · SKIPPED ${esc2(ev.at)} — بعيد ${km(+ev.d)}</span>`:`<span style="color:#16a34a;font-weight:700;font-size:13px">${T.done} ${esc2(ev.at)}</span>`}${i===k&&gi===lastG&&ev.ts&&Date.now()-ev.ts<UNDO_MS&&!isNear(ev)&&!UND.has(g.code+'|'+i)?` <button type="button" class="cpt-undo" style="font:inherit;font-size:12px;margin-inline-start:8px;padding:4px 10px;border-radius:8px;border:1px solid #dc2626;background:#fff;color:#b91c1c">↺ ضغطت بالغلط · Undo · غلطی سے دبایا</button>`:''}`;
+        // وصل محطة بالطريق قبل موعد مغادرتها: ينتظر لين المغادرة المجدولة (المغادرة قبل الموعد مخالفة)
+        if(ev&&i===k&&i>0&&i<last&&!isSkip(ev)){ const dm=mm((g.stops[i]||[])[2]); if(dm!=null){ const n0=new Date(), nm0=n0.getHours()*60+n0.getMinutes(), w=(dm-nm0+1440)%1440;
+          if(w>0&&w<=180){ const t=esc2(g.stops[i][2]); html+=`<div style="margin-top:6px;background:#FEF3C7;color:#78350F;border:2px solid #F59E0B;border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.6">⏳ <b>المغادرة من هنا الساعة <span dir="ltr">${t}</span> — لا تغادر قبلها</b> (باقي ${w} د)<br><small>Departure at ${t} — do not leave earlier · ${t} سے پہلے روانہ نہ ہوں · ${t} से पहले न निकलें</small></div>`; } } }
         const oa=j===0?openAt(g):null, early=oa!=null&&Date.now()<oa, gps=!!pos(), slot=mine&&((i===j&&aN)||(i===last&&j===last));
         if(slot&&early) html+=`<div style="${BTN};background:#475569;cursor:default">⏳ زر بداية الرحلة يتفعّل ${dayAr(oa)} الساعة <b dir="ltr">${hm2(oa)}</b><br><small>Start button opens ${dayEn(oa)} at ${hm2(oa)} · ${dayEn(oa)} ${hm2(oa)} بجے کھلے گا</small></div>`;
         else if(slot&&!gps) html+=`<button type="button" class="cpt-gps" style="${BTN};background:#b45309">${GPSMSG[GERR==='denied'?'denied':'na']}</button>`;
@@ -2416,6 +2419,17 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const nowHM=()=>{ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
   const dMin=(a,b)=>{ const x=mins(a), y=mins(b); if(x==null||y==null) return null; let d=x-y; if(d<-720) d+=1440; if(d>720) d-=1440; return d; };
   const dTag=d=>d==null?'':d<=0?`<span class="ops-ok">${d<0?'مبكر '+(-d)+' د':'في الوقت'}</span>`:`<span class="${d>10?'ops-bad':'ops-warn'}">متأخر ${d} د</span>`;
+  /* المغادرة قبل الموعد (مخالفة): للمغادرة الفعلية المسجّلة، أو تُستنتج من وصول المحطة اللي بعدها − زمن الطريق المجدول
+     (يعني لو وصل المحطة الجاية أبكر من الممكن، أكيد غادر قبل موعده). المسجّلة: مسموح دقيقتين · المستنتجة: أكثر من 10 د (سرعة الطريق تختلف). */
+  const depTag=d=>d==null?'':d< -2?`<span class="ops-bad">⚠️ غادر قبل الموعد ${-d} د</span>`:dTag(d);
+  function opsEarly(S,R){ const out={};
+    S.forEach((st,i)=>{ if(i===S.length-1||!st.dep) return; const r=R[i]||{}; if(r.skip) return;
+      const est=/مغادرة تقديرية/.test(r.note||'');
+      if(r.dep&&!est){ const d=dMin(r.dep,st.dep); if(d!=null&&d< -2) out[i]={min:-d,real:1}; return; }
+      for(let j=i+1;j<S.length;j++){ const q=R[j]||{}; if(q.skip) continue; if(!q.arr||!S[j].arr) return;
+        const tr=dMin(S[j].arr,st.dep); if(tr==null||tr<0) return; const imp=mins(q.arr)-tr, sd=mins(st.dep); let e=sd-imp; if(e<-720) e+=1440; if(e>720) e-=1440;
+        if(e>10) out[i]={min:e,real:0,at:String(Math.floor(((imp%1440)+1440)%1440/60)).padStart(2,'0')+':'+String((((imp%1440)+1440)%1440)%60).padStart(2,'0')}; return; } });
+    return out; }
   function legStops(t){ let L=(t.stops||[]).map(s=>({st:s[0],arr:s[1]||'',dep:s[2]||''}));
     if(!L.length) L=[{st:t.fr,arr:'',dep:t.t0},{st:t.to,arr:t.t1,dep:''}];
     else { if(L[0].st!==t.fr) L.unshift({st:t.fr,arr:'',dep:t.t0}); if(L[L.length-1].st!==t.to) L.push({st:t.to,arr:t.t1,dep:''}); }
@@ -2488,7 +2502,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const started=x=>{ const r=x.s.R[0]; return !!(r&&(r.dep||r.skip)); };
     const ago=x=>{ const t0=mins(x.t.t0); if(t0==null||!today) return 0; let d=nm-t0; if(d<-720) d+=1440; return d; };
     const oldNoDep=x=>x.s.k==='late'&&!started(x)&&(!today||ago(x)>60);
-    const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)), needS=new Set(need);
+    const ear=x=>Object.keys(opsEarly(x.s.S,x.s.R)).length;   // محطات غادر منها قبل الموعد
+    const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)||(x.s.k==='run'&&ear(x))), needS=new Set(need);
     const stale=legs.filter(x=>oldNoDep(x)&&!needS.has(x));
     const run=legs.filter(x=>x.s.k==='run'&&!needS.has(x));
     const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })()));
@@ -2508,10 +2523,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>drvCtc(iq,1)).join(' + ');
       const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
         :mode==='run'?`${lastEv(x)||'🟢 جارية'} ${x.s.d!=null?dTag(x.s.d):''}`:mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
+      const ne=ear(x), what2=what+(ne?` · <span class="ops-bad">⚠️ غادر قبل الموعد من ${ne} محطة</span>`:'');
       return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)">
         <div data-opsopen="${esc(x.t.trip)}" style="display:grid;grid-template-columns:minmax(90px,110px) minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;cursor:pointer">
           <div><b style="font-size:15px">${esc(x.t.trip)}</b><div class="bnote" style="margin:0">${esc(x.it.duty)}</div></div>
-          <div style="min-width:0">${what}<div class="bnote" style="margin:0">${esc(x.t.fr)} → ${esc(x.t.to)} · <span dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</span></div></div>
+          <div style="min-width:0">${what2}<div class="bnote" style="margin:0">${esc(x.t.fr)} → ${esc(x.t.to)} · <span dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</span></div></div>
           <div class="bnote" style="margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis">${drv}${mode==='run'?'<br>'+prog(x):''}</div>
           <div style="display:flex;gap:6px;align-items:center">${mode==='need'||mode==='upc'?actBtn(x):''}<span class="bnote" style="margin:0">${op?'▲':'▼'}</span></div></div>
         ${op?`<div style="padding:0 8px 8px">${opsCard(x)}</div>`:''}</div>`; };
@@ -2545,11 +2561,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
     const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(t.trip), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
       const dep0=s.R[0]&&s.R[0].dep, dd=dep0?dMin(dep0,t.t0):null, lastR=s.R[s.R.length-1], da=lastR&&lastR.arr?dMin(lastR.arr,t.t1):null;
+      const EAR=opsEarly(s.S,s.R);
       let inBus=0; const rows=s.S.map((st,i)=>{ const r=s.R[i]||{}, on=+r.on||0, off=+r.off||0; if(!r.skip) inBus+=on-off; const dis=opsCanW()?'':' disabled', first=i===0, last=i===s.S.length-1;
         return `<tr class="${r.skip?'ops-skip':''}" data-ops="${esc(t.trip)}" data-seq="${i}" data-st="${esc(st.st)}" data-duty="${esc(it.duty)}">
           <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
           <td>${first?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
-          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${r.dep&&st.dep?dTag(dMin(r.dep,st.dep)):''}`}</td>
+          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${EAR[i]&&!EAR[i].real?`<span class="ops-bad">⚠️ غالباً غادر قبل الموعد ~${EAR[i].min} د</span><div class="bnote" style="margin:0">حسب وصوله للمحطة اللي بعدها (غادر تقريباً ${EAR[i].at})</div>`:r.dep&&st.dep?depTag(dMin(r.dep,st.dep)):''}`}</td>
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
