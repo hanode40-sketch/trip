@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1223c"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1223d"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 else{document.documentElement.classList.add('tc-mode');document.write('<style>.tc-mode .wrap>*:not(:first-child):not(#card-view){display:none!important}.tc-mode #card-view{display:block!important}</style>');}
 </script>
@@ -2553,10 +2553,20 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const c=(OPS.capt||[]).find(v=>v.kind==='issue'&&capId(v)===id); if(!c) return;
     const it=(dayItems()||[]).find(x=>x.trips.some(t=>t.trip===c.trip));
     const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
-    const bus=it&&typeof busOf==='function'?busOf(it):'';
-    const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${it&&it.garage?'\n🏢 الكراج: '+it.garage:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${/عطل|حادث/.test(capTxt(c))?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${(it&&it.garage)||'الرحلة'} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:'نرجو المتابعة والتصرف.'}\n— غرفة العمليات`;
-    const how=waHowGet(), t=encodeURIComponent(txt);
-    if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
+    const bus=it&&typeof busOf==='function'?busOf(it):'', g0=(it&&it.garage)||'';
+    // غرفة العمليات تختار الكراج (افتراضياً كراج الواجب) وهل تطلب حافلة إسناد
+    const GL=[...new Set(GAR.map(x=>x[1]))], need=/عطل|حادث/.test(capTxt(c));
+    const body=`<div class="bnote" style="margin:4px 0">🚌 ${esc(c.trip)} · واجب ${esc(c.duty||'')} — <b>${esc(capTxt(c))}</b> (${esc(c.at)})${g0?` · كراج الرحلة: <b>${esc(g0)}</b>`:''}</div>
+      <div class="bnote" style="margin:8px 0 4px">🏢 أرسل البلاغ لكراج:</div>
+      <div class="ops-yn" id="cgG" data-v="${esc(g0)}" style="flex-wrap:wrap">${GL.map(g=>`<button class="bchip${g===g0?' on':''}" data-v="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:700"><input type="checkbox" id="cgSup"${need?' checked':''}> 🛠 طلب حافلة إسناد من هذا الكراج</label>`;
+    qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',m=>{
+      const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
+      const sup=m.querySelector('#cgSup').checked;
+      const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— غرفة العمليات`;
+      const how=waHowGet(), t=encodeURIComponent(txt);
+      if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
+    });
   }
   $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgar]'); if(g) capGarage(g.dataset.capgar); });
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-capok]'), d=e.target.closest('[data-capdone]'); if(a) capOk(a.dataset.capok); else if(d){ CAP_SHOW_DONE=!CAP_SHOW_DONE; drawOps(); } });

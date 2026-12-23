@@ -109,3 +109,4 @@ NWI18N.add({ '📤 إرسال البلاغ للكراج': '📤 Send report to d
   [/^(عرض|إخفاء) المغلقة \((\d+)\)$/, (m, a, n) => (a === 'عرض' ? 'Show' : 'Hide') + ' closed (' + n + ')'],
   [/^🔒 مغلق —(.*)$/, '🔒 Closed —$1']
 ]);
+NWI18N.add({ '💬 فتح الواتساب': '💬 Open WhatsApp', '🏢 أرسل البلاغ لكراج:': '🏢 Send the report to depot:', '🛠 طلب حافلة إسناد من هذا الكراج': '🛠 Request a support bus from this depot' }, []);
