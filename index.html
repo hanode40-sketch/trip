@@ -2554,7 +2554,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const it=(dayItems()||[]).find(x=>x.trips.some(t=>t.trip===c.trip));
     const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
     const bus=it&&typeof busOf==='function'?busOf(it):'';
-    const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${it&&it.garage?'\n🏢 الكراج: '+it.garage:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\nنرجو المتابعة والتصرف — غرفة العمليات`;
+    const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${it&&it.garage?'\n🏢 الكراج: '+it.garage:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${/عطل|حادث/.test(capTxt(c))?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${(it&&it.garage)||'الرحلة'} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:'نرجو المتابعة والتصرف.'}\n— غرفة العمليات`;
     const how=waHowGet(), t=encodeURIComponent(txt);
     if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
   }
