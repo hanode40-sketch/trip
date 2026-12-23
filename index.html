@@ -5,12 +5,12 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1223d"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1224r"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 else{document.documentElement.classList.add('tc-mode');document.write('<style>.tc-mode .wrap>*:not(:first-child):not(#card-view){display:none!important}.tc-mode #card-view{display:block!important}</style>');}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نورث ويست باص - إرسال مسار الرحلة للكابتن</title>
+<title>نورث ويست باص - إدارة الرحلات</title>
 <style>
   :root {
     --border: #e0e0e0; --border-strong: #bbb; --surface-1: #f7f7f7; --surface-2: #ffffff;
@@ -1121,7 +1121,7 @@ function nwLogSend(act, drv){
   try{
     if(!window.NWAuth||!NWAuth.log) return;
     const trip=selectedTrip?(selectedTrip.code||selectedTrip.dutyCode||''):'';
-    // الإرسال اليدوي يتسجل بنفس طريقة لوحة الإرسال (يطلع ✓ في اللوحة + سجل النشاط) — وإذا فشل نرجع للسجل العادي
+    // الإرسال اليدوي يتسجل بنفس طريقة لوحة الترحيل (يطلع ✓ في اللوحة + سجل النشاط) — وإذا فشل نرجع للسجل العادي
     const duty=selectedTrip&&selectedTrip.dutyCode, date=tripDateInput.value;
     const fallback=()=>NWAuth.log(act, trip, [drv&&drv.name, date, busInput&&busInput.value.trim()?('باص '+busInput.value.trim()):'', drv&&drv.iqama?('إقامة '+drv.iqama):''].filter(Boolean).join(' · '));
     if(NWAuth.call&&duty&&drv&&drv.iqama&&/^\d{4}-\d{2}-\d{2}$/.test(date))
@@ -1167,7 +1167,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
       window.__tcApi=api; window.__tcId=cid;
       const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
       if(!j||!j.ok||!j.data) throw (j&&j.error==='NOT_FOUND'?{nf:1}:0);
-      window.__tcSched=j.sched||{}; window.__tcOps=j.ops||null; window.__tcExit=j.exit||'';   // أرقام غرفة العمليات (من الخادم)   // مواعيد المغادرة المجدولة لمحطات الطريق (زر «غادرت»)
+      window.__tcSched=j.sched||{}; window.__tcOps=j.ops||null; window.__tcExit=j.exit||'';   // أرقام مركز التحكم CDC (من الخادم)   // مواعيد المغادرة المجدولة لمحطات الطريق (زر «غادرت»)
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
       [x.p1,x.p2].forEach((p,i)=>{ if(p){ n.set('n'+(i+1),p.name||''); n.set('i'+(i+1),p.iqama||''); n.set('m'+(i+1),p.mobile||''); } });
       if(x.ex) n.set('x',JSON.stringify(x.ex));
@@ -1246,7 +1246,7 @@ applyUILang();
 
 /* ===== الكابتن يسجّل من رابط جدول الرحلة: «بدأت» عند أول محطة و«وصلت» عند كل محطة، مع موقعه =====
    موقع المحطة الجاية يتفعّل بعد تسجيل اللي قبلها (قفل ناعم: يقدر يفتحه بعد تأكيد، وينحسب «بدون تسجيل»).
-   لو النت ضعيف: التسجيل ينحفظ في الجوال ويرسل نفسه لاحقاً. التسجيل مبدئي — غرفة العمليات تعتمده. */
+   لو النت ضعيف: التسجيل ينحفظ في الجوال ويرسل نفسه لاحقاً. التسجيل مبدئي — مركز التحكم CDC تعتمده. */
 function captInit(groups,D){
   const id=window.__tcId, api=window.__tcApi, box=document.getElementById('cv-stops'); if(!id||!api||!box) return;
   const stN=v=>String(v||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\bnew\b/g,' ').replace(/\s-\s*[ab]\s*$/,' ').replace(/[^a-z0-9\u0600-\u06ff]/g,'');   // نفس توحيد الأسماء في الخادم
@@ -1379,7 +1379,7 @@ function captInit(groups,D){
       <div dir="${L3==='ur'?'rtl':'ltr'}" style="text-align:${L3==='ur'?'right':'left'}">${WARN[L3]}</div>`;
     note.querySelectorAll('[data-wl]').forEach(b=>b.onclick=()=>{ L3=b.dataset.wl; try{ localStorage.setItem('tcWarnL',L3); }catch(_){} paintNote(); }); };
   paintNote(); box.prepend(note);
-  // «عندي مشكلة»: بلاغ فوري لغرفة العمليات مع موقع الكابتن
+  // «عندي مشكلة»: بلاغ فوري لمركز التحكم CDC مع موقع الكابتن
   const ISS=[['breakdown','🔧 عطل في الحافلة','Bus breakdown','بس خراب','बस ख़राब'],['accident','🚧 حادث','Accident','حادثہ','दुर्घटना'],['traffic','🚦 زحمة / تأخير','Traffic / delay','ٹریفک / تاخیر','ट्रैफ़िक / देरी'],
     ['passenger','🧍 مشكلة راكب','Passenger problem','مسافر کا مسئلہ','यात्री की समस्या'],['road','⛔ طريق مقفول','Road closed','سڑک بند','सड़क बंद'],['other','❓ مشكلة ثانية','Other problem','دوسرا مسئلہ','दूसरी समस्या']];
   const ib=document.createElement('div'); ib.className='cpt-note'; ib.style.cssText='margin:0 0 12px';
@@ -1393,9 +1393,9 @@ function captInit(groups,D){
     else { bg='#b91c1c'; tx=GERR==='denied'?'❌ الموقع مرفوض للمتصفح — اسمح بالموقع من إعدادات الجوال<br><small>Location blocked — allow it in phone settings</small>':'❌ الموقع مقفل — شغّل الموقع (GPS) واضغط «سماح»<br><small>Location off — turn on GPS and tap Allow · لوکیشن آن کریں</small>'; }
     gbar.innerHTML=`<div style="padding:9px 12px;border-radius:12px;background:${bg};color:#fff;font-weight:800;font-size:14px;text-align:center;line-height:1.5">${tx}</div>`; };
   updGps(); setInterval(updGps,5000); window.__updGps=updGps;
-  // 📞 التواصل مع غرفة العمليات: الأرقام من الخادم (ما تنكتب في الصفحة)
+  // 📞 التواصل مع مركز التحكم CDC: الأرقام من الخادم (ما تنكتب في الصفحة)
   const OPSC=window.__tcOps, opsWa=()=>{ const t=`كابتن ${(D.p1&&D.p1.name)||''} — رحلة ${(groups[0]||{}).code||''} · واجب ${D.code||''}:\n`; return 'https://wa.me/'+OPSC.wa+'?text='+encodeURIComponent(t); };
-  const opsBtns=()=>OPSC?`<div style="display:flex;gap:8px;margin-top:8px">${OPSC.call?`<a href="tel:${OPSC.call}" style="${BTN};flex:1;background:#0f766e">📞 اتصل بغرفة العمليات<br><small>Call operations room</small><br><span dir="ltr" style="font-size:15px">${OPSC.call.replace(/^(800)(\d{3})(\d+)$/,'$1 $2 $3')}</span></a>`:''}${OPSC.wa?`<a href="${opsWa()}" target="_blank" rel="noopener" style="${BTN};flex:1;background:#16a34a">💬 واتساب غرفة العمليات<br><small>WhatsApp operations room</small></a>`:''}</div><div style="font-size:12px;color:#64748b;text-align:center;margin-top:4px">🚫 اتصل والحافلة واقفة · Call only when the bus is stopped · بس رکی ہو تب کال کریں</div>`:'';
+  const opsBtns=()=>OPSC?`<div style="display:flex;gap:8px;margin-top:8px">${OPSC.call?`<a href="tel:${OPSC.call}" style="${BTN};flex:1;background:#0f766e">📞 اتصل بمركز التحكم CDC<br><small>Call operations room</small><br><span dir="ltr" style="font-size:15px">${OPSC.call.replace(/^(800)(\d{3})(\d+)$/,'$1 $2 $3')}</span></a>`:''}${OPSC.wa?`<a href="${opsWa()}" target="_blank" rel="noopener" style="${BTN};flex:1;background:#16a34a">💬 واتساب مركز التحكم CDC<br><small>WhatsApp operations room</small></a>`:''}</div><div style="font-size:12px;color:#64748b;text-align:center;margin-top:4px">🚫 اتصل والحافلة واقفة · Call only when the bus is stopped · بس رکی ہو تب کال کریں</div>`:'';
   if(OPSC){ const oc=document.createElement('div'); oc.innerHTML=opsBtns(); ib.appendChild(oc); }
   // «عندي مشكلة» يتفعّل مع بداية الرحلة (لما ينفتح زر «بدأت» أو يسجّل البداية) — يمنع البلاغات قبل الرحلة بالغلط
   const issBtn=ib.querySelector('button'), issHtml=issBtn.innerHTML;
@@ -1420,8 +1420,8 @@ function captInit(groups,D){
       const ev=Object.assign(mk(g,Math.max(k,0),'issue'),{issue:b.dataset.iss}); ev.dist='';
       const ok=await send(ev); if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); }
       m.remove();
-      if(OPSC&&OPSC.call){ if(confirm('✅ وصل البلاغ لغرفة العمليات.\nتبي تتصل فيهم الحين؟ (والحافلة واقفة)\n\nYour report was sent. Call the operations room now?')) location.href='tel:'+OPSC.call; }
-      else alert('✅ وصل البلاغ لغرفة العمليات — إذا تحتاج مساعدة عاجلة اتصل فيهم.\nYour report was sent to the operations room — call them if you need urgent help.'); }); };
+      if(OPSC&&OPSC.call){ if(confirm('✅ وصل البلاغ لمركز التحكم CDC.\nتبي تتصل فيهم الحين؟ (والحافلة واقفة)\n\nYour report was sent. Call the operations room now?')) location.href='tel:'+OPSC.call; }
+      else alert('✅ وصل البلاغ لمركز التحكم CDC — إذا تحتاج مساعدة عاجلة اتصل فيهم.\nYour report was sent to the operations room — call them if you need urgent help.'); }); };
   paint(); flush(); window.addEventListener('online',flush); setInterval(paint,60e3);
   // تسجيلات الواجب من النظام (من أي رابط — الكابتن الثاني يكمل من حيث وصل الأول). تتحدث كل ما يرجع الكابتن للصفحة
   const pull=()=>fetch(api,{method:'POST',body:JSON.stringify({action:'tcEvt',id,list:1})}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; let ch=false;
@@ -1808,7 +1808,7 @@ function captInit(groups,D){
   showBar();
 })();
 </script>
-<!-- ================= لوحة الإرسال اليومية (على أساس واجب الكابتن) ================= -->
+<!-- ================= لوحة الترحيل اليومية (على أساس واجب الكابتن) ================= -->
 <style>
   .bwrap{max-width:none;margin:0 auto 14px;padding:0 4px}
   #supPage{display:none}.bwrap.rep>*:not(#supPage){display:none!important}.bwrap.rep>#supPage{display:block}
@@ -2071,16 +2071,16 @@ html.nw-ro [data-fnok]{pointer-events:none}
 </style>
 <div class="bwrap" id="bWrap" style="display:none">
   <div id="supPage"></div>
-<script>/* فتح «حافلات الإسناد» أو السجل مباشرة: نخفي لوحة الإرسال من أول لحظة بدل ما تظهر ثم تتحول */
+<script>/* فتح «حافلات الإسناد» أو السجل مباشرة: نخفي لوحة الترحيل من أول لحظة بدل ما تظهر ثم تتحول */
 (function(){ var h=location.hash; if(!/^#(support|log|sup|supf)$/.test(h)) return;
   document.getElementById('bWrap').classList.add('rep');
   document.getElementById('supPage').innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري التحميل...</div>';
-  if(h==='#support'){ document.title='حافلات الإسناد · أدوات التشغيل';
+  if(h==='#support'){ document.title='إدارة حافلات الإسناد · منصة إدارة العمليات';
     var t=function(){ var e=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!e) return false;
-      if(!e.dataset.t0){ e.dataset.t0=e.textContent; sm.dataset.t0=sm.textContent; } var en=(localStorage.getItem('hubLang')==='en'); e.textContent=en?'Support Buses':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(en?'حافلات الإسناد':'Support Buses'); return true; };
+      if(!e.dataset.t0){ e.dataset.t0=e.textContent; sm.dataset.t0=sm.textContent; } var en=(localStorage.getItem('hubLang')==='en'); e.textContent=en?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(en?'حافلات الإسناد':'Replacement Bus Management'); return true; };
     if(!t()){ var mo=new MutationObserver(function(){ if(t()) mo.disconnect(); }); mo.observe(document.documentElement,{childList:true,subtree:true}); setTimeout(function(){ mo.disconnect(); },15000); } }
 })();</script>
-  <div class="btabs"><button data-bt="board" class="on">📋 لوحة الإرسال</button><button data-bt="ops" style="display:none">🛰️ غرفة العمليات</button><button data-bt="locs">📍 المواقع</button><button data-bt="manual">✍️ إرسال يدوي</button></div>
+  <div class="btabs"><button data-bt="board" class="on">📋 لوحة الترحيل</button><button data-bt="ops" style="display:none">🛰️ مركز التحكم CDC</button><button data-bt="locs">📍 دليل المواقع التشغيلية</button><button data-bt="manual">✍️ إرسال الرحلة يدويًا</button></div>
   <div id="bLocs" style="display:none">
     <div class="bpanel">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2158,7 +2158,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const gN=g=>{ const p=String(g||'').replace(/كراج|garage|depot/gi,'').split(/[\/|]/).map(t=>t.trim()).filter(Boolean), all=p.join(' '); if(!all) return ''; const m=G_AL.find(x=>x[0].test(all)); return m?m[1]:p[0].replace(/\s+/g,' '); };
   const NODISP=s=>/no dispatch/i.test(s||'');
 
-  let OPS_MODE=false;   // تبويب غرفة العمليات
+  let OPS_MODE=false;   // تبويب مركز التحكم CDC
   let SCHED=null, META={}, DUTIES=[], ROSTER=null, SENT={}, BUSES={}, MATES={}, SUBS=[], FILTER='miss', LOADING=0, EXTRAS=[], EXD=[]; let CANC={};   // الرحلات الملغاة لهذا اليوم: رحلة الخروج ← {reason,by,at}
   const REASONS=['رفض الرحلة','مريض','غياب','ظرف طارئ','تأخر','أخرى'];
   const LEAD_H=6;    // احتياطي: لو ما فيه وردية تغطي وقت المغادرة — الموعد = المغادرة − 6 ساعات
@@ -2211,13 +2211,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   if(!canUp){ const mb=document.querySelector('[data-bt="manual"]'); if(mb) mb.remove(); }   // الإرسال اليدوي للمدير والمشرف فقط
   if(wrap) wrap.parentNode.insertBefore($('bWrap'),wrap);
   $('bWrap').style.display='';
-  // غرفة العمليات مخفية — قيد البناء: تظهر للمدير بس، وبعد فتح الصفحة مرة بـ ?ops=1 (يتذكرها المتصفح). ?ops=0 يخفيها
+  // مركز التحكم CDC مخفية — قيد البناء: تظهر للمدير بس، وبعد فتح الصفحة مرة بـ ?ops=1 (يتذكرها المتصفح). ?ops=0 يخفيها
   const OPS_PREVIEW=(()=>{ const isM=auth.role==='مدير'||auth.role==='مدير تنفيذي'; let f=''; try{ const q=new URLSearchParams(location.search).get('ops');
       if(q==='1') localStorage.removeItem('nwOpsPreview'); if(q==='0') localStorage.setItem('nwOpsPreview','0'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
-    return (isM&&f!=='0')||auth.role==='غرفة العمليات'; })();   // حساب غرفة العمليات (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
-  if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ غرفة العمليات (تجريبي)'; } }
+    return (isM&&f!=='0')||auth.role==='غرفة العمليات'; })();   // حساب مركز التحكم CDC (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
+  if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ مركز التحكم CDC (تجريبي)'; } }
   else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
-  tab((()=>{ if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على غرفة العمليات
+  tab((()=>{ if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
 
   /* ---------- الجدول ---------- */
   /* نسختين: الجدول الحالي + السابق. أي تاريخ قبل بداية الجدول الحالي يقرأ السابق */
@@ -2455,7 +2455,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return `<div class="bwarn" style="border-color:#2563eb;background:#eff6ff;color:#1e3a8a">🌙 ${main?`مهمتك تشمل كمان ${nn==null?'…':'<b>'+nn+'</b>'} واجب من رحلات <b>${lbl}</b>`:`رحلات ورديتك الحالية بتاريخ <b>${lbl}</b>`} <button class="bbtn sm" data-shdate="${od}" style="margin-inline-start:8px">فتح رحلات ${lbl} ←</button></div>`;
   }
 
-  /* ================= غرفة العمليات: الوصول/المغادرة الفعلية والركاب لكل محطة + الأعطال (المعلومة من مرحّل المحطة عبر اللاسلكي) ================= */
+  /* ================= مركز التحكم CDC: الوصول/المغادرة الفعلية والركاب لكل محطة + الأعطال (المعلومة من مرحّل المحطة عبر اللاسلكي) ================= */
   let OPS={stops:{},issues:[],trips:{},capt:[]}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
   const opsCanW=()=>!document.documentElement.classList.contains('nw-ro');
@@ -2497,13 +2497,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d}:{k:'run',lbl:'🟢 جارية',R,S,d}; }
     if(today&&t0!=null&&nm!=null&&nm-t0>10) return {k:'late',lbl:'🔴 ما تسجّلت مغادرتها',R,S};   // بدون لفّ منتصف الليل: رحلة 13:00 ما تصير «متأخرة» الساعة 00:20
     return {k:'wait',lbl:'⏳ لم تبدأ',R,S}; }
-  /* ---- 🚨 بلاغات الكباتن (زر «عندي مشكلة في الطريق» في رابط جدول الرحلة): قائمة أعلى غرفة العمليات + تنبيه صوتي للجديد
+  /* ---- 🚨 بلاغات الكباتن (زر «عندي مشكلة في الطريق» في رابط جدول الرحلة): قائمة أعلى مركز التحكم CDC + تنبيه صوتي للجديد
      «تم التعامل» ينحفظ كسجل في «الأعطال والمشاكل» بمعرّف ثابت (CAP-رحلة-وقت) فيشوفه كل الموظفين ---- */
   const capId=c=>'CAP-'+nk(c.trip)+'-'+String(c.at||'').replace(/\D/g,'');
   const capTxt=c=>String(c.station||'').replace(/^بلاغ:\s*/,'');
   let CAP_SEEN=null, CAP_SHOW_DONE=false;
   function capBeep(){ try{ const A=new (window.AudioContext||window.webkitAudioContext)(); [0,0.35,0.7].forEach(t=>{ const o=A.createOscillator(), g=A.createGain(); o.frequency.value=880; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(0.25,A.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001,A.currentTime+t+0.3); o.start(A.currentTime+t); o.stop(A.currentTime+t+0.3); }); }catch(_){} }
-  /* تواصل مباشر مع الكابتن (غرفة العمليات): اتصال + واتساب — نفس رقم الواتساب المعتمد في لوحة الإرسال. mini = أيقونات بس (سطر العرض المختصر) */
+  /* تواصل مباشر مع الكابتن (مركز التحكم CDC): اتصال + واتساب — نفس رقم الواتساب المعتمد في لوحة الترحيل. mini = أيقونات بس (سطر العرض المختصر) */
   function drvCtc(iq,mini){ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,''); }catch(_){}
     const nm=esc((DRV[iq]||[])[1]||iq), tel=ph.replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1');
     const how=waHowGet(), tg=how==='app'?'_self':how==='web'?'nwWaWeb':'_blank', wa=ph?`href="${esc(waLink(ph,'',how))}" target="${tg}" rel="noopener"`:'';
@@ -2511,7 +2511,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!ph) return `<span style="white-space:nowrap">👤 ${nm} <span class="bnote" style="margin:0">(ما له رقم)</span></span>`;
     return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-end:10px">👤 <b>${nm}</b> <span dir="ltr" class="bnote" style="margin:0">${esc(tel)}</span>
       <a class="bbtn sm" ${wa} style="text-decoration:none">💬 واتساب</a></span>`; }
-  /* طريقة فتح واتساب من غرفة العمليات (الكمبيوتر): تطبيق واتساب أو واتساب ويب — نفس إعداد لوحة الإرسال */
+  /* طريقة فتح واتساب من مركز التحكم CDC (الكمبيوتر): تطبيق واتساب أو واتساب ويب — نفس إعداد لوحة الترحيل */
   const waHowSel=()=>NW_MOBILE?'':`<span class="bnote" style="margin:0;display:inline-flex;gap:4px;align-items:center">💬 واتساب: <button class="bchip${waHowGet()==='app'?' on':''}" data-wahow="app">التطبيق</button><button class="bchip${waHowGet()==='web'?' on':''}" data-wahow="web">ويب</button></span>`;
   // بلاغ كابتن ← فتح كارت الرحلة والنزول له (لو مخفية بالفلتر أو قسم مطوي نفتحها)
   $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgo]'); if(!g) return; const k=g.dataset.capgo;
@@ -2554,7 +2554,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const it=(dayItems()||[]).find(x=>x.trips.some(t=>t.trip===c.trip));
     const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
     const bus=it&&typeof busOf==='function'?busOf(it):'', g0=(it&&it.garage)||'';
-    // غرفة العمليات تختار الكراج (افتراضياً كراج الواجب) وهل تطلب حافلة إسناد
+    // مركز التحكم CDC تختار الكراج (افتراضياً كراج الواجب) وهل تطلب حافلة إسناد
     const GL=[...new Set(GAR.map(x=>x[1]))], need=/عطل|حادث/.test(capTxt(c));
     const body=`<div class="bnote" style="margin:4px 0">🚌 ${esc(c.trip)} · واجب ${esc(c.duty||'')} — <b>${esc(capTxt(c))}</b> (${esc(c.at)})${g0?` · كراج الرحلة: <b>${esc(g0)}</b>`:''}</div>
       <div class="bnote" style="margin:8px 0 4px">🏢 أرسل البلاغ لكراج:</div>
@@ -2563,14 +2563,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
     qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',m=>{
       const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
       const sup=m.querySelector('#cgSup').checked;
-      const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— غرفة العمليات`;
+      const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
       const how=waHowGet(), t=encodeURIComponent(txt);
       if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
     });
   }
   $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgar]'); if(g) capGarage(g.dataset.capgar); });
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-capok]'), d=e.target.closest('[data-capdone]'); if(a) capOk(a.dataset.capok); else if(d){ CAP_SHOW_DONE=!CAP_SHOW_DONE; drawOps(); } });
-  /* ---- ▦ العرض المختصر لغرفة العمليات: عدادات + «يحتاج إجراء» فوق + الجارية سطر لكل رحلة + القادمة/المنتهية مطوية.
+  /* ---- ▦ العرض المختصر لمركز التحكم CDC: عدادات + «يحتاج إجراء» فوق + الجارية سطر لكل رحلة + القادمة/المنتهية مطوية.
      الضغط على الرحلة يفتح نفس كارتها الكامل تحتها ---- */
   let OPS_VIEW='compact'; try{ OPS_VIEW=localStorage.getItem('nwOpsView')||'compact'; }catch(_){}
   let OPS_SEC={upc:false,done:false,stale:false};
@@ -2724,7 +2724,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   async function qTrip(it,t,patch){ const o=OPS.trips[t.trip]||{}, rec={date:$('bDate').value,trip:t.trip,duty:it.duty};
     OPS_TK.forEach(x=>{ rec[x]=o[x]||''; }); Object.assign(rec,patch);
     const j=await auth.call('opsTrip',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.trips[t.trip]=Object.assign(rec,{by:j.by,at:j.at}); }
-  const qErr=e=>alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية غرفة العمليات':e.message||'تأكد من النت'));
+  const qErr=e=>alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية مركز التحكم CDC':e.message||'تأكد من النت'));
   function qModal(title,body,okLbl,onOk){ const m=document.createElement('div'); m.className='bmodal';
     m.innerHTML=`<div class="bmbox"><h3 style="margin:0 0 4px">${title}</h3>${body}<div style="display:flex;gap:8px;margin-top:10px"><button class="ops-go" id="qOk" style="flex:1">${okLbl}</button><button class="bbtn" id="qX">إلغاء</button></div></div>`;
     document.body.appendChild(m); const close=()=>m.remove(); m.querySelector('#qX').onclick=close; m.onclick=e=>{ if(e.target===m) close(); };
@@ -2754,7 +2754,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   async function opsTripSave(box,btn){ const rec={date:$('bDate').value,trip:box.dataset.optrip,duty:box.dataset.duty};
     box.querySelectorAll('[data-tf]').forEach(e=>{ rec[e.dataset.tf]=e.value; }); btn.disabled=true; btn.textContent='جاري الحفظ...';
     try{ const j=await auth.call('opsTrip',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.trips[rec.trip]=Object.assign(rec,{by:j.by,at:j.at}); }
-    catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية غرفة العمليات':e.message||'تأكد من النت')); }
+    catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية مركز التحكم CDC':e.message||'تأكد من النت')); }
     drawOps(); }
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
     const rec={date:$('bDate').value,trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:old.note||''};
@@ -3407,7 +3407,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
 
   /* ---------- لغة اللوحة: ترجمة إنجليزية لما المستخدم يختار English (نفس زر اللغة في البرنامج) ---------- */
   const EN=[
-    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['⚙️ إدارة ▾','⚙️ Admin ▾'],['📊 تقرير اليوم','📊 Day report'],['تقرير Excel لإرسال المسارات في التاريخ والكراج المختار','Excel report of route sending for the chosen date and depot'],['اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم','Choose the duty whose bus broke down — all depots, for'],['واليوم اللي قبله','and the day before'],['رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن','Bus no., duty, trip or driver name'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الإرسال','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
+    ['🛠️ سجل حافلات الإسناد','🛠️ Support Bus Log'],['⚙️ إدارة ▾','⚙️ Admin ▾'],['📊 تقرير اليوم','📊 Day report'],['تقرير Excel لإرسال المسارات في التاريخ والكراج المختار','Excel report of route sending for the chosen date and depot'],['اختر الواجب اللي تعطّلت حافلته — كل الكراجات، ليوم','Choose the duty whose bus broke down — all depots, for'],['واليوم اللي قبله','and the day before'],['رقم الحافلة أو الواجب أو الرحلة أو اسم الكابتن','Bus no., duty, trip or driver name'],['ابحث برقم الواجب أو الرحلة أو الحافلة أو اسم الكابتن','search by duty, trip, bus or driver name'],['مثال: NW18-1-1 أو 4207 أو اسم الكابتن','e.g. NW18-1-1, 4207 or driver name'],['🛠 فيه بلاغ مفتوح','🛠 Open report'],['ما فيه واجب بهذا البحث','No duty matches'],['🔁 عند الإغلاق يتغيّر','🔁 On closing, the'],['في بطاقة الواجب تلقائياً من','on the duty card changes automatically from'],['إلى حافلة الإسناد','to the support bus'],['✅ ما فيه بلاغات مفتوحة — كل البلاغات مغلقة','✅ No open reports — all closed'],['📝 فتح السجل للتحديث ←','📝 Open log to update →'],['فتح سجل حافلات الإسناد','Open support bus log'],['فتح الواجب في لوحة الترحيل','Open the duty on the board'],['إرسال لسائق الإسناد','Send to support driver'],['→ رجوع للوحة الإرسال','← Back to dispatch board'],['من تاريخ','From'],['إلى تاريخ','To'],['الكراج المرسل','Sending depot'],
     ['سبب التعطل','Breakdown reason'],['كل الأسباب','All reasons'],['حافلة / واجب / سائق / موظف','Bus / duty / driver / staff'],['🔍 عرض التقرير','🔍 Show report'],
     ['اختر الفترة واضغط «عرض التقرير»','Choose the period and press "Show report"'],['ما فيه بلاغات في هذه الفترة','No reports in this period'],['جاري التحميل...','Loading...'],
     ['عدد البلاغات','Reports'],['مفتوح (مهمة)','Open (task)'],['متوسط زمن الاستجابة','Avg. response time'],['حافلة تعطّلت','Buses broken down'],
@@ -3424,7 +3424,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     ['وهو الحين','who is now'],['مو في هذا الواجب','not in this duty'],['حسب الروستر المرفوع. بلّغه إن الرسالة ملغية ويحذفها.','per the uploaded roster. Tell him the message is cancelled and to delete it.'],
     ['وتم إبلاغه بالإلغاء','and was notified of the cancellation'],['قبل تغيّر الروستر','before the roster changed'],['تراجع','Undo'],
     ['رحلات أخرى','more trips'],['رحلة أخرى','more trip'],
-    ['📋 لوحة الإرسال','📋 Dispatch board'],['✍️ إرسال يدوي','✍️ Manual send'],['تاريخ الرحلات','Trip date'],['اليوم التالي','next day'],['اليوم','Today'],['بكرة','Tomorrow'],
+    ['📋 لوحة الترحيل','📋 Dispatch Board'],['✍️ إرسال الرحلة يدويًا','✍️ Manual Trip Dispatch'],['تاريخ الرحلات','Trip date'],['اليوم التالي','next day'],['اليوم','Today'],['بكرة','Tomorrow'],
     ['بحث برقم الواجب أو الرحلة أو الحافلة','Search by duty, trip or bus'],['مثال: NW04 أو NW28-1-1 أو اسم الكابتن أو رقم الحافلة...','e.g. NW04, NW28-1-1, driver name or bus no...'],['🚌 حافلة','🚌 bus'],
     ['كل الكراجات','All depots'],['الكراج','Depot'],['🔄 تحديث','🔄 Refresh'],['📤 رفع الجدول','📤 Upload schedule'],['📤 رفع الروستر','📤 Upload roster'],
     ['🔴 فات موعده','🔴 Overdue'],['لم يُرسل — فات الموعد','Not sent — deadline passed'],['لم يُرسل — آخر موعد','Not sent — deadline'],['لم يُرسل','Not sent'],['تم الإرسال','Sent'],['لا يعمل اليوم','Not running today'],['الكل','All'],
@@ -3453,7 +3453,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     ['📤 رفع جدول الرحلات','📤 Upload trip schedule'],['جاري قراءة الملف...','Reading file...'],['ما فيه جدول رحلات مرفوع بعد.','No trip schedule uploaded yet.'],
     ['الشميسي','Shumaisi'],['الرياض','Riyadh'],['المدينة','Madinah'],['تبوك','Tabuk'],['جازان','Jazan'],['خميس مشيط','Khamis Mushait'],['حائل','Hail'],['البشائر','Al Bashayer'],['بريدة','Buraydah'],
     // المواقع
-    ['📍 المواقع','📍 Locations'],['🔍 ابحث باسم الموقع أو رقم المسار (مثل NW15)','🔍 Search by location name or route (e.g. NW15)'],['🏠 السكن','🏠 Housing'],['🚏 المحطات','🚏 Stations'],['☕ الاستراحات','☕ Rest stops'],['الكل','All'],['🗺️ فتح الخريطة','🗺️ Open map'],
+    ['📍 دليل المواقع التشغيلية','📍 Operational Locations'],['🔍 ابحث باسم الموقع أو رقم المسار (مثل NW15)','🔍 Search by location name or route (e.g. NW15)'],['🏠 السكن','🏠 Housing'],['🚏 المحطات','🚏 Stations'],['☕ الاستراحات','☕ Rest stops'],['الكل','All'],['🗺️ فتح الخريطة','🗺️ Open map'],
     ['📋 نسخ الرابط','📋 Copy link'],['✓ تم النسخ','✓ Copied'],['لا يوجد رابط','No link'],['روابط مختلفة','different links'],[' — نتيجة البحث «',' — search results “'],['»','”'],[' موقع',' locations'],
     ['سكن ','Housing '],['سكن','Housing'],
     // المخالفات المرورية
@@ -3758,7 +3758,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       y+=14; });
     g.setLineDash([6,5]); g.strokeStyle='#999'; g.strokeRect(P,y,W-2*P,nL.length*30+20); g.setLineDash([]);
     g.fillStyle='#111827'; g.font='20px '+F; g.textAlign='right'; nL.forEach((ln,i)=>g.fillText(ln,W-P-14,y+25+i*30)); y+=nL.length*30+40;
-    g.fillStyle='#111827'; g.font='20px '+F; g.textAlign='right'; g.fillText('سُجّلت في لوحة الإرسال بواسطة: '+(x.by||'')+(x.at?' — '+x.at:''),W-P,y+24);
+    g.fillStyle='#111827'; g.font='20px '+F; g.textAlign='right'; g.fillText('سُجّلت في لوحة الترحيل بواسطة: '+(x.by||'')+(x.at?' — '+x.at:''),W-P,y+24);
     g.textAlign='left'; g.fillStyle='#64748b'; g.font='16px '+F; g.fillText('Northwest Bus · '+(x.id||''),P,y+24);
     return c;
   }
@@ -3792,7 +3792,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <h2>بيانات الحافلة</h2><table>${row('رقم الحافلة',x.bus)}${row('اللوحة',x.plate)}${row('الكراج',x.garage)}${row('التاريخ',dd)}${row('وقت الخروج',x.out)}${row('وقت العودة المتوقع',x.back)}${row('وقت العودة الفعلي',x.backAt||'لم تُسجّل بعد')}</table>
       <h2>بيانات السائق</h2><table><tr><th>اسم السائق</th><td>${esc(x.name)}</td><th>رقم الجوال</th><td dir="ltr">${esc(n?(window.waShow?waShow(n):n):'')}</td></tr><tr><th>رقم الإقامة</th><td colspan="3">${esc(x.iqama)}</td></tr></table>
       <div class="nt">يُقر السائق باستلام الحافلة المذكورة أعلاه للغرض الموضح، ويتحمّل المسؤولية عن الحافلة وأي مخالفات مرورية تُسجّل عليها خلال فترة الخروج حتى إعادتها للكراج.</div>
-      <div class="f"><div>سُجّلت إلكترونياً في لوحة الإرسال بواسطة: <b>${esc(x.by||auth.name||'')}</b>${x.at?' — '+esc(x.at):''}</div></div>
+      <div class="f"><div>سُجّلت إلكترونياً في لوحة الترحيل بواسطة: <b>${esc(x.by||auth.name||'')}</b>${x.at?' — '+esc(x.at):''}</div></div>
       <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
     w.document.close();
   }
@@ -4199,7 +4199,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const LIM=GLIM(), me=String(auth.name||'').trim(), GOPT=LIM||GKNOWN;
     const scope=x=>!LIM||LIM.includes(x.garage)||String(x.by||'').trim()===me;   // كل موظف يشوف بلاغات كراجه (+ اللي فتحها هو)
     m.innerHTML=`<div class="rp"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap"><div><h2 style="margin:0">🛠️ ${prog?'حافلات الإسناد':'سجل حافلات الإسناد'}</h2>${prog?`<div class="s">افتح بلاغ تعطّل، تابع البلاغات المفتوحة، وراجع السجل${LIM?' — '+esc(LIM.map(gN).join('، ')):''}</div>`:''}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${prog?'<button class="bbtn p" id="rNew" style="font-size:15px;padding:10px 18px">➕ بلاغ جديد</button>':''}<button class="bbtn" id="rBack">${prog?'📋 لوحة الإرسال':'→ رجوع للوحة الإرسال'}</button></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${prog?'<button class="bbtn p" id="rNew" style="font-size:15px;padding:10px 18px">➕ بلاغ جديد</button>':''}<button class="bbtn" id="rBack">${prog?'📋 لوحة الترحيل':'→ رجوع للوحة الإرسال'}</button></div></div>
       ${prog?'<div id="rOpen"></div><h3 style="margin:16px 0 8px">🗂️ السجل</h3>':''}
       <div class="xform" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <label>من تاريخ <input id="rF" type="date" value="${first}"></label>
@@ -4236,7 +4236,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           ${tbl('✅ مصير الحافلة',tally(VIEW.filter(x=>x.status==='closed'),x=>SUP_FATES[x.fate]||x.fate),L('المصير','Outcome'))}
         </div>
         <div style="overflow:auto;max-height:none"><table class="rtb"><tr><th>${L('التاريخ','Date')}</th><th>${L('الواجب / الرحلة','Duty / trip')}</th><th>${L('المتعطلة','Broken')}</th><th>${L('الإسناد','Support')}</th><th>${L('الكراج','Depot')}</th><th>${L('السبب','Reason')}</th><th>${L('الموقع','Location')}</th><th>${L('التعطل','Breakdown')}</th><th>${L('الوصول','Arrival')}</th><th>${L('الاستجابة','Response')}</th><th>${L('السائق','Driver')}</th><th>${L('الحالة','Status')}</th><th>${L('بواسطة','By')}</th><th></th></tr>
-        ${VIEW.map(x=>`<tr${x.status!=='closed'?' style="background:rgba(220,38,38,.07)"':''}><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.duty)}<div class="s">${esc(x.trip)}</div></td><td><b>${esc(x.brokenBus)}</b></td><td>${esc(x.supBus)}</td><td>${esc(gN(x.garage))}</td><td>${esc(x.reason)}</td><td>${esc(x.location)}${x.mapUrl?` <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">📍</a>`:''}</td><td>${esc(fmtDT(x.breakAt))}</td><td>${esc(fmtDT(x.arriveAt))}</td><td>${resp(x)==null?'—':durTxt(resp(x))}</td><td>${esc([x.d1Name,x.d2Name].filter(Boolean).join(' + '))}</td><td>${x.status==='closed'?'✅ '+esc(SUP_FATES[x.fate]||x.fate):'<b style="color:#dc2626">⚠️ '+L('مفتوح','Open')+'</b>'}</td><td>${esc(x.by)}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap;min-width:150px">${x.status!=='closed'?`${x.arriveAt?'':`<button class="bbtn sm" data-ra="arr" data-id="${esc(x.id)}">📍 وصلت الموقع</button>`}<button class="bbtn sm p" data-ra="close" data-id="${esc(x.id)}">✅ إغلاق البلاغ</button>`:''}<button class="bbtn sm" data-ra="go" data-id="${esc(x.id)}" title="فتح الواجب في لوحة الإرسال">📋</button><button class="bbtn sm wa" data-ra="wa" data-id="${esc(x.id)}" title="إرسال لسائق الإسناد">📤</button><button class="bbtn sm" data-ra="img" data-id="${esc(x.id)}" title="صورة النموذج">🖼</button><button class="bbtn sm" data-ra="print" data-id="${esc(x.id)}" title="طباعة / PDF">🖨️</button>${supCanDel(x)?`<button class="bbtn sm" data-ra="del" data-id="${esc(x.id)}" title="حذف" style="color:#dc2626">🗑</button>`:''}</div></td></tr>`).join('')}</table></div>`; };
+        ${VIEW.map(x=>`<tr${x.status!=='closed'?' style="background:rgba(220,38,38,.07)"':''}><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.duty)}<div class="s">${esc(x.trip)}</div></td><td><b>${esc(x.brokenBus)}</b></td><td>${esc(x.supBus)}</td><td>${esc(gN(x.garage))}</td><td>${esc(x.reason)}</td><td>${esc(x.location)}${x.mapUrl?` <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">📍</a>`:''}</td><td>${esc(fmtDT(x.breakAt))}</td><td>${esc(fmtDT(x.arriveAt))}</td><td>${resp(x)==null?'—':durTxt(resp(x))}</td><td>${esc([x.d1Name,x.d2Name].filter(Boolean).join(' + '))}</td><td>${x.status==='closed'?'✅ '+esc(SUP_FATES[x.fate]||x.fate):'<b style="color:#dc2626">⚠️ '+L('مفتوح','Open')+'</b>'}</td><td>${esc(x.by)}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap;min-width:150px">${x.status!=='closed'?`${x.arriveAt?'':`<button class="bbtn sm" data-ra="arr" data-id="${esc(x.id)}">📍 وصلت الموقع</button>`}<button class="bbtn sm p" data-ra="close" data-id="${esc(x.id)}">✅ إغلاق البلاغ</button>`:''}<button class="bbtn sm" data-ra="go" data-id="${esc(x.id)}" title="فتح الواجب في لوحة الترحيل">📋</button><button class="bbtn sm wa" data-ra="wa" data-id="${esc(x.id)}" title="إرسال لسائق الإسناد">📤</button><button class="bbtn sm" data-ra="img" data-id="${esc(x.id)}" title="صورة النموذج">🖼</button><button class="bbtn sm" data-ra="print" data-id="${esc(x.id)}" title="طباعة / PDF">🖨️</button>${supCanDel(x)?`<button class="bbtn sm" data-ra="del" data-id="${esc(x.id)}" title="حذف" style="color:#dc2626">🗑</button>`:''}</div></td></tr>`).join('')}</table></div>`; };
     q('#rGo').onclick=async()=>{ const f=q('#rF').value, t=q('#rT').value; if(!f||!t||t<f) return alert('حدد الفترة صح');
       q('#rOut').innerHTML='<div class="bmsg">جاري التحميل...</div>';
       try{ const j=await auth.call('supportRange',{from:f,to:t});
@@ -4456,7 +4456,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
   function progHead(on){ const h=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!h) return;
-    if(on){ if(!h.dataset.t0){ h.dataset.t0=h.textContent; sm.dataset.t0=sm.textContent; } h.textContent=UI_LANG==='en'?'Support Buses':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'حافلات الإسناد':'Support Buses'); document.title='حافلات الإسناد · أدوات التشغيل'; }
+    if(on){ if(!h.dataset.t0){ h.dataset.t0=h.textContent; sm.dataset.t0=sm.textContent; } h.textContent=UI_LANG==='en'?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'حافلات الإسناد':'Replacement Bus Management'); document.title='إدارة حافلات الإسناد · منصة إدارة العمليات'; }
     else if(h.dataset.t0){ h.textContent=h.dataset.t0; sm.textContent=sm.dataset.t0; } }
   function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':location.hash==='#supf'?'supf':location.hash==='#support'?'support':'', w=$('bWrap');
     if(h==='support') SUP_RET=1; else if(h==='log'||(!h&&PG!=='supf'&&PG!=='sup')) SUP_RET=0;

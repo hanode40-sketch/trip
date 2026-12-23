@@ -15,9 +15,9 @@ NWI18N.add({
   [/^(\d+) رحلة تغيّر كابتنها$/, '$1 trips with a changed captain'], [/(\d+) رحلة جديدة/g, '$1 new trips', 1], [/(\d+) رحلة انشالت/g, '$1 trips removed', 1], [/(\d+) رحلة تغيّر كابتنها/g, '$1 trips with a changed captain', 1], [/(^|[^ء-ي])(\d+) (رحلة|صف)(?=$|[^ء-ي])/g, function (m, p, n, w) { return p + n + (w === 'صف' ? ' rows' : ' trips'); }, 1]
 ]);
 
-/* ترجمة الإضافات الجديدة: غرفة العمليات، إبلاغ الحافلة، المهام الخاصة، متابعة الورديات، أرقام الواتساب */
+/* ترجمة الإضافات الجديدة: مركز التحكم CDC، إبلاغ الحافلة، المهام الخاصة، متابعة الورديات، أرقام الواتساب */
 NWI18N.add({
-  'Northwest Bus · مسار الرحلة': 'Northwest Bus · Trip Route', '🛰️ غرفة العمليات (تجريبي)': '🛰️ Operations Room (beta)', '👁 متابعة الورديات': '👁 Shift Monitor',
+  'Northwest Bus · مسار الرحلة': 'Northwest Bus · Trip Management', 'Northwest Bus · إدارة الرحلات': 'Northwest Bus · Trip Management', '🛰️ مركز التحكم CDC (تجريبي)': '🛰️ Operations Control Center CDC (beta)', '👁 متابعة الورديات': '👁 Shift Monitor',
   '📱 أرقام الواتساب': '📱 WhatsApp Numbers', '🚌 مهمة خاصة / اختبار': '🚌 Special Mission / Test', 'ورديتك': 'Your shift', 'إبلاغ الحافلة': 'Bus notice',
   '🚌 سكّن الحافلة ▾': '🚌 Assign bus ▾', '🚌 سكّن الحافلة': '🚌 Assign bus', 'إخفاء التفاصيل ▴': 'Hide details ▴', '🚌 التسكين وجدول الرحلة:': '🚌 Bus assignment & trip schedule:',
   '🚌 تسكين الحافلة': '🚌 Bus assignment', '⚠️ ما تسكّنت — required before sending the trip schedule': '⚠️ Not assigned — required before notifying the captain',
@@ -30,7 +30,7 @@ NWI18N.add({
   'اختر الواجب اللي تعطّلت حافلته — كل الكراجات، لليوم': 'Choose the duty whose bus broke down — all depots, today', 'وأمس': 'and yesterday', '→ رجوع للوحة الإرسال': '→ Back to the sending board',
   '🚌 سجل المهام الخاصة واختبار الحافلات': '🚌 Special missions & bus tests log', '➕ تسجيل مهمة خاصة / اختبار حافلة': '➕ Register a special mission / bus test',
   'ما فيه مهام خاصة مسجّلة في هذا اليوم.': 'No special missions registered on this day.',
-  // غرفة العمليات
+  // مركز التحكم CDC
   '🟢 جارية (0)': '🟢 Running (0)', '✅ وصلت (0)': '✅ Arrived (0)', '⚠️ أعطال مفتوحة (0)': '⚠️ Open issues (0)', 'التحديث تلقائي كل دقيقة · اضغط الزر عند كل حدث — ينحفظ مباشرة': 'Auto-refresh every minute · tap the button at each event — saved instantly',
   '🔴 ما تسجّلت مغادرتها': '🔴 Departure not recorded', '▲ إخفاء': '▲ Hide', '▼ التفاصيل': '▼ Details', 'المجدول': 'Scheduled', 'الكابتن:': 'Captain:', 'بدأ': 'started', 'وصل': 'arrived',
   '❔ بدون موقع': '❔ No location', '✅ عند المحطة': '✅ At the stop', '✓ اعتمد': '✓ Approve', '⏱️ متأخرة — وش السبب؟': '⏱️ Late — what is the reason?', '🚦 زحمة': '🚦 Traffic',
@@ -66,7 +66,7 @@ NWI18N.add({}, [[/^⛔ سكيب — بعيد (.+) كم$/, '⛔ Skipped — $1 km
 NWI18N.add({}, [[/^⚠️ قبل الموعد بـ(\d+) د — تأكد من أفاقي قبل الاعتماد$/, '⚠️ $1 min before schedule — check Afaqi before approving'], [/^🚨 بلاغ الكابتن$/, '🚨 Captain report'], [/^📍 موقعه$/, '📍 location']]);
 NWI18N.add({}, [[/^📍 كان عند (.+)$/, '📍 was at $1']]);
 NWI18N.add({}, [[/^⚠️ لم يتم تسجيل الوصول — المجدول (\S+) \(فات (\d+) (س|د)\)$/, (m, t, n, u) => '⚠️ Arrival not recorded — scheduled ' + t + ' (' + n + (u === 'س' ? ' h' : ' min') + ' ago)']]);
-/* غرفة العمليات: العرض المختصر، بلاغات الكباتن، الواتساب، حالات المغادرة وزر «غادرت» */
+/* مركز التحكم CDC: العرض المختصر، بلاغات الكباتن، الواتساب، حالات المغادرة وزر «غادرت» */
 (function () {
   const ISS = { 'طريق مقفول': 'Road closed', 'عطل في الحافلة': 'Bus breakdown', 'حادث': 'Accident', 'زحمة / تأخير': 'Traffic / delay', 'مشكلة راكب': 'Passenger issue', 'مشكلة ثانية': 'Other issue' };
   const iss = t => ISS[t] || t;
