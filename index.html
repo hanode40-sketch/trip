@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1223b"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1223c"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 else{document.documentElement.classList.add('tc-mode');document.write('<style>.tc-mode .wrap>*:not(:first-child):not(#card-view){display:none!important}.tc-mode #card-view{display:block!important}</style>');}
 </script>
@@ -2534,20 +2534,31 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>drvCtc(iq)).join(''):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
         <div><button type="button" data-capgo="${esc(c.trip)}" title="فتح الرحلة" style="font:inherit;font-weight:800;cursor:pointer;padding:3px 10px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit"><span dir="ltr">${esc(c.at)}</span> · ${esc(c.trip)} <span style="font-weight:500;opacity:.8">· واجب ${esc(c.duty||'')}</span> ↗</button> — <b>${esc(capTxt(c))}</b>${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
-          ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">✓ تم التعامل — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
-        ${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">✓ تم التعامل</button>`:''}</div>`; };
+          ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">🔒 مغلق — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${!x.done?`<button class="bbtn sm" data-capgar="${esc(x.id)}" style="border-color:#2563eb;color:#2563eb">📤 إرسال البلاغ للكراج</button>`:''}${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">🔒 إغلاق البلاغ</button>`:''}</div></div>`; };
     return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:#dc2626">🚨 بلاغات الكباتن — ${open.length?open.length+' بانتظار التعامل':'كلها تم التعامل معها'}</b>
-        ${ok.length?`<button class="bbtn sm" data-capdone>${CAP_SHOW_DONE?'إخفاء':'عرض'} المنتهية (${ok.length})</button>`:''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:#dc2626">🚨 بلاغات الكباتن — ${open.length?open.length+' مفتوحة':'كلها مغلقة'}</b>
+        ${ok.length?`<button class="bbtn sm" data-capdone>${CAP_SHOW_DONE?'إخفاء':'عرض'} المغلقة (${ok.length})</button>`:''}</div>
       ${open.map(row).join('')}${CAP_SHOW_DONE?ok.map(row).join(''):''}</div>`;
   }
   async function capOk(id){
     const c=(OPS.capt||[]).find(v=>v.kind==='issue'&&capId(v)===id); if(!c) return;
-    const act=prompt('🚨 '+c.trip+' — '+capTxt(c)+' ('+c.at+')\n\nوش الإجراء اللي تم؟ (مثلاً: تواصلنا مع الكابتن / أرسلنا حافلة إسناد)',''); if(act===null) return;
+    const act=prompt('🔒 إغلاق البلاغ: '+c.trip+' — '+capTxt(c)+' ('+c.at+')\n\nوش الإجراء اللي تم؟ (مثلاً: تواصلنا مع الكابتن / أرسلنا حافلة إسناد)',''); if(act===null) return;
     const j=await auth.call('opsIssue',{date:$('bDate').value,trip:c.trip,duty:c.duty||'',station:'بلاغ الكابتن '+c.at,kind:'بلاغ الكابتن',note:capTxt(c)+(act.trim()?' — '+act.trim():''),id,status:'تم الحل'}).catch(()=>null);
     if(!j||!j.ok) return alert('تعذّر الحفظ: '+((j&&j.error)||''));
     opsLoad(true);
   }
+  /* 📤 إرسال البلاغ للكراج: رسالة واتساب جاهزة (الموظف يختار قروب/رقم الكراج) — النوع، الوقت، الرحلة، الواجب، الحافلة، الكباتن وجوالاتهم، والموقع */
+  function capGarage(id){
+    const c=(OPS.capt||[]).find(v=>v.kind==='issue'&&capId(v)===id); if(!c) return;
+    const it=(dayItems()||[]).find(x=>x.trips.some(t=>t.trip===c.trip));
+    const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
+    const bus=it&&typeof busOf==='function'?busOf(it):'';
+    const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${it&&it.garage?'\n🏢 الكراج: '+it.garage:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\nنرجو المتابعة والتصرف — غرفة العمليات`;
+    const how=waHowGet(), t=encodeURIComponent(txt);
+    if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
+  }
+  $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgar]'); if(g) capGarage(g.dataset.capgar); });
   $('bList').addEventListener('click',e=>{ const a=e.target.closest('[data-capok]'), d=e.target.closest('[data-capdone]'); if(a) capOk(a.dataset.capok); else if(d){ CAP_SHOW_DONE=!CAP_SHOW_DONE; drawOps(); } });
   /* ---- ▦ العرض المختصر لغرفة العمليات: عدادات + «يحتاج إجراء» فوق + الجارية سطر لكل رحلة + القادمة/المنتهية مطوية.
      الضغط على الرحلة يفتح نفس كارتها الكامل تحتها ---- */
