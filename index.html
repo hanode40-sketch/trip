@@ -2214,7 +2214,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // مركز التحكم CDC مخفية — قيد البناء: تظهر للمدير بس، وبعد فتح الصفحة مرة بـ ?ops=1 (يتذكرها المتصفح). ?ops=0 يخفيها
   const OPS_PREVIEW=(()=>{ const isM=auth.role==='مدير'||auth.role==='مدير تنفيذي'; let f=''; try{ const q=new URLSearchParams(location.search).get('ops');
       if(q==='1') localStorage.removeItem('nwOpsPreview'); if(q==='0') localStorage.setItem('nwOpsPreview','0'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
-    return (isM&&f!=='0')||auth.role==='غرفة العمليات'; })();   // حساب مركز التحكم CDC (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
+    return (isM&&f!=='0')||auth.role==='غرفة العمليات'||(!isM&&auth.can&&auth.can('ops')); })();   // حساب مركز التحكم CDC (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
   if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ مركز التحكم CDC (تجريبي)'; } }
   else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
   tab((()=>{ if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
