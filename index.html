@@ -2207,7 +2207,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(t==='locs') drawLocs();
     try{ localStorage.setItem('nwTripTab',t); }catch(e){}
   }
-  document.querySelector('.btabs').onclick=e=>{ const b=e.target.closest('[data-bt]'); if(b&&b.style.display!=='none'&&(canUp||b.dataset.bt!=='manual')) tab(b.dataset.bt); };
+  document.querySelector('.btabs').onclick=e=>{ const b=e.target.closest('[data-bt]'); if(b&&b.style.display!=='none'&&(canUp||b.dataset.bt!=='manual')){ if(location.hash==='#ops'&&b.dataset.bt!=='ops') history.replaceState(null,'',location.pathname+location.search); tab(b.dataset.bt); } };
+  window.addEventListener('hashchange',()=>{ if(location.hash==='#ops'&&OPS_PREVIEW) tab('ops'); });   // من القائمة الجانبية «مركز التحكم CDC»
   if(!canUp){ const mb=document.querySelector('[data-bt="manual"]'); if(mb) mb.remove(); }   // الإرسال اليدوي للمدير والمشرف فقط
   if(wrap) wrap.parentNode.insertBefore($('bWrap'),wrap);
   $('bWrap').style.display='';
@@ -2217,7 +2218,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return (isM&&f!=='0')||auth.role==='غرفة العمليات'||(!isM&&auth.can&&auth.can('ops')); })();   // حساب مركز التحكم CDC (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
   if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ مركز التحكم CDC (تجريبي)'; } }
   else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
-  tab((()=>{ if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
+  tab((()=>{ if(location.hash==='#ops'&&OPS_PREVIEW) return 'ops'; if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
 
   /* ---------- الجدول ---------- */
   /* نسختين: الجدول الحالي + السابق. أي تاريخ قبل بداية الجدول الحالي يقرأ السابق */
