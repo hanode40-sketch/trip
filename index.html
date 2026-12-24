@@ -2462,7 +2462,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* ================= مركز التحكم CDC: الوصول/المغادرة الفعلية والركاب لكل محطة + الأعطال (المعلومة من مرحّل المحطة عبر اللاسلكي) ================= */
   let OPS={stops:{},issues:[],trips:{},capt:[]}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
-  const opsCanW=()=>!document.documentElement.classList.contains('nw-ro');
+  const opsCanW=()=>!document.documentElement.classList.contains('nw-ro')&&!(auth.level&&auth.role!=='غرفة العمليات'&&auth.level('ops')==='v');   // «عرض» في مركز التحكم CDC: يشوف بدون أزرار تسجيل
   const opsKey=(trip,seq)=>trip+'|'+seq;
   async function opsLoad(force){ if(CTX) return; const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
     try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} yLoad(); }
