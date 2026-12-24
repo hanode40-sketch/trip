@@ -7,6 +7,8 @@
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
 if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1224r"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
+/* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
+if(!/[?&](card|c)=/.test(location.search)){try{if(location.hash==='#ops'||localStorage.getItem('nwTripTab')!=='manual'){document.documentElement.classList.add('tab-boot');document.write('<style>.tab-boot .wrap{display:none!important}</style>');setTimeout(function(){document.documentElement.classList.remove('tab-boot')},15000);}}catch(e){}}
 else{document.documentElement.classList.add('tc-mode');document.write('<style>.tc-mode .wrap>*:not(:first-child):not(#card-view){display:none!important}.tc-mode #card-view{display:block!important}</style>');}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2206,6 +2208,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     OPS_MODE=t==='ops'; $('bBoard').classList.toggle('ops-mode',OPS_MODE); if(typeof draw==='function'&&SCHED) draw();
     if(t==='locs') drawLocs();
     try{ localStorage.setItem('nwTripTab',t); }catch(e){}
+    document.documentElement.classList.remove('tab-boot');
   }
   document.querySelector('.btabs').onclick=e=>{ const b=e.target.closest('[data-bt]'); if(b&&b.style.display!=='none'&&(canUp||b.dataset.bt!=='manual')){ if(location.hash==='#ops'&&b.dataset.bt!=='ops') history.replaceState(null,'',location.pathname+location.search); tab(b.dataset.bt); } };
   window.addEventListener('hashchange',()=>{ if(location.hash==='#ops'&&OPS_PREVIEW) tab('ops'); });   // من القائمة الجانبية «مركز التحكم CDC»
