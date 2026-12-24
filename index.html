@@ -2315,7 +2315,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     try{ FINES={}; if(pFines){ FINES=(await pFines)||{}; if(my===LOADING) draw(); } }catch(_){}
   }
   function dayItems(){
-    const date=$('bDate').value, out=[];
+    const date=opsDate(), out=[];
     DUTIES.concat(EXD).forEach(d=>{
       const e=ROSTER&&(ROSTER[nk(d.disp.trip)]||null);
       const drivers=e?e.filter(Boolean):[];
@@ -2464,7 +2464,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
   const opsCanW=()=>!document.documentElement.classList.contains('nw-ro');
   const opsKey=(trip,seq)=>trip+'|'+seq;
-  async function opsLoad(force){ const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
+  async function opsLoad(force){ if(CTX) return; const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
     try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} yLoad(); }
   const nowHM=()=>{ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
   /* ---- 🌙 رحلات أمس اللي لسا ما خلصت (تطلع فوق مركز التحكم لما تكون على «اليوم»): الرحلة اللي تطلع قبل منتصف الليل
@@ -2472,13 +2472,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
   let Y={date:'',ops:null,roster:null,rAt:0,busy:false};
   const ydOf=d=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()-1); return iso(x); };
   async function yLoad(){
-    const td=$('bDate').value; if(!OPS_MODE||td!==iso(new Date())||Y.busy) return; const yd=ydOf(td); Y.busy=true;
+    const td=$('bDate').value; if(!OPS_MODE||td!==iso(new Date())||Y.busy||CTX) return; const yd=ydOf(td); Y.busy=true;
     try{
       if(Y.date!==yd||!Y.roster||Date.now()-Y.rAt>600e3){ const r=await auth.call('rosterGet',{date:yd});
         if(r&&r.ok){ const R={}; (r.rows||[]).forEach(x=>{ const k=nk(x[0]), v=[String(x[1]||''),String(x[2]||'')]; R[k]=v; if(k.includes('+')) k.split('+').forEach(q=>{ if(q&&!R[q]) R[q]=v; }); });
           (r.cancels||[]).forEach(c=>{ R['__x'+nk(c.trip)]=1; }); Y.roster=R; Y.rAt=Date.now(); } }
-      const j=await auth.call('opsDay',{date:yd});
-      if(j&&j.ok){ const O={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(x=>{ O.stops[opsKey(x.trip,x.seq)]=x; }); (j.trips||[]).forEach(x=>{ O.trips[x.trip]=x; }); Y.ops=O; Y.date=yd; }
+      const [j,rd]=await Promise.all([auth.call('opsDay',{date:yd}),auth.call('routeDay',{date:yd}).catch(()=>null)]); if(rd&&rd.ok) Y.buses=rd.buses||{};
+      if(j&&j.ok&&!CTX){ const O={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(x=>{ O.stops[opsKey(x.trip,x.seq)]=x; }); (j.trips||[]).forEach(x=>{ O.trips[x.trip]=x; }); Y.ops=O; Y.date=yd; }
     }catch(_){} finally{ Y.busy=false; }
     if(OPS_MODE&&$('bDate').value===td) drawOps();
   }
@@ -2505,25 +2505,22 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return out.sort((a,b)=>(b.cap?1:0)-(a.cap?1:0)||(a.k==='late'?0:1)-(b.k==='late'?0:1)||a.a0-b.a0);
   }
   let Y_ALL=false;
-  function yHtml(){
+  function yHtml(opsCard){
     const L=yLegs(); if(!L.length) return '';
     const yd=Y.date.split('-').reverse().join('/'), need=L.filter(x=>x.k==='late'||x.cap||x.open), rest=L.filter(x=>!need.includes(x));
-    const row=x=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line,rgba(148,163,184,.3))">
-        <div><b>${esc(x.t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(x.it.duty)}</span> · <span style="font-size:13px">${esc(x.t.fr)} → ${esc(x.t.to)} · <b dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</b></span>
-          <div style="font-size:13px;margin-top:2px"><span class="${x.k==='late'?'ops-bad':x.k==='run'?'ops-ok':''}">${esc(x.lbl)}</span>${x.cap?' · <span class="ops-bad">🚨 بلاغ كابتن مفتوح</span>':''}${x.open?' · <span class="ops-bad">⚠️ '+x.open+' عطل مفتوح</span>':''}
-            · <span class="bnote" style="margin:0">${x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + ')}</span></div></div>
-        <button class="bbtn sm" data-yopen="${esc(x.t.trip)}">فتح ← أمس</button></div>`;
+    const show=need.concat(Y_ALL?rest:[]); let cards='';
+    if(show.length){ const sv=ctxIn();
+      try{ cards=show.map(x=>{ const s=legState(x.it,x.t); if(s.k!=='done'){ s.k=x.k; s.lbl=x.lbl; } return `<div data-odate="${esc(Y.date)}">${opsCard({it:x.it,t:x.t,s})}</div>`; }).join(''); }
+      finally{ ctxOut(sv); } }
     const run=rest.filter(x=>x.k==='run').length, wait=rest.filter(x=>x.k==='wait').length;
-    return `<div style="border:1px solid var(--line,rgba(148,163,184,.35));border-inline-start:4px solid #6366f1;border-radius:12px;padding:10px 14px;margin:8px 0">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    return `<div style="border:1px solid var(--line,rgba(148,163,184,.35));border-inline-start:4px solid #6366f1;border-radius:12px;padding:10px 12px;margin:8px 0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         <b>🌙 رحلات أمس (${yd}) اللي لسا ما خلصت — ${L.length}</b>
-        <span class="bnote" style="margin:0">${need.length?`<span class="ops-bad">${need.length} تحتاج إجراء</span> · `:''}${run?run+' جارية · ':''}${wait?wait+' موعدها قريب · ':''}مسجّلة على تاريخ أمس — «فتح» ينقلك لها
+        <span class="bnote" style="margin:0">${need.length?`<span class="ops-bad">${need.length} تحتاج إجراء</span> · `:''}${run?run+' جارية · ':''}${wait?wait+' موعدها قريب · ':''}التسجيل فيها ينحفظ على تاريخ أمس
           ${rest.length?` <button class="bbtn sm" data-yall>${Y_ALL?'▲ إخفاء الباقي':'▼ عرض الكل ('+rest.length+')'}</button>`:''}</span></div>
-      ${need.map(row).join('')}${Y_ALL?rest.map(row).join(''):''}${!need.length&&!Y_ALL?'<div class="bnote" style="margin:6px 0 0">✅ ما فيه شي يحتاج إجراء — كلها جارية أو موعدها قريب.</div>':''}</div>`;
+      ${cards}${!show.length?'<div class="bnote" style="margin:6px 0 0">✅ ما فيه شي يحتاج إجراء — كلها جارية أو موعدها قريب.</div>':''}</div>`;
   }
   $('bList').addEventListener('click',e=>{ if(e.target.closest('[data-yall]')){ Y_ALL=!Y_ALL; drawOps(); } });
-  $('bList').addEventListener('click',async e=>{ const b=e.target.closest('[data-yopen]'); if(!b) return; const k=b.dataset.yopen, yd=Y.date; if(!yd) return;
-    b.disabled=true; b.textContent='⏳'; try{ D_TOUCH=true; $('bDNote').style.display='none'; }catch(_){} $('bDate').value=yd; $('bDate').dispatchEvent(new Event('input')); await loadDay(); await opsLoad(true); OPS_F='all'; drawOps(); opsGo(k); });
   const dMin=(a,b)=>{ const x=mins(a), y=mins(b); if(x==null||y==null) return null; let d=x-y; if(d<-720) d+=1440; if(d>720) d-=1440; return d; };
   const dTag=d=>d==null?'':d<=0?`<span class="ops-ok">${d<0?'مبكر '+(-d)+' د':'في الوقت'}</span>`:`<span class="${d>10?'ops-bad':'ops-warn'}">متأخر ${d} د</span>`;
   /* المغادرة قبل الموعد (مخالفة): للمغادرة الفعلية المسجّلة، أو تُستنتج من وصول المحطة اللي بعدها − زمن الطريق المجدول
@@ -2546,14 +2543,22 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!L.length) L=[{st:t.fr,arr:'',dep:t.t0},{st:t.to,arr:t.t1,dep:''}];
     else { if(L[0].st!==t.fr) L.unshift({st:t.fr,arr:'',dep:t.t0}); if(L[L.length-1].st!==t.to) L.push({st:t.to,arr:t.t1,dep:''}); }
     return L; }
+  /* سياق «رحلات أمس» داخل مركز التحكم: بطاقات أمس تنرسم وتتسجّل بنفس دوال اليوم — بس على بيانات أمس وتاريخه.
+     CTX = {date} وقت ما نشتغل على بطاقة أمس (نبدّل OPS/BUSES/ROSTER مؤقتاً ونرجّعها) */
+  let CTX=null;
+  const opsDate=()=>CTX?CTX.date:$('bDate').value;
+  const ctxOf=el=>{ const b=el&&el.closest&&el.closest('[data-odate]'); return b&&Y.ops&&b.dataset.odate===Y.date?{date:Y.date}:null; };
+  function ctxIn(){ const sv={OPS,BUSES,ROSTER}; CTX={date:Y.date}; OPS=Y.ops; BUSES=Y.buses||{}; ROSTER=Y.roster; return sv; }
+  function ctxOut(sv){ Y.ops=OPS; OPS=sv.OPS; BUSES=sv.BUSES; ROSTER=sv.ROSTER; CTX=null; }
+  async function runCtx(cx,fn){ if(!cx||CTX) return fn(); const sv=ctxIn(); try{ return await fn(); } finally{ ctxOut(sv); drawOps(); } }
   /* رحلة بعد منتصف الليل لواجب يطلع بالمساء (مثل واجب 22:30 ورحلته 03:00) = تمشي اليوم اللي بعده — ما تنحسب متأخرة ولا قادمة اليوم */
   const legNext=(it,t)=>{ const st=mins(it&&it.disp&&it.disp.t0), t0=mins(t.t0); return st!=null&&t0!=null&&t0<st; };
   function legState(it,t){ const S=legStops(t), R=S.map((s,i)=>OPS.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
-    const today=$('bDate').value===iso(new Date()), nm=today?mins(nowHM()):null, t0=mins(t.t0);
+    const today=opsDate()===iso(new Date()), nm=today?mins(nowHM()):null, t0=mins(t.t0);
     if(last&&(last.arr||last.skip)) return {k:'done',lbl:'✅ وصلت',R,S};
     if(first&&(first.dep||first.skip)){
       // تعدّى وقت الوصول المجدول بساعة وما انسجل الوصول لآخر محطة → تنبيه (ما تبقى «جارية» طول الليل)
-      const t1=mins(t.t1), bd=$('bDate').value, td=iso(new Date());
+      const t1=mins(t.t1), bd=opsDate(), td=iso(new Date());
       if(t0!=null&&t1!=null&&bd<=td){ const dur=((t1-t0)%1440+1440)%1440, past=bd<td?(nm0=>nm0+1440*Math.round((new Date(td)-new Date(bd))/864e5))(mins(nowHM())):nm, over=past-t0-dur;
         if(over>60) return {k:'late',noarr:1,lbl:'⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')',R,S,d:over}; }
       let d=null; S.forEach((st,i)=>{ const r=R[i]; if(!r||r.skip) return; if(r.arr&&st.arr) d=dMin(r.arr,st.arr); if(r.dep&&st.dep) d=dMin(r.dep,st.dep); });
@@ -2692,7 +2697,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bList').addEventListener('click',e=>{ const v=e.target.closest('[data-opsview]'), sc=e.target.closest('[data-opssec]');
     if(v){ OPS_VIEW=OPS_VIEW==='compact'?'full':'compact'; try{ localStorage.setItem('nwOpsView',OPS_VIEW); }catch(_){} drawOps(); }
     else if(sc){ const k=sc.dataset.opssec; OPS_SEC[k]=!OPS_SEC[k]; drawOps(); } });
-  function drawOps(){
+  function drawOps(){ if(CTX) return;
     const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase(), legs=[];
     dayItems().filter(it=>gOk(it,g)&&!it.off).forEach(it=>it.trips.forEach(t=>{ if(q&&!(it.duty+' '+t.trip+' '+(busOf(it)||'')+' '+it.drivers.map(iq=>(DRV[iq]||[])[1]||'').join(' ')).toLowerCase().includes(q)) return; legs.push({it,t,s:legState(it,t)}); }));
     const today=$('bDate').value===iso(new Date()), nm=mins(nowHM());
@@ -2703,7 +2708,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const chip=(k,lbl)=>`<button class="bchip${OPS_F===k?' on':''}" data-opsf="${k}">${lbl} (${C[k]})</button>`;
     let h=`<div class="ops-top"><div class="bchips" style="margin:0">${chip('live','📡 الجارية والقريبة')}${chip('late','🔴 متأخرة')}${chip('run','🟢 جارية')}${chip('done','✅ وصلت')}${chip('iss','⚠️ أعطال مفتوحة')}${chip('all','الكل')}</div>
       <span class="bnote" style="margin:0">${waHowSel()} <button class="bbtn sm" data-opsview>${OPS_VIEW==='compact'?'☰ العرض الكامل':'▦ العرض المختصر'}</button> التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
-    h+=capIssuesHtml(legs); h+=yHtml();
+    h+=capIssuesHtml(legs)+'<!--Y-->';
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
     const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(t.trip), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
       const dep0=s.R[0]&&s.R[0].dep, dd=dep0?dMin(dep0,t.t0):null, lastR=s.R[s.R.length-1], da=lastR&&lastR.arr?dMin(lastR.arr,t.t1):null;
@@ -2727,6 +2732,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
               ${opsCanW()&&i.status==='مفتوح'?`<button class="bbtn sm" data-isolve="${esc(i.id)}">✓ تم الحل</button>`:''}</div>`).join('')}
             ${opsCanW()?`<button class="bbtn" data-issnew="${esc(t.trip)}" data-duty="${esc(it.duty)}" style="border-color:#dc2626;margin-top:6px">⚠️ تسجيل عطل / مشكلة</button>`:''}</div>
           ${opsTripForm(it,t,s)}</div>`:''}</div>`; return h; };
+    h=h.replace('<!--Y-->',yHtml(opsCard));
     if(OPS_VIEW==='compact'){ $('bList').innerHTML=h.replace(/<div class="bchips"[\s\S]*?<\/div>/,'')+opsCompact(legs,opsCard); return; }
     L.forEach(x=>{ h+=opsCard(x); });
     $('bList').innerHTML=h;
@@ -2784,17 +2790,17 @@ html.nw-ro [data-fnok]{pointer-events:none}
     h+=`<button class="bbtn sm" data-qdet="${esc(t.trip)}" style="margin-inline-start:auto">${op?'▲ إخفاء التفاصيل':'✏️ تعديل الأوقات والتفاصيل'}</button></div>`;
     return h; }
   async function qStop(it,t,s,i,patch){ const k=opsKey(t.trip,i), o=OPS.stops[k]||{};
-    const rec=Object.assign({date:$('bDate').value,trip:t.trip,duty:it.duty,seq:i,station:s.S[i].st,arr:o.arr||'',dep:o.dep||'',on:o.on||'',off:o.off||'',skip:!!o.skip,note:o.note||''},patch);
+    const rec=Object.assign({date:opsDate(),trip:t.trip,duty:it.duty,seq:i,station:s.S[i].st,arr:o.arr||'',dep:o.dep||'',on:o.on||'',off:o.off||'',skip:!!o.skip,note:o.note||''},patch);
     const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
-  async function qTrip(it,t,patch){ const o=OPS.trips[t.trip]||{}, rec={date:$('bDate').value,trip:t.trip,duty:it.duty};
+  async function qTrip(it,t,patch){ const o=OPS.trips[t.trip]||{}, rec={date:opsDate(),trip:t.trip,duty:it.duty};
     OPS_TK.forEach(x=>{ rec[x]=o[x]||''; }); Object.assign(rec,patch);
     const j=await auth.call('opsTrip',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.trips[t.trip]=Object.assign(rec,{by:j.by,at:j.at}); }
   const qErr=e=>alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية مركز التحكم CDC':e.message||'تأكد من النت'));
-  function qModal(title,body,okLbl,onOk){ const m=document.createElement('div'); m.className='bmodal';
+  function qModal(title,body,okLbl,onOk){ const m=document.createElement('div'); m.className='bmodal'; const cx=CTX?{date:CTX.date}:null;
     m.innerHTML=`<div class="bmbox"><h3 style="margin:0 0 4px">${title}</h3>${body}<div style="display:flex;gap:8px;margin-top:10px"><button class="ops-go" id="qOk" style="flex:1">${okLbl}</button><button class="bbtn" id="qX">إلغاء</button></div></div>`;
     document.body.appendChild(m); const close=()=>m.remove(); m.querySelector('#qX').onclick=close; m.onclick=e=>{ if(e.target===m) close(); };
     m.querySelectorAll('.ops-yn').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); g.dataset.v=b.dataset.v; });
-    m.querySelector('#qOk').onclick=async e=>{ e.target.disabled=true; e.target.textContent='جاري الحفظ...'; try{ await onOk(m); close(); drawOps(); }catch(er){ e.target.disabled=false; e.target.textContent=okLbl; qErr(er); } };
+    m.querySelector('#qOk').onclick=async e=>{ e.target.disabled=true; e.target.textContent='جاري الحفظ...'; try{ await runCtx(cx,()=>onOk(m)); close(); drawOps(); }catch(er){ e.target.disabled=false; e.target.textContent=okLbl; qErr(er); } };
     const f=m.querySelector('input'); if(f) setTimeout(()=>f.focus(),50); }
   const qYN=(id,lbl)=>`<div class="bnote" style="margin:0">${lbl}</div><div class="ops-yn" id="${id}" data-v=""><button class="bchip" data-v="YES">نعم</button><button class="bchip" data-v="NO">لا</button></div>`;
   const qNum=(id,lbl,opt)=>`<label class="ops-f"><span>${lbl}${opt?' (اختياري)':''}</span><input type="number" id="${id}" min="0" max="999" inputmode="numeric" style="font-size:20px;padding:10px"></label>`;
@@ -2816,18 +2822,18 @@ html.nw-ro [data-fnok]{pointer-events:none}
     qModal(`⏭ المحطات المتخطاة — ${esc(t.trip)}`,`<div class="bnote" style="margin:0">اختر المحطات اللي ما وقف فيها الباص (حسب أفاقي)</div><div class="ops-yn" style="flex-direction:column">${mid.map(x=>`<button class="bchip${was[x.i]?' on':''}" data-sk="${x.i}" style="text-align:start">${esc(x.st.st)}</button>`).join('')}</div>`,'✓ حفظ',
       async m=>{ for(const x of mid){ const on=m.querySelector('[data-sk="'+x.i+'"]').classList.contains('on'); if(on!==was[x.i]) await qStop(it,t,s,x.i,{skip:on}); } });
     const box=document.querySelector('.bmodal:last-child .ops-yn'); if(box) box.onclick=e=>{ const x=e.target.closest('[data-sk]'); if(x) x.classList.toggle('on'); }; }
-  async function opsTripSave(box,btn){ const rec={date:$('bDate').value,trip:box.dataset.optrip,duty:box.dataset.duty};
+  async function opsTripSave(box,btn){ const rec={date:opsDate(),trip:box.dataset.optrip,duty:box.dataset.duty};
     box.querySelectorAll('[data-tf]').forEach(e=>{ rec[e.dataset.tf]=e.value; }); btn.disabled=true; btn.textContent='جاري الحفظ...';
     try{ const j=await auth.call('opsTrip',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.trips[rec.trip]=Object.assign(rec,{by:j.by,at:j.at}); }
     catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية مركز التحكم CDC':e.message||'تأكد من النت')); }
     drawOps(); }
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
-    const rec={date:$('bDate').value,trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:old.note||''};
+    const rec={date:opsDate(),trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:old.note||''};
     tr.style.opacity='.6';
     try{ const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
     catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية تسجيل في مسار الرحلة':e.message||'تأكد من النت')); }
     drawOps(); }
-  function opsIssueModal(trip,duty){ const it=dayItems().find(x=>x.duty===duty), t=it&&it.trips.find(x=>x.trip===trip); if(!t) return;
+  function opsIssueModal(trip,duty){ const it=dayItems().find(x=>x.duty===duty), t=it&&it.trips.find(x=>x.trip===trip); if(!t) return; const cx=CTX?{date:CTX.date}:null;
     const m=document.createElement('div'); m.className='bmodal'; m.innerHTML=`<div class="bmbox"><h3 style="margin:0 0 8px">⚠️ عطل / مشكلة — ${esc(trip)}</h3>
       <label class="bnote">النوع<select id="oiK" style="width:100%;font:inherit;padding:8px">${OPS_KINDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select></label>
       <label class="bnote">المكان<select id="oiS" style="width:100%;font:inherit;padding:8px"><option value="">— أثناء الطريق —</option>${legStops(t).map(s=>`<option>${esc(s.st)}</option>`).join('')}</select></label>
@@ -2836,23 +2842,23 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <a class="bbtn" href="#support" id="oiSup" style="text-decoration:none;border-color:#dc2626">🛠 يحتاج حافلة إسناد</a></div></div>`;
     document.body.appendChild(m); const close=()=>m.remove(); m.querySelector('#oiX').onclick=close; m.onclick=e=>{ if(e.target===m) close(); };
     m.querySelector('#oiSup').onclick=()=>close();
-    m.querySelector('#oiGo').onclick=async e=>{ const n=m.querySelector('#oiN').value.trim(); if(!n){ m.querySelector('#oiN').focus(); return; } e.target.disabled=true;
-      try{ const j=await auth.call('opsIssue',{date:$('bDate').value,trip,duty,station:m.querySelector('#oiS').value,kind:m.querySelector('#oiK').value,note:n});
-        if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.issues.push({date:$('bDate').value,trip,duty,station:m.querySelector('#oiS').value,kind:m.querySelector('#oiK').value,note:n,by:j.by,at:j.at,id:j.id,status:'مفتوح'}); close(); drawOps(); }
-      catch(er){ e.target.disabled=false; alert('ما انحفظ: '+(er.message||'')); } }; }
-  $('bList').addEventListener('click',e=>{ if(!OPS_MODE) return;
+    m.querySelector('#oiGo').onclick=e=>runCtx(cx,async()=>{ const n=m.querySelector('#oiN').value.trim(); if(!n){ m.querySelector('#oiN').focus(); return; } e.target.disabled=true;
+      try{ const j=await auth.call('opsIssue',{date:opsDate(),trip,duty,station:m.querySelector('#oiS').value,kind:m.querySelector('#oiK').value,note:n});
+        if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.issues.push({date:opsDate(),trip,duty,station:m.querySelector('#oiS').value,kind:m.querySelector('#oiK').value,note:n,by:j.by,at:j.at,id:j.id,status:'مفتوح'}); close(); drawOps(); }
+      catch(er){ e.target.disabled=false; alert('ما انحفظ: '+(er.message||'')); } }); }
+  $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return;
     const f=e.target.closest('[data-opsf]'); if(f){ OPS_F=f.dataset.opsf; drawOps(); return; }
-    const n=e.target.closest('[data-now]'); if(n){ const tr=n.closest('tr'), inp=tr.querySelector('[data-f="'+n.dataset.now+'"]'); inp.value=nowHM(); opsSaveRow(tr); return; }
-    const sk=e.target.closest('[data-skip]'); if(sk){ const tr=sk.closest('tr'), k=opsKey(tr.dataset.ops,+tr.dataset.seq); tr._skip=!(OPS.stops[k]&&OPS.stops[k].skip); opsSaveRow(tr); return; }
+    const n=e.target.closest('[data-now]'); if(n){ const tr=n.closest('tr'), inp=tr.querySelector('[data-f="'+n.dataset.now+'"]'); inp.value=nowHM(); return opsSaveRow(tr); }
+    const sk=e.target.closest('[data-skip]'); if(sk){ const tr=sk.closest('tr'), k=opsKey(tr.dataset.ops,+tr.dataset.seq); tr._skip=!(OPS.stops[k]&&OPS.stops[k].skip); return opsSaveRow(tr); }
     const ni=e.target.closest('[data-issnew]'); if(ni){ opsIssueModal(ni.dataset.issnew,ni.dataset.duty); return; }
     const sv=e.target.closest('[data-isolve]'); if(sv){ const i=OPS.issues.find(x=>x.id===sv.dataset.isolve); if(!i) return; sv.disabled=true;
-      auth.call('opsIssue',Object.assign({},i,{status:'تم الحل'})).then(j=>{ if(j&&j.ok) i.status='تم الحل'; drawOps(); }); return; }
+      return auth.call('opsIssue',Object.assign({},i,{status:'تم الحل'})).then(j=>{ if(j&&j.ok) i.status='تم الحل'; drawOps(); }); }
     if(e.target.closest('input,button,select,a,table,label,.ops-tf')) return;
-    const o=!e.target.closest('button,a,input,select')&&e.target.closest('[data-opsopen]'); if(o){ const k=o.dataset.opsopen; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); } });
-  $('bList').addEventListener('change',e=>{ if(!OPS_MODE) return; const i=e.target.closest('[data-f]'); if(i) opsSaveRow(i.closest('tr')); });
-  $('bList').addEventListener('click',e=>{ if(!OPS_MODE) return; const b=e.target.closest('[data-tsave]'); if(b) opsTripSave(b.closest('[data-optrip]'),b); });
-  $('bList').addEventListener('click',async e=>{ if(!OPS_MODE) return;
-    const qa=e.target.closest('[data-qact]'); if(qa){ opsQuickAct(qa); return; }
+    const o=!e.target.closest('button,a,input,select')&&e.target.closest('[data-opsopen]'); if(o){ const k=o.dataset.opsopen; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); } })(e)));
+  $('bList').addEventListener('change',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return; const i=e.target.closest('[data-f]'); if(i) return opsSaveRow(i.closest('tr')); })(e)));
+  $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return; const b=e.target.closest('[data-tsave]'); if(b) return opsTripSave(b.closest('[data-optrip]'),b); })(e)));
+  $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(async e=>{ if(!OPS_MODE) return;
+    const qa=e.target.closest('[data-qact]'); if(qa){ return opsQuickAct(qa); }
     const qs=e.target.closest('[data-qskips]'); if(qs){ opsSkipModal(qs); return; }
     const qc=e.target.closest('[data-qcap]'); if(qc){ const it=dayItems().find(v=>v.duty===qc.dataset.duty), t=it&&it.trips.find(v=>v.trip===qc.dataset.trip); if(!t) return; qc.disabled=true;
       const s=legState(it,t); try{ await qStop(it,t,s,qc.dataset.qcap==='dep'?0:s.S.length-1,qc.dataset.qcap==='dep'?{dep:qc.dataset.at}:{arr:qc.dataset.at}); }catch(er){ qErr(er); } drawOps(); return; }
@@ -2861,9 +2867,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const it=dayItems().find(v=>v.duty===x.dataset.duty), t=it&&it.trips.find(v=>v.trip===x.dataset.trip); if(!t) return; x.disabled=true;
     try{ if(x.dataset.qskip!=null) await qStop(it,t,legState(it,t),+x.dataset.qskip,{skip:true});
       else { const r=OPS_REASONS[+x.dataset.qreason]; await qTrip(it,t,{reason:r}); } }catch(er){ qErr(er); }
-    drawOps(); });
+    drawOps(); })(e)));
   setInterval(()=>{ if(OPS_MODE&&document.visibilityState==='visible'&&!document.activeElement.closest('#bList input,#bList select')&&!opsDirty()) opsLoad(true); },60e3);
-  function opsDirty(){ return [...document.querySelectorAll('[data-optrip]')].some(b=>[...b.querySelectorAll('[data-tf]')].some(e=>{ const r=OPS.trips[b.dataset.optrip]||{}; return String(e.value||'')!==String(r[e.dataset.tf]||''); })); }
+  function opsDirty(){ return [...document.querySelectorAll('[data-optrip]')].some(b=>[...b.querySelectorAll('[data-tf]')].some(e=>{ const r=((b.closest('[data-odate]')&&Y.ops)?Y.ops:OPS).trips[b.dataset.optrip]||{}; return String(e.value||'')!==String(r[e.dataset.tf]||''); })); }
   function draw(){ try{ drawSpecs(); }catch(_){}
     if(OPS_MODE&&SCHED&&SCHED.length){ opsLoad(); drawOps(); return; }
     if(!SCHED||!SCHED.length){
