@@ -2504,18 +2504,24 @@ html.nw-ro [data-fnok]{pointer-events:none}
         out.push({it,t,k,lbl,cap,open,a0}); }); });
     return out.sort((a,b)=>(b.cap?1:0)-(a.cap?1:0)||(a.k==='late'?0:1)-(b.k==='late'?0:1)||a.a0-b.a0);
   }
+  let Y_ALL=false;
   function yHtml(){
     const L=yLegs(); if(!L.length) return '';
-    const yd=Y.date.split('-').reverse().join('/'), late=L.filter(x=>x.k==='late'||x.cap||x.open).length;
-    return `<div class="bwarn" style="border-color:#6366f1;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <b style="color:#4f46e5">🌙 من أمس (${yd}) — لسا ما خلصت: ${L.length}${late?` · <span style="color:#dc2626">${late} تحتاج إجراء</span>`:''}</b>
-        <span class="bnote" style="margin:0">مسجّلة على تاريخ أمس — «فتح» ينقلك ليوم أمس ويفتح البطاقة، وتسجّل فيها عادي</span></div>
-      ${L.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid rgba(99,102,241,.25)">
+    const yd=Y.date.split('-').reverse().join('/'), need=L.filter(x=>x.k==='late'||x.cap||x.open), rest=L.filter(x=>!need.includes(x));
+    const row=x=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line,rgba(148,163,184,.3))">
         <div><b>${esc(x.t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(x.it.duty)}</span> · <span style="font-size:13px">${esc(x.t.fr)} → ${esc(x.t.to)} · <b dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</b></span>
           <div style="font-size:13px;margin-top:2px"><span class="${x.k==='late'?'ops-bad':x.k==='run'?'ops-ok':''}">${esc(x.lbl)}</span>${x.cap?' · <span class="ops-bad">🚨 بلاغ كابتن مفتوح</span>':''}${x.open?' · <span class="ops-bad">⚠️ '+x.open+' عطل مفتوح</span>':''}
             · <span class="bnote" style="margin:0">${x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + ')}</span></div></div>
-        <button class="bbtn sm" data-yopen="${esc(x.t.trip)}" style="border-color:#4f46e5;color:#4f46e5">فتح ← أمس</button></div>`).join('')}</div>`;
+        <button class="bbtn sm" data-yopen="${esc(x.t.trip)}">فتح ← أمس</button></div>`;
+    const run=rest.filter(x=>x.k==='run').length, wait=rest.filter(x=>x.k==='wait').length;
+    return `<div style="border:1px solid var(--line,rgba(148,163,184,.35));border-inline-start:4px solid #6366f1;border-radius:12px;padding:10px 14px;margin:8px 0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b>🌙 رحلات أمس (${yd}) اللي لسا ما خلصت — ${L.length}</b>
+        <span class="bnote" style="margin:0">${need.length?`<span class="ops-bad">${need.length} تحتاج إجراء</span> · `:''}${run?run+' جارية · ':''}${wait?wait+' موعدها قريب · ':''}مسجّلة على تاريخ أمس — «فتح» ينقلك لها
+          ${rest.length?` <button class="bbtn sm" data-yall>${Y_ALL?'▲ إخفاء الباقي':'▼ عرض الكل ('+rest.length+')'}</button>`:''}</span></div>
+      ${need.map(row).join('')}${Y_ALL?rest.map(row).join(''):''}${!need.length&&!Y_ALL?'<div class="bnote" style="margin:6px 0 0">✅ ما فيه شي يحتاج إجراء — كلها جارية أو موعدها قريب.</div>':''}</div>`;
   }
+  $('bList').addEventListener('click',e=>{ if(e.target.closest('[data-yall]')){ Y_ALL=!Y_ALL; drawOps(); } });
   $('bList').addEventListener('click',async e=>{ const b=e.target.closest('[data-yopen]'); if(!b) return; const k=b.dataset.yopen, yd=Y.date; if(!yd) return;
     b.disabled=true; b.textContent='⏳'; try{ D_TOUCH=true; $('bDNote').style.display='none'; }catch(_){} $('bDate').value=yd; $('bDate').dispatchEvent(new Event('input')); await loadDay(); await opsLoad(true); OPS_F='all'; drawOps(); opsGo(k); });
   const dMin=(a,b)=>{ const x=mins(a), y=mins(b); if(x==null||y==null) return null; let d=x-y; if(d<-720) d+=1440; if(d>720) d-=1440; return d; };
