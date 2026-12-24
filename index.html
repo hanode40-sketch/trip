@@ -2497,7 +2497,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         const a0=base+(st+((t0-st+1440)%1440))*60e3, a1=a0+(t1==null?0:((t1-t0+1440)%1440))*60e3;
         const started=!!(first&&(first.dep||first.skip)), cap=capOpen.has(t.trip), open=O.issues.filter(i=>i.trip===t.trip&&i.status==='مفتوح').length;
         let k, lbl;
-        if(started){ if(now-a1>12*3600e3&&!cap&&!open) return;                  // فات على موعد وصولها 12 ساعة — ما تظل معلّقة
+        if(started){ if(now-a1>3*3600e3&&!cap&&!open) return;                   // فات على موعد وصولها أكثر من 3 ساعات = أكيد وصلت بس ما انسجل — مو «لسا ما خلصت»
           const over=Math.round((now-a1)/60e3); if(over>60){ k='late'; lbl='⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')'; } else { k='run'; lbl='🟢 جارية'; } }
         else { if((now-a0>3*3600e3||a0-now>2*3600e3)&&!cap&&!open) return;      // ما بدأت: بس اللي موعدها قريب (قبل 3 ساعات لين بعد ساعتين)
           const ag=Math.round((now-a0)/60e3); if(ag>10){ k='late'; lbl='🔴 ما تسجّلت مغادرتها (موعدها '+t.t0+')'; } else { k='wait'; lbl='⏳ موعدها '+t.t0; } }
@@ -2546,6 +2546,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!L.length) L=[{st:t.fr,arr:'',dep:t.t0},{st:t.to,arr:t.t1,dep:''}];
     else { if(L[0].st!==t.fr) L.unshift({st:t.fr,arr:'',dep:t.t0}); if(L[L.length-1].st!==t.to) L.push({st:t.to,arr:t.t1,dep:''}); }
     return L; }
+  /* رحلة بعد منتصف الليل لواجب يطلع بالمساء (مثل واجب 22:30 ورحلته 03:00) = تمشي اليوم اللي بعده — ما تنحسب متأخرة ولا قادمة اليوم */
+  const legNext=(it,t)=>{ const st=mins(it&&it.disp&&it.disp.t0), t0=mins(t.t0); return st!=null&&t0!=null&&t0<st; };
   function legState(it,t){ const S=legStops(t), R=S.map((s,i)=>OPS.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
     const today=$('bDate').value===iso(new Date()), nm=today?mins(nowHM()):null, t0=mins(t.t0);
     if(last&&(last.arr||last.skip)) return {k:'done',lbl:'✅ وصلت',R,S};
@@ -2556,6 +2558,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         if(over>60) return {k:'late',noarr:1,lbl:'⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')',R,S,d:over}; }
       let d=null; S.forEach((st,i)=>{ const r=R[i]; if(!r||r.skip) return; if(r.arr&&st.arr) d=dMin(r.arr,st.arr); if(r.dep&&st.dep) d=dMin(r.dep,st.dep); });
       return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d}:{k:'run',lbl:'🟢 جارية',R,S,d}; }
+    if(today&&legNext(it,t)) return {k:'wait',lbl:'⏳ بكرة '+t.t0+' (بعد منتصف الليل)',R,S,next:1};
     if(today&&t0!=null&&nm!=null&&nm-t0>10) return {k:'late',lbl:'🔴 ما تسجّلت مغادرتها',R,S};   // بدون لفّ منتصف الليل: رحلة 13:00 ما تصير «متأخرة» الساعة 00:20
     return {k:'wait',lbl:'⏳ لم تبدأ',R,S}; }
   /* ---- 🚨 بلاغات الكباتن (زر «عندي مشكلة في الطريق» في رابط جدول الرحلة): قائمة أعلى مركز التحكم CDC + تنبيه صوتي للجديد
@@ -2649,7 +2652,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)||(x.s.k==='run'&&ear(x))||capTrips.has(x.t.trip)), needS=new Set(need);
     const stale=legs.filter(x=>oldNoDep(x)&&!needS.has(x));
     const run=legs.filter(x=>x.s.k==='run'&&!needS.has(x));
-    const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||OPS_OPEN.has(x.t.trip)||(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })()));
+    const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||OPS_OPEN.has(x.t.trip)||(!x.s.next&&(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })())));
     const done=legs.filter(x=>x.s.k==='done'&&!needS.has(x));
     need.sort((a,b)=>(capTrips.has(b.t.trip)?1:0)-(capTrips.has(a.t.trip)?1:0)||(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     [run,upc,done,stale].forEach(L=>L.sort((a,b)=>(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
@@ -2693,7 +2696,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase(), legs=[];
     dayItems().filter(it=>gOk(it,g)&&!it.off).forEach(it=>it.trips.forEach(t=>{ if(q&&!(it.duty+' '+t.trip+' '+(busOf(it)||'')+' '+it.drivers.map(iq=>(DRV[iq]||[])[1]||'').join(' ')).toLowerCase().includes(q)) return; legs.push({it,t,s:legState(it,t)}); }));
     const today=$('bDate').value===iso(new Date()), nm=mins(nowHM());
-    const near=x=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-60; };
+    const near=x=>{ if(x.s.next) return false; const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-60; };
     const C={live:legs.filter(x=>x.s.k==='run'||x.s.k==='late'||(today&&x.s.k==='wait'&&near(x))).length,late:legs.filter(x=>x.s.k==='late').length,run:legs.filter(x=>x.s.k==='run').length,done:legs.filter(x=>x.s.k==='done').length,iss:OPS.issues.filter(i=>i.status==='مفتوح').length,all:legs.length};
     const F={live:x=>x.s.k==='run'||x.s.k==='late'||(today&&x.s.k==='wait'&&near(x)),late:x=>x.s.k==='late',run:x=>x.s.k==='run',done:x=>x.s.k==='done',iss:x=>OPS.issues.some(i=>i.trip===x.t.trip&&i.status==='مفتوح'),all:()=>true};
     const L=legs.filter(F[OPS_F]||F.all).sort((a,b)=>(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));   // «ما انسجل الوصول» فوق
