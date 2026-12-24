@@ -2462,8 +2462,59 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const opsCanW=()=>!document.documentElement.classList.contains('nw-ro');
   const opsKey=(trip,seq)=>trip+'|'+seq;
   async function opsLoad(force){ const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
-    try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} }
+    try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} yLoad(); }
   const nowHM=()=>{ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+  /* ---- 🌙 رحلات أمس اللي لسا ما خلصت (تطلع فوق مركز التحكم لما تكون على «اليوم»): الرحلة اللي تطلع قبل منتصف الليل
+     تنحسب على تاريخ أمس — بدون هذا تختفي الساعة 12 وهي ماشية. «فتح» يحوّل التاريخ لأمس ويفتح بطاقتها (التسجيل على تاريخها) ---- */
+  let Y={date:'',ops:null,roster:null,rAt:0,busy:false};
+  const ydOf=d=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()-1); return iso(x); };
+  async function yLoad(){
+    const td=$('bDate').value; if(!OPS_MODE||td!==iso(new Date())||Y.busy) return; const yd=ydOf(td); Y.busy=true;
+    try{
+      if(Y.date!==yd||!Y.roster||Date.now()-Y.rAt>600e3){ const r=await auth.call('rosterGet',{date:yd});
+        if(r&&r.ok){ const R={}; (r.rows||[]).forEach(x=>{ const k=nk(x[0]), v=[String(x[1]||''),String(x[2]||'')]; R[k]=v; if(k.includes('+')) k.split('+').forEach(q=>{ if(q&&!R[q]) R[q]=v; }); });
+          (r.cancels||[]).forEach(c=>{ R['__x'+nk(c.trip)]=1; }); Y.roster=R; Y.rAt=Date.now(); } }
+      const j=await auth.call('opsDay',{date:yd});
+      if(j&&j.ok){ const O={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(x=>{ O.stops[opsKey(x.trip,x.seq)]=x; }); (j.trips||[]).forEach(x=>{ O.trips[x.trip]=x; }); Y.ops=O; Y.date=yd; }
+    }catch(_){} finally{ Y.busy=false; }
+    if(OPS_MODE&&$('bDate').value===td) drawOps();
+  }
+  function yLegs(){
+    const td=$('bDate').value; if(td!==iso(new Date())||!Y.ops||!Y.roster||Y.date!==ydOf(td)) return [];
+    const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase(), now=Date.now(), base=new Date(Y.date+'T00:00:00').getTime(), out=[], O=Y.ops;
+    const capOpen=new Set((O.capt||[]).filter(c=>c.kind==='issue'&&!O.issues.some(i=>i.id===capId(c))).map(c=>c.trip));
+    DUTIES.forEach(d=>{ const e=Y.roster[nk(d.disp.trip)], drivers=e?e.filter(Boolean):[]; if(!drivers.length) return;
+      const it={...d,date:Y.date,drivers,inRoster:true,off:false}; if(!gOk(it,g)) return;
+      if(q&&!(it.duty+' '+it.trips.map(t=>t.trip).join(' ')+' '+drivers.map(iq=>(DRV[iq]||[])[1]||'').join(' ')).toLowerCase().includes(q)) return;
+      const st=mins(d.disp.t0)||0;
+      it.trips.forEach(t=>{ if(Y.roster['__x'+nk(t.trip)]) return;
+        const S=legStops(t), R=S.map((x,i)=>O.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
+        if(last&&(last.arr||last.skip)) return;                                  // وصلت
+        const t0=mins(t.t0), t1=mins(t.t1); if(t0==null) return;
+        const a0=base+(st+((t0-st+1440)%1440))*60e3, a1=a0+(t1==null?0:((t1-t0+1440)%1440))*60e3;
+        const started=!!(first&&(first.dep||first.skip)), cap=capOpen.has(t.trip), open=O.issues.filter(i=>i.trip===t.trip&&i.status==='مفتوح').length;
+        let k, lbl;
+        if(started){ if(now-a1>12*3600e3&&!cap&&!open) return;                  // فات على موعد وصولها 12 ساعة — ما تظل معلّقة
+          const over=Math.round((now-a1)/60e3); if(over>60){ k='late'; lbl='⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')'; } else { k='run'; lbl='🟢 جارية'; } }
+        else { if((now-a0>3*3600e3||a0-now>2*3600e3)&&!cap&&!open) return;      // ما بدأت: بس اللي موعدها قريب (قبل 3 ساعات لين بعد ساعتين)
+          const ag=Math.round((now-a0)/60e3); if(ag>10){ k='late'; lbl='🔴 ما تسجّلت مغادرتها (موعدها '+t.t0+')'; } else { k='wait'; lbl='⏳ موعدها '+t.t0; } }
+        out.push({it,t,k,lbl,cap,open,a0}); }); });
+    return out.sort((a,b)=>(b.cap?1:0)-(a.cap?1:0)||(a.k==='late'?0:1)-(b.k==='late'?0:1)||a.a0-b.a0);
+  }
+  function yHtml(){
+    const L=yLegs(); if(!L.length) return '';
+    const yd=Y.date.split('-').reverse().join('/'), late=L.filter(x=>x.k==='late'||x.cap||x.open).length;
+    return `<div class="bwarn" style="border-color:#6366f1;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b style="color:#4f46e5">🌙 من أمس (${yd}) — لسا ما خلصت: ${L.length}${late?` · <span style="color:#dc2626">${late} تحتاج إجراء</span>`:''}</b>
+        <span class="bnote" style="margin:0">مسجّلة على تاريخ أمس — «فتح» ينقلك ليوم أمس ويفتح البطاقة، وتسجّل فيها عادي</span></div>
+      ${L.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid rgba(99,102,241,.25)">
+        <div><b>${esc(x.t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(x.it.duty)}</span> · <span style="font-size:13px">${esc(x.t.fr)} → ${esc(x.t.to)} · <b dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</b></span>
+          <div style="font-size:13px;margin-top:2px"><span class="${x.k==='late'?'ops-bad':x.k==='run'?'ops-ok':''}">${esc(x.lbl)}</span>${x.cap?' · <span class="ops-bad">🚨 بلاغ كابتن مفتوح</span>':''}${x.open?' · <span class="ops-bad">⚠️ '+x.open+' عطل مفتوح</span>':''}
+            · <span class="bnote" style="margin:0">${x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + ')}</span></div></div>
+        <button class="bbtn sm" data-yopen="${esc(x.t.trip)}" style="border-color:#4f46e5;color:#4f46e5">فتح ← أمس</button></div>`).join('')}</div>`;
+  }
+  $('bList').addEventListener('click',async e=>{ const b=e.target.closest('[data-yopen]'); if(!b) return; const k=b.dataset.yopen, yd=Y.date; if(!yd) return;
+    b.disabled=true; b.textContent='⏳'; try{ D_TOUCH=true; $('bDNote').style.display='none'; }catch(_){} $('bDate').value=yd; $('bDate').dispatchEvent(new Event('input')); await loadDay(); await opsLoad(true); OPS_F='all'; drawOps(); opsGo(k); });
   const dMin=(a,b)=>{ const x=mins(a), y=mins(b); if(x==null||y==null) return null; let d=x-y; if(d<-720) d+=1440; if(d>720) d-=1440; return d; };
   const dTag=d=>d==null?'':d<=0?`<span class="ops-ok">${d<0?'مبكر '+(-d)+' د':'في الوقت'}</span>`:`<span class="${d>10?'ops-bad':'ops-warn'}">متأخر ${d} د</span>`;
   /* المغادرة قبل الموعد (مخالفة): للمغادرة الفعلية المسجّلة، أو تُستنتج من وصول المحطة اللي بعدها − زمن الطريق المجدول
@@ -2515,13 +2566,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* طريقة فتح واتساب من مركز التحكم CDC (الكمبيوتر): تطبيق واتساب أو واتساب ويب — نفس إعداد لوحة الترحيل */
   const waHowSel=()=>NW_MOBILE?'':`<span class="bnote" style="margin:0;display:inline-flex;gap:4px;align-items:center">💬 واتساب: <button class="bchip${waHowGet()==='app'?' on':''}" data-wahow="app">التطبيق</button><button class="bchip${waHowGet()==='web'?' on':''}" data-wahow="web">ويب</button></span>`;
   // بلاغ كابتن ← فتح كارت الرحلة والنزول له (لو مخفية بالفلتر أو قسم مطوي نفتحها)
-  $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgo]'); if(!g) return; const k=g.dataset.capgo;
+  $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgo]'); if(!g) return; opsGo(g.dataset.capgo); });
+  function opsGo(k){
     const find=()=>document.querySelector(`[data-opsopen="${CSS.escape(k)}"]`)||document.querySelector(`tr[data-ops="${CSS.escape(k)}"]`);
     OPS_OPEN.add(k); Object.keys(OPS_SEC).forEach(x=>OPS_SEC[x]=true); drawOps(); let el=find();
     if(!el&&$('bQ').value){ $('bQ').value=''; $('bQ').dispatchEvent(new Event('input',{bubbles:true})); drawOps(); el=find(); }
     if(!el){ alert('الرحلة '+k+' مو موجودة في رحلات هذا اليوم — غيّر التاريخ أو الكراج.'); return; }
     const box=el.closest('[data-opsopen]')||el.closest('table')||el; window.scrollBy({top:box.getBoundingClientRect().top-100,behavior:'smooth'});
-    box.style.transition='box-shadow .3s'; box.style.boxShadow='0 0 0 3px #f59e0b'; setTimeout(()=>{ box.style.boxShadow=''; },2500); });
+    box.style.transition='box-shadow .3s'; box.style.boxShadow='0 0 0 3px #f59e0b'; setTimeout(()=>{ box.style.boxShadow=''; },2500); }
   $('bList').addEventListener('click',e=>{ const w=e.target.closest('[data-wahow]'); if(w){ waHowSet(w.dataset.wahow); drawOps(); } });
   function capIssuesHtml(legs){
     const L=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c), done=OPS.issues.find(i=>i.id===id), lg=legs.find(x=>x.t.trip===c.trip);
@@ -2639,7 +2691,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const chip=(k,lbl)=>`<button class="bchip${OPS_F===k?' on':''}" data-opsf="${k}">${lbl} (${C[k]})</button>`;
     let h=`<div class="ops-top"><div class="bchips" style="margin:0">${chip('live','📡 الجارية والقريبة')}${chip('late','🔴 متأخرة')}${chip('run','🟢 جارية')}${chip('done','✅ وصلت')}${chip('iss','⚠️ أعطال مفتوحة')}${chip('all','الكل')}</div>
       <span class="bnote" style="margin:0">${waHowSel()} <button class="bbtn sm" data-opsview>${OPS_VIEW==='compact'?'☰ العرض الكامل':'▦ العرض المختصر'}</button> التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
-    h+=capIssuesHtml(legs);
+    h+=capIssuesHtml(legs); h+=yHtml();
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
     const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(t.trip), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
       const dep0=s.R[0]&&s.R[0].dep, dd=dep0?dMin(dep0,t.t0):null, lastR=s.R[s.R.length-1], da=lastR&&lastR.arr?dMin(lastR.arr,t.t1):null;
