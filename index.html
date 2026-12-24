@@ -1405,11 +1405,20 @@ function captInit(groups,D){
   const issAt=()=>{ const g0=groups[0]; if(!g0) return null; const oa=openAt(g0); if(oa==null) return null; const dep=oa+OPEN_BEFORE*60e3, ex=mm(window.__tcExit||''), tm=mm(g0.time);
     if(ex==null||tm==null) return oa; const back=((tm-ex)%1440+1440)%1440; return back<=720?dep-back*60e3:oa; };
   const issOpen=()=>{ const g0=groups[0]; if(!g0) return true; if(groups.some(g=>g.stops&&reg(g.code,0))) return true; const oa=issAt(); return oa==null||Date.now()>=oa; };
-  const updIss=()=>{ const ok=issOpen(); issBtn.disabled=!ok; issBtn.style.opacity=ok?'1':'.75'; issBtn.style.cursor=ok?'pointer':'default';
+  // بعد إرسال بلاغ: الزر يتقفل 5 دقايق (يمنع البلاغات المكررة بالغلط) — ينحفظ في الجوال عشان ما ينفك بتحديث الصفحة
+  const ISS_COOL=5*60e3, ISK='tcIss_'+id, issLeft=()=>{ const t=+(localStorage.getItem(ISK)||0); return Math.max(0,t+ISS_COOL-Date.now()); };
+  let issTk=null;
+  const updIss=()=>{ const left=issLeft();
+    if(left>0){ const mm2=Math.floor(left/60e3), ss=Math.floor(left%60e3/1000), t=mm2+':'+String(ss).padStart(2,'0');
+      issBtn.disabled=true; issBtn.style.opacity='.85'; issBtn.style.cursor='default'; issBtn.style.background='#15803d';
+      issBtn.innerHTML=`✅ وصل بلاغك لمركز التحكم CDC — تقدر ترسل بلاغ ثاني بعد <b dir="ltr">${t}</b><br><small>Report sent · next report in ${t} — call the operations room if urgent</small>`;
+      if(!issTk) issTk=setInterval(updIss,1000); return; }
+    if(issTk){ clearInterval(issTk); issTk=null; }
+    const ok=issOpen(); issBtn.disabled=!ok; issBtn.style.opacity=ok?'1':'.75'; issBtn.style.cursor=ok?'pointer':'default';
     issBtn.style.background=ok?'#b45309':'#64748b'; const oa=issAt();
     issBtn.innerHTML=ok?issHtml:`⏳ «عندي مشكلة» يتفعّل مع خروجك من الكراج${oa?` — ${dayAr(oa)} <b dir="ltr">${hm2(oa)}</b>`:''}<br><small>Problem button opens at depot exit${oa?' · '+hm2(oa):''}</small>`; };
   updIss(); setInterval(updIss,60e3); window.__updIss=updIss;
-  ib.querySelector('button').onclick=()=>{ if(!issOpen()) return;
+  ib.querySelector('button').onclick=()=>{ if(issLeft()>0||!issOpen()) return;
     const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding:12px';
     m.innerHTML=`<div style="background:#fff;color:#0f172a;border-radius:16px;padding:16px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:8px">
       <div style="font-weight:700;font-size:17px">⚠️ إيش المشكلة؟ <small style="font-weight:400">· What is the problem?</small></div>
@@ -1421,6 +1430,7 @@ function captInit(groups,D){
       let g=groups.find(x=>x.stops&&x.stops.some((_,i)=>!reg(x.code,i)))||groups[groups.length-1]||{code:'',stops:[]}, k=-1; (g.stops||[]).forEach((_,i)=>{ if(reg(g.code,i)) k=i; });
       const ev=Object.assign(mk(g,Math.max(k,0),'issue'),{issue:b.dataset.iss}); ev.dist='';
       const ok=await send(ev); if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); }
+      try{ localStorage.setItem(ISK,String(Date.now())); }catch(_){} updIss();
       m.remove();
       if(OPSC&&OPSC.call){ if(confirm('✅ وصل البلاغ لمركز التحكم CDC.\nتبي تتصل فيهم الحين؟ (والحافلة واقفة)\n\nYour report was sent. Call the operations room now?')) location.href='tel:'+OPSC.call; }
       else alert('✅ وصل البلاغ لمركز التحكم CDC — إذا تحتاج مساعدة عاجلة اتصل فيهم.\nYour report was sent to the operations room — call them if you need urgent help.'); }); };
