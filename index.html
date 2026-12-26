@@ -2669,7 +2669,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const nd=m.querySelector('#cgSup').dataset.v||'f';
       const P=m.querySelector('#cgP').value.trim();
       const kind=X.src==='ops'?(X.iss.kind||'مشكلة'):TX, det=X.src==='ops'?X.txt.replace(kind,'').replace(/^\s*—\s*/,''):'';
-      const L=['🚨 '+(X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'),'⚠️ النوع: '+kind];
+      const L=['🚨 بلاغ '+kind];   // العنوان = نوع البلاغ (مثل «🚨 بلاغ عطل فني في الحافلة»)
+      if(X.src!=='ops') L.push('📡 المصدر: الكابتن (من رابط الرحلة)');
       const sm=OPS_SRC.find(x=>det.startsWith(x+':')), det2=sm?det.slice(sm.length+1).trim():det;
       if(sm) L.push('📡 المصدر: '+sm.replace(/^\S+\s/,''));
       if(det2) L.push('📝 التفاصيل: '+det2);
