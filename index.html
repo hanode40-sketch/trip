@@ -2691,12 +2691,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(!PH.length){ const t=encodeURIComponent(L.join('\n')); if(how==='app') location.href=waUrl(t); else window.open(waUrl(t), how==='web'?'nwWaWeb':'_blank'); return; }
       const cut=L.indexOf('');
       const up=()=>Promise.all(PH.map(x=>auth.call('opsPhoto',{date:opsDate(),trip:c.trip,img:x.data}).catch(()=>null)));
-      // الجوال / تطبيق الواتساب: نشارك الصور نفسها مع الرسالة (والنسخة تنحفظ في Drive) — واتساب ويب: روابط الصور في الرسالة
-      const files=PH.map((x,i)=>new File([x.blob],c.trip+'_'+(i+1)+'.jpg',{type:'image/jpeg'}));
-      if(how!=='web'&&navigator.canShare&&navigator.canShare({files})){
-        L.splice(cut,0,'📷 الصور مرفقة ('+files.length+')'); const txt=L.join('\n');
-        try{ navigator.clipboard&&navigator.clipboard.writeText(txt); }catch(_){}
-        navigator.share({files,text:txt}).catch(()=>{}); up(); return; }
+      // الصور: ترتفع على Drive وروابطها تنحط في الرسالة (الواتساب يفتح على طول — بدون قائمة المشاركة)
       const w=how==='app'?null:window.open('about:blank', how==='web'?'nwWaWeb':'_blank');
       const R=await up(), urls=R.filter(j=>j&&j.ok).map(j=>j.url);
       if(!urls.length){ if(w) w.close(); throw new Error('ما قدرنا نرفع الصور — جرّب مرة ثانية أو أرسل بدون صور'); }
