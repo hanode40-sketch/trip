@@ -2610,8 +2610,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function capList(legs){ legs=legs||[]; const itOf=trip=>{ const lg=legs.find(x=>x.t.trip===trip); if(lg) return lg.it; try{ return (dayItems()||[]).find(x=>x.trips.some(t=>t.trip===trip)); }catch(_){ return null; } };
     const A=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c); return {id,c,txt:capTxt(c),src:'cap',done:OPS.issues.find(i=>i.id===id),it:itOf(c.trip)}; });
     const B=(OPS.issues||[]).filter(i=>!/^CAP-/.test(String(i.id))&&i.status!=='محذوف').map(i=>{ const o=issOrig(i), closed=i.status==='تم الحل';
-      const at=o?o.at:String(i.at||'').slice(-5), n=issNote(i);
-      return {id:i.id,iss:i,c:{trip:i.trip,duty:i.duty,at,lat:0,lng:0},txt:(i.kind||'مشكلة')+(i.station?' @ '+i.station:'')+(n?' — '+n:''),src:'ops',who:o?o.by:i.by,
+      const at=o?o.at:String(i.at||'').slice(-5), n0=issNote(i), lm=/\s*📍?\s*(https?:\/\/\S+)/.exec(n0), n=lm?n0.replace(lm[0],'').trim():n0;
+      return {id:i.id,iss:i,c:{trip:i.trip,duty:i.duty,at,lat:0,lng:0,loc:lm?lm[1]:''},txt:(i.kind||'مشكلة')+(i.station?' @ '+i.station:'')+(n?' — '+n:''),src:'ops',who:o?o.by:i.by,
         done:closed?{by:i.by,at:i.at,note:''}:null,it:itOf(i.trip)}; });
     return A.concat(B).sort((a,b)=>String(b.c.at)<String(a.c.at)?-1:1); }
   function capIssuesHtml(legs){
@@ -2624,7 +2624,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
     const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>drvCtc(iq)).join(''):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
-        <div><button type="button" data-capgo="${esc(c.trip)}" title="فتح الرحلة" style="font:inherit;font-weight:800;cursor:pointer;padding:3px 10px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit"><span style="font-weight:500;opacity:.8">🕒 وقت البلاغ</span> <span dir="ltr">${esc(c.at)}</span> · <span style="font-weight:500;opacity:.8">رحلة</span> ${esc(c.trip)} ${c.duty||x.it?`<span style="font-weight:500;opacity:.8">· واجب ${esc(c.duty||x.it.duty)}</span>`:''}${x.it&&busOf(x.it)?` · 🚌 <span style="font-weight:500;opacity:.8">حافلة</span> ${esc(busOf(x.it))}`:` · <span style="font-weight:500;opacity:.7">🚌 الحافلة ما تحددت</span>`} ↗</button> — <b>${esc(x.txt)}</b>${x.src==='ops'?` <span style="font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563eb">🛰️ من غرفة العمليات${x.who?' · '+esc(x.who):''}</span>`:''}${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:''}
+        <div><button type="button" data-capgo="${esc(c.trip)}" title="فتح الرحلة" style="font:inherit;font-weight:800;cursor:pointer;padding:3px 10px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit"><span style="font-weight:500;opacity:.8">🕒 وقت البلاغ</span> <span dir="ltr">${esc(c.at)}</span> · <span style="font-weight:500;opacity:.8">رحلة</span> ${esc(c.trip)} ${c.duty||x.it?`<span style="font-weight:500;opacity:.8">· واجب ${esc(c.duty||x.it.duty)}</span>`:''}${x.it&&busOf(x.it)?` · 🚌 <span style="font-weight:500;opacity:.8">حافلة</span> ${esc(busOf(x.it))}`:` · <span style="font-weight:500;opacity:.7">🚌 الحافلة ما تحددت</span>`} ↗</button> — <b>${esc(x.txt)}</b>${x.src==='ops'?` <span style="font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563eb">🛰️ من غرفة العمليات${x.who?' · '+esc(x.who):''}</span>`:''}${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:c.loc?` · <a href="${esc(c.loc)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 الموقع</a>`:''}
           ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">🔒 مغلق — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${!x.done?`<button class="bbtn sm" data-capgar="${esc(x.id)}" style="border-color:#2563eb;color:#2563eb">📤 إرسال البلاغ للكراج</button>`:''}${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">🔒 إغلاق البلاغ</button>`:''}</div></div>`; };
     return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
@@ -2656,7 +2656,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',m=>{
       const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
       const sup=m.querySelector('#cgSup').checked;
-      const txt=`🚨 ${X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'} — ${TX}\n🕒 وقت البلاغ: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
+      const txt=`🚨 ${X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'} — ${TX}\n🕒 وقت البلاغ: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):c.loc?'\n📍 الموقع: '+c.loc:''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
       const how=waHowGet(), t=encodeURIComponent(txt);
       if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
     });
@@ -2860,7 +2860,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const m=document.createElement('div'); m.className='bmodal'; m.innerHTML=`<div class="bmbox"><h3 style="margin:0 0 8px">🚨 بلاغ جديد — ${esc(trip)}</h3><div class="bnote" style="margin:0 0 8px">واجب ${esc(duty)}${typeof busOf==='function'&&busOf(it)?' · 🚌 حافلة '+esc(busOf(it)):''}</div>
       <div class="bnote" style="margin:0 0 4px">المصدر</div><div class="ops-yn" id="oiR" data-v="${esc(OPS_SRC[0])}" style="flex-wrap:wrap;margin-bottom:8px">${OPS_SRC.map((x,k)=>`<button class="bchip${k?'':' on'}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <label class="bnote">النوع<select id="oiK" style="width:100%;font:inherit;padding:8px">${OPS_KINDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select></label>
-      <label class="bnote">المكان<select id="oiS" style="width:100%;font:inherit;padding:8px"><option value="">— أثناء الطريق —</option>${legStops(t).map(s=>`<option>${esc(s.st)}</option>`).join('')}</select></label>
+      <label class="bnote">📍 الموقع<input id="oiS" type="url" dir="ltr" inputmode="url" style="width:100%;font:inherit;padding:8px;box-sizing:border-box" placeholder="الصق رابط اللوكيشن (خرائط Google) — اختياري"></label>
       <label class="bnote">الوصف<textarea id="oiN" rows="3" style="width:100%;font:inherit;padding:8px" placeholder="وش صار؟ وش الإجراء؟"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="bbtn p" id="oiGo">💾 حفظ البلاغ</button><button class="bbtn" id="oiX">إلغاء</button>
       <a class="bbtn" href="#support" id="oiSup" style="text-decoration:none;border-color:#dc2626">🛠 يحتاج حافلة إسناد</a></div></div>`;
@@ -2868,9 +2868,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
     m.querySelector('#oiSup').onclick=()=>close();
     m.querySelector('#oiR').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; e.preventDefault(); m.querySelectorAll('#oiR button').forEach(x=>x.classList.toggle('on',x===b)); m.querySelector('#oiR').dataset.v=b.dataset.v; };
     m.querySelector('#oiGo').onclick=e=>runCtx(cx,async()=>{ const n=m.querySelector('#oiN').value.trim(); if(!n){ m.querySelector('#oiN').focus(); return; } e.target.disabled=true;
-      try{ const src=m.querySelector('#oiR').dataset.v||''; const note=(src?src+': ':'')+n;
-      const j=await auth.call('opsIssue',{date:opsDate(),trip,duty,station:m.querySelector('#oiS').value,kind:m.querySelector('#oiK').value,note});
-        if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.issues.push({date:opsDate(),trip,duty,station:m.querySelector('#oiS').value,kind:m.querySelector('#oiK').value,note,by:j.by,at:j.at,id:j.id,status:'مفتوح'}); close(); drawOps(); }
+      try{ const src=m.querySelector('#oiR').dataset.v||'', loc=m.querySelector('#oiS').value.trim();
+      if(loc&&!/^https?:\/\/\S+$/i.test(loc)){ alert('رابط الموقع لازم يبدأ بـ https:// — انسخه من خرائط Google («مشاركة» ← «نسخ الرابط»)'); m.querySelector('#oiS').focus(); return; }
+      const note=(src?src+': ':'')+n+(loc?' 📍 '+loc:'');
+      const j=await auth.call('opsIssue',{date:opsDate(),trip,duty,station:'',kind:m.querySelector('#oiK').value,note});
+        if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.issues.push({date:opsDate(),trip,duty,station:'',kind:m.querySelector('#oiK').value,note,by:j.by,at:j.at,id:j.id,status:'مفتوح'}); close(); drawOps(); }
       catch(er){ e.target.disabled=false; alert('ما انحفظ: '+(er.message||'')); } }); }
   $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return;
     const f=e.target.closest('[data-opsf]'); if(f){ OPS_F=f.dataset.opsf; drawOps(); return; }
