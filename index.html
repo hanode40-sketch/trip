@@ -2651,20 +2651,37 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const GL=[...new Set(GAR.map(x=>x[1]))];
     // المطلوب: متابعة بس / ورشة صيانة / ورشة + حافلة إسناد / حافلة إسناد — الافتراضي حسب نوع البلاغ (عطل = ورشة · حادث = ورشة + إسناد)
     const NEEDS=[['f','📌 متابعة فقط'],['w','🔧 ورشة صيانة'],['ws','🔧 ورشة + 🛠 حافلة إسناد'],['s','🛠 حافلة إسناد']];
+    // عدد الركاب: تقدير من تسجيلات الركوب والنزول في الرحلة (يتعدّل) — ويطلع في الرسالة
+    const pax=(()=>{ let on=0,off=0,any=0; Object.values(OPS.stops||{}).forEach(r=>{ if(!r||r.trip!==c.trip) return; const a=+r.on||0,b=+r.off||0; if(a||b) any=1; on+=a; off+=b; }); return any?Math.max(0,on-off):''; })();
     const dv=/حادث/.test(TX)?'ws':/عطل|خراب|بنشر|كفر|تكييف|مكيف|حرارة|بطارية/.test(TX)?'w':'f';
     const body=`<div class="bnote" style="margin:4px 0">🚌 ${esc(c.trip)} · واجب ${esc(c.duty||'')} — <b>${esc(TX)}</b> (${esc(c.at)})${g0?` · كراج الرحلة: <b>${esc(g0)}</b>`:''}</div>
       <div class="bnote" style="margin:8px 0 4px">🏢 أرسل البلاغ لكراج:</div>
       <div class="ops-yn" id="cgG" data-v="${esc(g0)}" style="flex-wrap:wrap">${GL.map(g=>`<button class="bchip${g===g0?' on':''}" data-v="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+      <label class="bnote" style="display:block;margin:10px 0 0">👥 عدد الركاب في الحافلة<input id="cgP" type="number" min="0" max="99" inputmode="numeric" value="${pax}" placeholder="مثلاً 20" style="width:100%;font:inherit;padding:8px;box-sizing:border-box"></label>
       <div class="bnote" style="margin:10px 0 4px">📋 المطلوب من الكراج:</div>
       <div class="ops-yn" id="cgSup" data-v="${dv}" style="flex-wrap:wrap">${NEEDS.map(([k,l])=>`<button class="bchip${k===dv?' on':''}" data-v="${k}">${l}</button>`).join('')}</div>`;
     qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',m=>{
       const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
       const nd=m.querySelector('#cgSup').dataset.v||'f';
-      const txt=`🚨 ${X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'} — ${TX}\n🕒 وقت البلاغ: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):c.loc?'\n📍 الموقع: '+c.loc:''}\n\n${({
-        w:`🔧 المطلوب: إرسال ورشة الصيانة من كراج ${g} إلى موقع الحافلة أعلاه بأسرع وقت.\nنرجو الرد باسم الفني ووقت الوصول المتوقع.`,
-        ws:`🔧 المطلوب: إرسال ورشة الصيانة + 🛠 حافلة إسناد من كراج ${g} إلى موقع الحافلة أعلاه بأسرع وقت.\nنرجو الرد باسم الفني ووقت وصوله، ورقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`,
-        s:`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الحافلة أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`
-      })[nd]||`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
+      const P=m.querySelector('#cgP').value.trim();
+      const kind=X.src==='ops'?(X.iss.kind||'مشكلة'):TX, det=X.src==='ops'?X.txt.replace(kind,'').replace(/^\s*—\s*/,''):'';
+      const L=['🚨 '+(X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'),'⚠️ النوع: '+kind];
+      const sm=OPS_SRC.find(x=>det.startsWith(x+':')), det2=sm?det.slice(sm.length+1).trim():det;
+      if(sm) L.push('📡 المصدر: '+sm.replace(/^\S+\s/,''));
+      if(det2) L.push('📝 التفاصيل: '+det2);
+      L.push('🕒 وقت البلاغ: '+c.at,'🚌 الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
+      if(bus) L.push('🔢 الحافلة: '+bus);
+      if(P!=='') L.push('👥 عدد الركاب: '+P);
+      if(g0) L.push('🏢 كراج الرحلة: '+g0);
+      if(drv) L.push(drv);
+      if(+c.lat) L.push('📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng)); else if(c.loc) L.push('📍 الموقع: '+c.loc);
+      const REQ={f:[],w:['🔧 إرسال ورشة الصيانة'],ws:['🔧 إرسال ورشة الصيانة','🛠 إرسال حافلة إسناد'],s:['🛠 إرسال حافلة إسناد']}[nd]||[];
+      const ANS={w:['اسم الفني ووقت وصوله المتوقع'],ws:['اسم الفني ووقت وصوله المتوقع','رقم حافلة الإسناد واسم الكابتن ووقت التحرك'],s:['رقم حافلة الإسناد واسم الكابتن ووقت التحرك']}[nd]||[];
+      L.push('','━━━━━━━━━━━━');
+      if(REQ.length){ L.push('📋 المطلوب من كراج '+g+':'); REQ.forEach(r=>L.push(r)); L.push('📍 إلى موقع الحافلة أعلاه — بأسرع وقت','','↩️ نرجو الرد بـ:'); ANS.forEach(a=>L.push('• '+a)); }
+      else L.push('📌 إلى كراج '+g+': نرجو المتابعة والتصرف.');
+      L.push('━━━━━━━━━━━━','— مركز التحكم CDC');
+      const txt=L.join('\n');
       const how=waHowGet(), t=encodeURIComponent(txt);
       if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
     });
