@@ -2471,8 +2471,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
 
   /* ================= مركز التحكم CDC: الوصول/المغادرة الفعلية والركاب لكل محطة + الأعطال (المعلومة من مرحّل المحطة عبر اللاسلكي) ================= */
   let OPS={stops:{},issues:[],trips:{},capt:[]}, OPS_F='live', OPS_OPEN=new Set(), OPS_LOADED='';
-  const OPS_SUB={'عطل فني في الحافلة':['تهريب موية','عطل في القير','ظهور لمبة الوقوف (Stop)','ظهور لمبة المكينة','عطل في بالون الحافلة','عطل في المكينة','توقف الحافلة بشكل مفاجئ','عطل في الكفر الخلفي','عطل في المريا','بنشر كفر خلفي','بنشر كفر امامي','تسريب زيت','تسريب ديزل','انقطع السير'],
-    'حادث مروري':['حادث طفيف','حادث قوي']}, OPS_SUB_SHORT={'عطل فني في الحافلة':'عطل فني','حادث مروري':'حادث مروري'};
+  const OPS_SUB={'عطل فني في الحافلة':['تهريب موية','عطل في القير','ظهور لمبة الوقوف (Stop)','ظهور لمبة المكينة','عطل في بالون الحافلة','عطل في المكينة','توقف الحافلة بشكل مفاجئ','عطل في الكفر الخلفي','عطل في المريا','بنشر كفر خلفي','بنشر كفر امامي','تسريب زيت','تسريب ديزل','انقطع السير','أخرى'],
+    'حادث مروري':['حادث طفيف','حادث قوي','أخرى']}, OPS_SUB_SHORT={'عطل فني في الحافلة':'عطل فني','حادث مروري':'حادث مروري'};
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
   const opsCanW=()=>!document.documentElement.classList.contains('nw-ro')&&!(auth.level&&auth.role!=='غرفة العمليات'&&auth.level('ops')==='v');   // «عرض» في مركز التحكم CDC: يشوف بدون أزرار تسجيل
   const opsKey=(trip,seq)=>trip+'|'+seq;
@@ -2917,6 +2917,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div class="bnote" style="margin:0 0 4px">المصدر</div><div class="ops-yn" id="oiR" data-v="${esc(OPS_SRC[0])}" style="flex-wrap:wrap;margin-bottom:8px">${OPS_SRC.map((x,k)=>`<button class="bchip${k?'':' on'}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <label class="bnote">النوع<select id="oiK" style="width:100%;font:inherit;padding:8px">${OPS_KINDS.map(k=>`<option>${esc(k)}</option>`).join('')}</select></label>
       <label class="bnote" id="oiSubL" style="display:none">وش العطل؟<select id="oiSub" style="width:100%;font:inherit;padding:8px"></select></label>
+      <input id="oiSubX" maxlength="28" placeholder="اكتب نوع العطل…" style="display:none;width:100%;font:inherit;padding:8px;box-sizing:border-box;margin-top:4px">
       <label class="bnote">📍 الموقع<input id="oiS" type="url" dir="ltr" inputmode="url" style="width:100%;font:inherit;padding:8px;box-sizing:border-box" placeholder="الصق رابط اللوكيشن (خرائط Google) — اختياري"></label>
       <label class="bnote">الوصف<textarea id="oiN" rows="3" style="width:100%;font:inherit;padding:8px" placeholder="وش صار؟ وش الإجراء؟"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="bbtn p" id="oiGo">💾 حفظ البلاغ</button><button class="bbtn" id="oiX">إلغاء</button>
@@ -2927,9 +2928,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
     // النوع الفرعي: العطل الفني والحادث لهم قائمة — ينحفظ «عطل فني — تهريب موية» (العنوان في رسالة الكراج)
     const subFill=()=>{ const k=m.querySelector('#oiK').value, L=OPS_SUB[k], sl=m.querySelector('#oiSubL');
       sl.style.display=L?'':'none'; if(L){ sl.firstChild.textContent=/حادث/.test(k)?'نوع الحادث':'وش العطل؟'; m.querySelector('#oiSub').innerHTML=L.map(x=>`<option>${esc(x)}</option>`).join(''); } };
-    m.querySelector('#oiK').onchange=subFill; subFill();
-    const kindOf=()=>{ const k=m.querySelector('#oiK').value; return OPS_SUB[k]?(OPS_SUB_SHORT[k]||k)+' — '+m.querySelector('#oiSub').value:k; };
-    m.querySelector('#oiGo').onclick=e=>runCtx(cx,async()=>{ const n=m.querySelector('#oiN').value.trim(); if(!n&&!OPS_SUB[m.querySelector('#oiK').value]){ m.querySelector('#oiN').focus(); return; } e.target.disabled=true;
+    const subX=()=>{ const on=!!OPS_SUB[m.querySelector('#oiK').value]&&m.querySelector('#oiSub').value==='أخرى', x=m.querySelector('#oiSubX');
+      x.style.display=on?'':'none'; x.placeholder=/حادث/.test(m.querySelector('#oiK').value)?'اكتب نوع الحادث…':'اكتب نوع العطل…'; if(on) x.focus(); };
+    m.querySelector('#oiK').onchange=()=>{ subFill(); subX(); }; m.querySelector('#oiSub').onchange=subX; subFill();
+    // «أخرى»: النوع يكتبه يدوي (لحد 28 حرف عشان يدخل مع «عطل فني — »)
+    const kindOf=()=>{ const k=m.querySelector('#oiK').value; if(!OPS_SUB[k]) return k; const v=m.querySelector('#oiSub').value;
+      return (OPS_SUB_SHORT[k]||k)+' — '+(v==='أخرى'?(m.querySelector('#oiSubX').value.trim()||'أخرى'):v); };
+    m.querySelector('#oiGo').onclick=e=>runCtx(cx,async()=>{ const n=m.querySelector('#oiN').value.trim(); if(!n&&!OPS_SUB[m.querySelector('#oiK').value]){ m.querySelector('#oiN').focus(); return; }
+      if(OPS_SUB[m.querySelector('#oiK').value]&&m.querySelector('#oiSub').value==='أخرى'&&!m.querySelector('#oiSubX').value.trim()){ m.querySelector('#oiSubX').focus(); return; } e.target.disabled=true;
       try{ const src=m.querySelector('#oiR').dataset.v||'', loc=m.querySelector('#oiS').value.trim();
       if(loc&&!/^https?:\/\/\S+$/i.test(loc)){ alert('رابط الموقع لازم يبدأ بـ https:// — انسخه من خرائط Google («مشاركة» ← «نسخ الرابط»)'); m.querySelector('#oiS').focus(); return; }
       const note=(src?src+': ':'')+n+(loc?' 📍 '+loc:'');
