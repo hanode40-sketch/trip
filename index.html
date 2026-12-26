@@ -2673,7 +2673,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const kind=X.src==='ops'?(X.iss.kind||'مشكلة'):TX, det=X.src==='ops'?X.txt.replace(kind,'').replace(/^\s*—\s*/,''):'';
       const L=['🚨 بلاغ '+kind];   // العنوان = نوع البلاغ (مثل «🚨 بلاغ عطل فني في الحافلة»)
       if(X.src!=='ops') L.push('📡 المصدر: الكابتن (من رابط الرحلة)');
-      const sm=OPS_SRC.find(x=>det.startsWith(x+':')), det2=sm?det.slice(sm.length+1).trim():det;
+      const sm=OPS_SRC.find(x=>det===x||det.startsWith(x+':')), det2=sm?det.slice(sm.length+1).trim():det;
       if(sm) L.push('📡 المصدر: '+sm.replace(/^\S+\s/,''));
       if(det2) L.push('📝 التفاصيل: '+det2);
       L.push('🕒 وقت البلاغ: '+c.at,'🚌 الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
@@ -2919,7 +2919,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <label class="bnote" id="oiSubL" style="display:none">وش العطل؟<select id="oiSub" style="width:100%;font:inherit;padding:8px"></select></label>
       <input id="oiSubX" maxlength="28" placeholder="اكتب نوع العطل…" style="display:none;width:100%;font:inherit;padding:8px;box-sizing:border-box;margin-top:4px">
       <label class="bnote">📍 الموقع<input id="oiS" type="url" dir="ltr" inputmode="url" style="width:100%;font:inherit;padding:8px;box-sizing:border-box" placeholder="الصق رابط اللوكيشن (خرائط Google) — اختياري"></label>
-      <label class="bnote">الوصف<textarea id="oiN" rows="3" style="width:100%;font:inherit;padding:8px" placeholder="وش صار؟ وش الإجراء؟"></textarea></label>
+      <button type="button" class="bbtn sm" id="oiNb" style="margin-top:6px">➕ إضافة ملاحظة (اختياري)</button>
+      <textarea id="oiN" rows="2" style="display:none;width:100%;font:inherit;padding:8px;box-sizing:border-box;margin-top:4px" placeholder="مثلاً: واقف بعد الرويضة بـ 20 كم · الركاب نازلين"></textarea>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="bbtn p" id="oiGo">💾 حفظ البلاغ</button><button class="bbtn" id="oiX">إلغاء</button>
       <a class="bbtn" href="#support" id="oiSup" style="text-decoration:none;border-color:#dc2626">🛠 يحتاج حافلة إسناد</a></div></div>`;
     document.body.appendChild(m); const close=()=>m.remove(); m.querySelector('#oiX').onclick=close; m.onclick=e=>{ if(e.target===m) close(); };
@@ -2930,15 +2931,16 @@ html.nw-ro [data-fnok]{pointer-events:none}
       sl.style.display=L?'':'none'; if(L){ sl.firstChild.textContent=/حادث/.test(k)?'نوع الحادث':'وش العطل؟'; m.querySelector('#oiSub').innerHTML=L.map(x=>`<option>${esc(x)}</option>`).join(''); } };
     const subX=()=>{ const on=!!OPS_SUB[m.querySelector('#oiK').value]&&m.querySelector('#oiSub').value==='أخرى', x=m.querySelector('#oiSubX');
       x.style.display=on?'':'none'; x.placeholder=/حادث/.test(m.querySelector('#oiK').value)?'اكتب نوع الحادث…':'اكتب نوع العطل…'; if(on) x.focus(); };
+    m.querySelector('#oiNb').onclick=()=>{ m.querySelector('#oiNb').style.display='none'; const t=m.querySelector('#oiN'); t.style.display=''; t.focus(); };   // الملاحظة اختيارية: مخفية لين يضغط
     m.querySelector('#oiK').onchange=()=>{ subFill(); subX(); }; m.querySelector('#oiSub').onchange=subX; subFill();
     // «أخرى»: النوع يكتبه يدوي (لحد 28 حرف عشان يدخل مع «عطل فني — »)
     const kindOf=()=>{ const k=m.querySelector('#oiK').value; if(!OPS_SUB[k]) return k; const v=m.querySelector('#oiSub').value;
       return (OPS_SUB_SHORT[k]||k)+' — '+(v==='أخرى'?(m.querySelector('#oiSubX').value.trim()||'أخرى'):v); };
-    m.querySelector('#oiGo').onclick=e=>runCtx(cx,async()=>{ const n=m.querySelector('#oiN').value.trim(); if(!n&&!OPS_SUB[m.querySelector('#oiK').value]){ m.querySelector('#oiN').focus(); return; }
+    m.querySelector('#oiGo').onclick=e=>runCtx(cx,async()=>{ const n=m.querySelector('#oiN').value.trim(); 
       if(OPS_SUB[m.querySelector('#oiK').value]&&m.querySelector('#oiSub').value==='أخرى'&&!m.querySelector('#oiSubX').value.trim()){ m.querySelector('#oiSubX').focus(); return; } e.target.disabled=true;
       try{ const src=m.querySelector('#oiR').dataset.v||'', loc=m.querySelector('#oiS').value.trim();
       if(loc&&!/^https?:\/\/\S+$/i.test(loc)){ alert('رابط الموقع لازم يبدأ بـ https:// — انسخه من خرائط Google («مشاركة» ← «نسخ الرابط»)'); m.querySelector('#oiS').focus(); return; }
-      const note=(src?src+': ':'')+n+(loc?' 📍 '+loc:'');
+      const note=(src&&n?src+': ':src)+n+(loc?' 📍 '+loc:'');
       const j=await auth.call('opsIssue',{date:opsDate(),trip,duty,station:'',kind:kindOf(),note});
         if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.issues.push({date:opsDate(),trip,duty,station:'',kind:kindOf(),note,by:j.by,at:j.at,id:j.id,status:'مفتوح'}); close(); drawOps(); }
       catch(er){ e.target.disabled=false; alert('ما انحفظ: '+(er.message||'')); } }); }
