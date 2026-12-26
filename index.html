@@ -1862,7 +1862,7 @@ function captInit(groups,D){
   .bdw-h{font-size:12.5px;font-weight:800;color:var(--nw-text,inherit)}
   .bdw-h small{font-weight:500;color:var(--nw-muted)}
   .bdw-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .bdw-c{position:relative;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--nw-card,#fff);border:1px solid var(--nw-border,#cbd5e1);min-width:170px;cursor:pointer}
+  .bdw-c{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;background:var(--nw-card,#fff);border:1px solid var(--nw-border,#cbd5e1);min-width:170px;cursor:pointer}
   .bdw-c b{font-size:16px;white-space:nowrap}
   .bdw-c input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
   .bdw-tag{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#64748b;color:#fff;white-space:nowrap}
@@ -2123,9 +2123,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div class="bdw" id="bDw">
           <div class="bdw-h">📅 رحلات يوم <small>(الرحلات اللي تخرج من الكراج في هذا التاريخ)</small></div>
           <div class="bdw-r">
-            <button class="bdw-ar" id="bDPrev" title="اليوم السابق">›</button>
             <div class="bdw-c"><b id="bDTxt">—</b><span id="bDTag" class="bdw-tag"></span><input type="date" id="bDate" title="اختر تاريخاً آخر"></div>
-            <button class="bdw-ar" id="bDNext" title="اليوم التالي">‹</button>
+            <button class="bdw-ar" id="bDPrev" title="اليوم السابق">›</button><button class="bdw-ar" id="bDNext" title="اليوم التالي">‹</button>
             <button class="bbtn sm bdw-q" data-bd="0">اليوم</button><button class="bbtn sm bdw-q" data-bd="1">بكرة</button>
           </div>
           <div id="bDNote" class="bdw-n" style="display:none"></div>
