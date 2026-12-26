@@ -2643,7 +2643,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',m=>{
       const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
       const sup=m.querySelector('#cgSup').checked;
-      const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 الوقت: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
+      const txt=`🚨 بلاغ من الكابتن — ${capTxt(c)}\n🕒 وقت البلاغ: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
       const how=waHowGet(), t=encodeURIComponent(txt);
       if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
     });
