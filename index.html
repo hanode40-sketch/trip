@@ -2648,15 +2648,23 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
     const bus=it&&typeof busOf==='function'?busOf(it):'', g0=(it&&it.garage)||'';
     // مركز التحكم CDC تختار الكراج (افتراضياً كراج الواجب) وهل تطلب حافلة إسناد
-    const GL=[...new Set(GAR.map(x=>x[1]))], need=/عطل|حادث/.test(TX);
+    const GL=[...new Set(GAR.map(x=>x[1]))];
+    // المطلوب: متابعة بس / ورشة صيانة / ورشة + حافلة إسناد / حافلة إسناد — الافتراضي حسب نوع البلاغ (عطل = ورشة · حادث = ورشة + إسناد)
+    const NEEDS=[['f','📌 متابعة فقط'],['w','🔧 ورشة صيانة'],['ws','🔧 ورشة + 🛠 حافلة إسناد'],['s','🛠 حافلة إسناد']];
+    const dv=/حادث/.test(TX)?'ws':/عطل|خراب|بنشر|كفر|تكييف|مكيف|حرارة|بطارية/.test(TX)?'w':'f';
     const body=`<div class="bnote" style="margin:4px 0">🚌 ${esc(c.trip)} · واجب ${esc(c.duty||'')} — <b>${esc(TX)}</b> (${esc(c.at)})${g0?` · كراج الرحلة: <b>${esc(g0)}</b>`:''}</div>
       <div class="bnote" style="margin:8px 0 4px">🏢 أرسل البلاغ لكراج:</div>
       <div class="ops-yn" id="cgG" data-v="${esc(g0)}" style="flex-wrap:wrap">${GL.map(g=>`<button class="bchip${g===g0?' on':''}" data-v="${esc(g)}">${esc(g)}</button>`).join('')}</div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:700"><input type="checkbox" id="cgSup"${need?' checked':''}> 🛠 طلب حافلة إسناد من هذا الكراج</label>`;
+      <div class="bnote" style="margin:10px 0 4px">📋 المطلوب من الكراج:</div>
+      <div class="ops-yn" id="cgSup" data-v="${dv}" style="flex-wrap:wrap">${NEEDS.map(([k,l])=>`<button class="bchip${k===dv?' on':''}" data-v="${k}">${l}</button>`).join('')}</div>`;
     qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',m=>{
       const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
-      const sup=m.querySelector('#cgSup').checked;
-      const txt=`🚨 ${X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'} — ${TX}\n🕒 وقت البلاغ: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):c.loc?'\n📍 الموقع: '+c.loc:''}\n\n${sup?`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الكابتن أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`:`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
+      const nd=m.querySelector('#cgSup').dataset.v||'f';
+      const txt=`🚨 ${X.src==='ops'?'بلاغ من مركز التحكم CDC':'بلاغ من الكابتن'} — ${TX}\n🕒 وقت البلاغ: ${c.at}\n🚌 الرحلة: ${c.trip} · واجب ${c.duty||''}${bus?'\n🔢 الحافلة: '+bus:''}${g0?'\n🏢 كراج الرحلة: '+g0:''}${drv?'\n'+drv:''}${+c.lat?'\n📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):c.loc?'\n📍 الموقع: '+c.loc:''}\n\n${({
+        w:`🔧 المطلوب: إرسال ورشة الصيانة من كراج ${g} إلى موقع الحافلة أعلاه بأسرع وقت.\nنرجو الرد باسم الفني ووقت الوصول المتوقع.`,
+        ws:`🔧 المطلوب: إرسال ورشة الصيانة + 🛠 حافلة إسناد من كراج ${g} إلى موقع الحافلة أعلاه بأسرع وقت.\nنرجو الرد باسم الفني ووقت وصوله، ورقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`,
+        s:`🛠 المطلوب: إرسال حافلة إسناد من كراج ${g} إلى موقع الحافلة أعلاه بأسرع وقت.\nنرجو الرد برقم حافلة الإسناد واسم الكابتن ووقت التحرك المتوقع.`
+      })[nd]||`📌 إلى كراج ${g}: نرجو المتابعة والتصرف.`}\n— مركز التحكم CDC`;
       const how=waHowGet(), t=encodeURIComponent(txt);
       if(how==='app') location.href='whatsapp://send?text='+t; else window.open(how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t, how==='web'?'nwWaWeb':'_blank');
     });
