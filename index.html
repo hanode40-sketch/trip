@@ -2562,6 +2562,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const ctxOf=el=>{ const b=el&&el.closest&&el.closest('[data-odate]'); return b&&Y.ops&&b.dataset.odate===Y.date?{date:Y.date}:null; };
   function ctxIn(){ const sv={OPS,BUSES,ROSTER}; CTX={date:Y.date}; OPS=Y.ops; BUSES=Y.buses||{}; ROSTER=Y.roster; return sv; }
   function ctxOut(sv){ Y.ops=OPS; OPS=sv.OPS; BUSES=sv.BUSES; ROSTER=sv.ROSTER; CTX=null; }
+  const okey=t=>(CTX?'Y:':'')+t.trip;   // مفتاح فتح الكارت: رحلة أمس غير رحلة اليوم بنفس الرقم
   async function runCtx(cx,fn){ if(!cx||CTX) return fn(); const sv=ctxIn(); try{ return await fn(); } finally{ ctxOut(sv); drawOps(); } }
   /* رحلة بعد منتصف الليل لواجب يطلع بالمساء (مثل واجب 22:30 ورحلته 03:00) = تمشي اليوم اللي بعده — ما تنحسب متأخرة ولا قادمة اليوم */
   const legNext=(it,t)=>{ const st=mins(it&&it.disp&&it.disp.t0), t0=mins(t.t0); return st!=null&&t0!=null&&t0<st; };
@@ -2723,56 +2724,96 @@ html.nw-ro [data-fnok]{pointer-events:none}
      الضغط على الرحلة يفتح نفس كارتها الكامل تحتها ---- */
   let OPS_VIEW='compact'; try{ OPS_VIEW=localStorage.getItem('nwOpsView')||'compact'; }catch(_){}
   let OPS_SEC={upc:false,done:false,stale:false};
+  /* ▦ العرض المختصر لمركز التحكم: العدادات (فلاتر) ← البلاغات ← يحتاج إجراء ← جارية ← قادمة ← وصلت.
+     رحلات أمس اللي لسا ما خلصت تنضم لنفس القوائم بشارة «🌙 من أمس» (ترسم وتتسجّل على تاريخ أمس) */
+  let OPS_CF='';
   function opsCompact(legs,opsCard){
     const today=$('bDate').value===iso(new Date()), nm=mins(nowHM());
     const openI=t=>OPS.issues.filter(i=>i.trip===t.trip&&i.status==='مفتوح').length;
     const capOpen=capList().filter(x=>!x.done).length;
-    // «ما تسجّلت مغادرتها» من أكثر من ساعة = غالباً رحلة ما تابعها أحد — ما نغرق فيها «يحتاج إجراء»؛ تنعرض لحالها مطوية
     const started=x=>{ const r=x.s.R[0]; return !!(r&&(r.dep||r.skip)); };
     const ago=x=>{ const t0=mins(x.t.t0); if(t0==null||!today) return 0; let d=nm-t0; if(d<-720) d+=1440; return d; };
-    const oldNoDep=x=>x.s.k==='late'&&!started(x)&&(!today||ago(x)>60);
-    const ear=x=>Object.keys(opsEarly(x.s.S,x.s.R)).length;   // محطات غادر منها قبل الموعد
-    const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c))).map(c=>c.trip));   // رحلة فيها بلاغ كابتن مفتوح = تحتاج إجراء (حتى لو لسا ما بدأت)
-    const need=legs.filter(x=>(x.s.k==='late'&&!oldNoDep(x))||openI(x.t)||(x.s.k==='run'&&ear(x))||capTrips.has(x.t.trip)), needS=new Set(need);
-    const stale=legs.filter(x=>oldNoDep(x)&&!needS.has(x));
-    const run=legs.filter(x=>x.s.k==='run'&&!needS.has(x));
-    const upc=legs.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(!today||OPS_OPEN.has(x.t.trip)||(!x.s.next&&(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })())));
-    const done=legs.filter(x=>x.s.k==='done'&&!needS.has(x));
-    need.sort((a,b)=>(capTrips.has(b.t.trip)?1:0)-(capTrips.has(a.t.trip)?1:0)||(b.s.noarr?1:0)-(a.s.noarr?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
-    [run,upc,done,stale].forEach(L=>L.sort((a,b)=>(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
-    const tile=(n,lbl,bg,fg)=>`<div style="background:${bg};border-radius:10px;padding:10px 14px"><div style="font-size:15px;font-weight:800;color:${fg}">${lbl}</div><div style="font-size:30px;font-weight:900;color:${fg}">${n}</div></div>`;
-    let h=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0 12px">
-      ${tile(need.length,'🔴 يحتاج إجراء',need.length?'#fee2e2':'#f1f5f9',need.length?'#b91c1c':'#475569')}${tile(capOpen,'🚨 بلاغات مفتوحة',capOpen?'#fef3c7':'#f1f5f9',capOpen?'#92400e':'#475569')}
-      ${tile(run.length,'🟢 جارية تمام','#dcfce7','#166534')}${tile(upc.length,'⏳ قادمة خلال ساعتين','#f1f5f9','#334155')}</div>`;
+    const oldNoDep=x=>!x.y&&x.s.k==='late'&&!started(x)&&(!today||ago(x)>60);
+    const ear=x=>Object.keys(opsEarly(x.s.S,x.s.R)).length;
+    const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c))).map(c=>c.trip));
+    const isCap=x=>x.y?!!x.cap:capTrips.has(x.t.trip), nOI=x=>x.y?(x.oi||0):openI(x.t);
+    // رحلات أمس (بس لما تكون على «اليوم»)
+    const YX=[]; if(today){ const YL=yLegs(); if(YL.length){ const sv=ctxIn(); try{ YL.forEach(y=>{ const st=legState(y.it,y.t); if(st.k!=='done'){ st.k=y.k; st.lbl=y.lbl; } YX.push({it:y.it,t:y.t,s:st,y:1,cap:y.cap,oi:y.open}); }); } finally{ ctxOut(sv); } } }
+    const ALL=legs.concat(YX);
+    const isNeed=x=>(x.s.k==='late'&&!oldNoDep(x))||nOI(x)||(x.s.k==='run'&&ear(x))||isCap(x);
+    const need=ALL.filter(isNeed), needS=new Set(need);
+    const stale=ALL.filter(x=>oldNoDep(x)&&!needS.has(x));
+    const run=ALL.filter(x=>x.s.k==='run'&&!needS.has(x));
+    const upc=ALL.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(x.y||!today||OPS_OPEN.has(x.t.trip)||(!x.s.next&&(()=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=120&&t0-nm>=-10; })())));
+    const done=ALL.filter(x=>x.s.k==='done'&&!needS.has(x));
+    need.sort((a,b)=>(isCap(b)?1:0)-(isCap(a)?1:0)||(b.s.noarr?1:0)-(a.s.noarr?1:0)||(b.y?1:0)-(a.y?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    [run,upc,done,stale].forEach(L=>L.sort((a,b)=>(b.y?1:0)-(a.y?1:0)||(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    // العدادات = فلاتر (اضغط يعرض هذي بس، واضغط مرة ثانية يرجع الكل)
+    const tile=(k,n,lbl,bg,fg)=>{ const on=OPS_CF===k; return `<button type="button" data-cf="${k}" style="text-align:start;font:inherit;cursor:pointer;background:${bg};border-radius:12px;padding:10px 14px;border:${on?'3px solid '+fg:'3px solid transparent'};box-shadow:${on?'0 2px 8px rgba(0,0,0,.15)':'none'}">
+      <div style="font-size:15px;font-weight:800;color:${fg}">${lbl}</div><div style="display:flex;justify-content:space-between;align-items:end"><span style="font-size:30px;font-weight:900;color:${fg}">${n}</span><span style="font-size:11px;color:${fg};opacity:.8">${on?'✕ عرض الكل':'اضغط للتصفية'}</span></div></button>`; };
+    const capRows=need.filter(isCap).length;
+    const tiles=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 12px">
+      ${tile('need',need.length,'🔴 يحتاج إجراء',need.length?'#fee2e2':'#f1f5f9',need.length?'#b91c1c':'#475569')}${tile('cap',capOpen,'🚨 بلاغات مفتوحة',capOpen?'#fef3c7':'#f1f5f9',capOpen?'#92400e':'#475569')}
+      ${tile('run',run.length,'🟢 جارية تمام','#dcfce7','#166534')}${tile('upc',upc.length,'⏳ قادمة خلال ساعتين','#f1f5f9','#334155')}</div>`;
     const lastEv=x=>{ let li=-1; x.s.R.forEach((r,i)=>{ if(r&&(r.arr||r.dep)) li=i; }); if(li<0) return ''; const r=x.s.R[li], st=x.s.S[li].st;
-      return r.dep?`غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b> ${x.s.S[li].dep?depTag(dMin(r.dep,x.s.S[li].dep)):''}`:`وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
-    const prog=x=>{ const n=x.s.S.length, d=x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length; return d+' من '+n+' محطات'; };
+      return r.dep?`آخر حدث: غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b>`:`آخر حدث: وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
+    const progBar=x=>{ const n=x.s.S.length, d=x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length, p=n?Math.round(d/n*100):0;
+      return `<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:7px;border-radius:4px;background:#e2e8f0;overflow:hidden;min-width:60px"><div style="height:100%;width:${p}%;background:${p>=100?'#16a34a':'#3b82f6'}"></div></div><span style="font-size:12px;font-weight:700;white-space:nowrap">${d}/${n}</span></div>`; };
+    const pill=(t,fg,bg)=>`<span style="display:inline-block;font-size:14px;font-weight:800;color:${fg};background:${bg};border-radius:8px;padding:3px 10px;white-space:nowrap">${t}</span>`;
+    const tag=(t,fg)=>`<span style="font-size:12px;font-weight:700;color:${fg};white-space:nowrap">${t}</span>`;
+    // الحالة الرئيسية (حبة كبيرة ملونة) + علامات ثانوية صغيرة
+    const status=(x,mode)=>{ const S=x.s, tags=[], lat=S.d;
+      let main;
+      if(mode==='need'||mode==='stale'){
+        if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
+        else if(S.k==='late'&&!started(x)) main=pill('🔴 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2');
+        else if(S.k==='late'&&lat!=null) main=pill('🔴 متأخرة '+lat+' د','#b91c1c','#fee2e2');
+        else if(S.k==='late') main=pill('🔴 متأخرة','#b91c1c','#fee2e2');
+        else if(isCap(x)) main=pill('🚨 فيها بلاغ كابتن','#92400e','#fef3c7');
+        else if(nOI(x)) main=pill('⚠️ مشكلة مفتوحة','#b91c1c','#fee2e2');
+        else if(ear(x)) main=pill('🟡 غادر قبل الموعد','#92400e','#fef3c7');
+        else main=pill(esc(S.lbl),'#b91c1c','#fee2e2');
+        if(isCap(x)&&!/بلاغ/.test(main)) tags.push(tag('🚨 بلاغ كابتن','#b45309'));
+        if(nOI(x)&&!/مشكلة مفتوحة/.test(main)) tags.push(tag('⚠️ '+nOI(x)+' مشكلة مفتوحة','#dc2626'));
+        if(ear(x)&&!/قبل الموعد/.test(main)) tags.push(tag('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#b45309'));
+      } else if(mode==='run') main=lat!=null&&lat>0?pill('🟢 متأخر '+lat+' د','#166534','#dcfce7'):pill('🟢 في الوقت','#166534','#dcfce7');
+      else if(mode==='upc') main=pill('⏳ تطلع '+esc(x.t.t0),'#334155','#f1f5f9');
+      else { const r=x.s.R[x.s.R.length-1]||{}; main=pill('✅ وصلت'+(r.arr?' '+esc(r.arr):''),'#166534','#dcfce7'); }
+      return main+(tags.length?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:3px">'+tags.join('')+'</div>':''); };
     const actBtn=x=>{ if(!opsCanW()) return ''; const nx=opsNext(x.t,x.s); if(!nx) return ''; const a=`data-trip="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}"`;
       const lbl=nx.kind==='dep'?'🚌 غادرت الآن':nx.kind==='arr'?(nx.i===x.s.S.length-1?'📍 وصلت (الأخيرة)':'📍 وصلت الآن'):'🏁 دخلت الكراج';
       return `<button class="bbtn sm" data-qact="${nx.kind}" data-i="${nx.i??''}" ${a} style="white-space:nowrap">${lbl}</button>`; };
-    const row=(x,mode)=>{ const op=OPS_OPEN.has(x.t.trip), oi=openI(x.t), drv=x.it.drivers.map(iq=>drvCtc(iq,1)).join(' + ');
-      const what=mode==='need'?`<b class="ops-bad">${esc(x.s.lbl)}</b>${capTrips.has(x.t.trip)?' · <span class="ops-bad">🚨 بلاغ كابتن</span>':''}${oi?` · <span class="ops-bad">⚠️ ${oi} مشكلة مفتوحة</span>`:''}`
-        :mode==='run'?(()=>{ const le=lastEv(x); return `${le||'🟢 جارية'} ${x.s.d!=null&&!/Early|On-time|Delayed/.test(le)?dTag(x.s.d):''}`; })():mode==='done'?`✅ ${lastEv(x)}`:`المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`;
-      const ne=ear(x), what2=what+(ne?` · <span class="ops-bad">⚠️ مخالفة مغادرة في ${ne} محطة</span>`:'');
-      return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)">
-        <div data-opsopen="${esc(x.t.trip)}" style="display:grid;grid-template-columns:minmax(90px,110px) minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;cursor:pointer">
-          <div><b style="font-size:15px">${esc(x.t.trip)}</b><div class="bnote" style="margin:0">${esc(x.it.duty)}</div></div>
-          <div style="min-width:0">${what2}<div class="bnote" style="margin:0">${esc(x.t.fr)} → ${esc(x.t.to)} · <span dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</span></div></div>
-          <div class="bnote" style="margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis">${drv}${mode==='run'?'<br>'+prog(x):''}</div>
-          <div style="display:flex;gap:6px;align-items:center">${opsCanW()?`<button class="bbtn sm" data-issnew="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}" title="تسجيل بلاغ من غرفة العمليات" style="white-space:nowrap;border-color:#dc2626;color:#dc2626">🚨 بلاغ</button>`:''}${mode==='need'||mode==='upc'?actBtn(x):''}<span class="bnote" style="margin:0">${op?'▲':'▼'}</span></div></div>
+    const row0=(x,mode)=>{ const k=okey(x.t), op=OPS_OPEN.has(k), drv=x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + '), le=mode==='upc'?'':lastEv(x);
+      return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)${x.y?';background:rgba(99,102,241,.05)':''}">
+        <div data-opsopen="${esc(k)}" style="display:grid;grid-template-columns:minmax(110px,130px) minmax(0,1.5fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;cursor:pointer">
+          <div><b style="font-size:16px">${esc(x.t.trip)}</b><div class="bnote" style="margin:0">${esc(x.it.duty)}${busOf(x.it)?' · 🚌 '+esc(busOf(x.it)):''}</div>
+            ${x.y?`<span style="display:inline-block;margin-top:3px;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap">🌙 من أمس ${esc(x.t.t0)}</span>`:''}</div>
+          <div style="min-width:0">${status(x,mode)}${le?`<div class="bnote" style="margin:3px 0 0">${le}</div>`:''}<div class="bnote" style="margin:1px 0 0">من ${esc(x.t.fr)} إلى ${esc(x.t.to)} · <span dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</span></div></div>
+          <div style="min-width:0">${mode==='upc'?'':progBar(x)}<div class="bnote" style="margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${drv||'—'}</div></div>
+          <div style="display:flex;gap:6px;align-items:center">${opsCanW()?`<button class="bbtn sm" data-issnew="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}" title="تسجيل بلاغ من غرفة العمليات" style="white-space:nowrap;border-color:#dc2626;color:#dc2626">🚨 بلاغ</button>`:''}${mode==='need'||mode==='upc'||mode==='stale'?actBtn(x):''}<span class="bnote" style="margin:0">${op?'▲':'▼'}</span></div></div>
         ${op?`<div style="padding:0 8px 8px">${opsCard(x)}</div>`:''}</div>`; };
+    // رحلة أمس: ترسم داخل سياق أمس (بياناتها وتاريخها) — والأزرار تتسجّل على تاريخ أمس
+    const row=(x,mode)=>{ if(!x.y) return row0(x,mode); const sv=ctxIn(); try{ return `<div data-odate="${esc(Y.date)}">${row0(x,mode)}</div>`; } finally{ ctxOut(sv); } };
     const sec=(title,color,L,mode,fold)=>{ if(!L.length) return '';
-      const open=!fold||OPS_SEC[fold];
-      return `<div style="margin:10px 0 4px;display:flex;justify-content:space-between;align-items:center"><b style="color:${color}">${title} (${L.length})</b>${fold?`<button class="bbtn sm" data-opssec="${fold}">${open?'إخفاء':'عرض'}</button>`:''}</div>
+      const open=!fold||OPS_SEC[fold]||!!OPS_CF, ny=L.filter(x=>x.y).length;
+      return `<div style="margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center"><b style="color:${color};font-size:16px">${title} (${L.length})${ny?` <span style="font-size:12px;color:#4338ca;font-weight:700">· منها ${ny} 🌙 من أمس</span>`:''}</b>${fold&&!OPS_CF?`<button class="bbtn sm" data-opssec="${fold}">${open?'إخفاء':'عرض'}</button>`:''}</div>
         ${open?`<div style="border:1px solid var(--border-tertiary,#e5e7eb);border-radius:12px;overflow:hidden;background:var(--surface-1,transparent)">${L.map(x=>row(x,mode)).join('')}</div>`:''}`; };
-    h+=sec('🔴 يحتاج إجراء','#b91c1c',need,'need');
-    if(!need.length) h+='<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج إجراء الحين</div>';
-    h+=sec('🟢 جارية تمام','#166534',run,'run');
-    h+=sec('⏳ قادمة خلال ساعتين','#334155',upc,'upc','upc');
-    h+=sec('⚪ ما انسجلت مغادرتها (فات أكثر من ساعة)','#64748b',stale,'need','stale');
-    h+=sec('✅ وصلت','#475569',done,'done','done');
-    return h;
+    let h='';
+    if(OPS_CF==='need') h+=sec('🔴 يحتاج إجراء','#b91c1c',need,'need')||'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج إجراء الحين</div>';
+    else if(OPS_CF==='cap') h+=sec('🚨 رحلات فيها بلاغ كابتن','#92400e',need.filter(isCap),'need')||'<div class="bnote" style="margin:6px 0">البلاغات فوق 👆</div>';
+    else if(OPS_CF==='run') h+=sec('🟢 جارية تمام','#166534',run,'run')||'<div class="bnote" style="margin:6px 0">ما فيه رحلات جارية.</div>';
+    else if(OPS_CF==='upc') h+=sec('⏳ قادمة خلال ساعتين','#334155',upc,'upc','upc')||'<div class="bnote" style="margin:6px 0">ما فيه رحلات قادمة خلال ساعتين.</div>';
+    else {
+      h+=sec('🔴 يحتاج إجراء','#b91c1c',need,'need');
+      if(!need.length) h+='<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج إجراء الحين</div>';
+      h+=sec('🟢 جارية تمام','#166534',run,'run');
+      h+=sec('⏳ قادمة خلال ساعتين','#334155',upc,'upc','upc');
+      h+=sec('⚪ ما انسجلت مغادرتها (فات أكثر من ساعة)','#64748b',stale,'stale','stale');
+      h+=sec('✅ وصلت','#475569',done,'done','done'); }
+    if(YX.length) h+=`<div class="bnote" style="margin:10px 0 0">🌙 <b>من أمس</b> = رحلة طلعت أمس (${esc(Y.date.split('-').reverse().join('/'))}) ولسا ماشية — أي تسجيل فيها ينحفظ على تاريخ أمس تلقائياً.</div>`;
+    return {tiles,body:h};
   }
+  $('bList').addEventListener('click',e=>{ const t=e.target.closest('[data-cf]'); if(t){ OPS_CF=OPS_CF===t.dataset.cf?'':t.dataset.cf; drawOps(); } });
   $('bList').addEventListener('click',e=>{ const v=e.target.closest('[data-opsview]'), sc=e.target.closest('[data-opssec]');
     if(v){ OPS_VIEW=OPS_VIEW==='compact'?'full':'compact'; try{ localStorage.setItem('nwOpsView',OPS_VIEW); }catch(_){} drawOps(); }
     else if(sc){ const k=sc.dataset.opssec; OPS_SEC[k]=!OPS_SEC[k]; drawOps(); } });
@@ -2787,9 +2828,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const chip=(k,lbl)=>`<button class="bchip${OPS_F===k?' on':''}" data-opsf="${k}">${lbl} (${C[k]})</button>`;
     let h=`<div class="ops-top"><div class="bchips" style="margin:0">${chip('live','📡 الجارية والقريبة')}${chip('late','🔴 متأخرة')}${chip('run','🟢 جارية')}${chip('done','✅ وصلت')}${chip('iss','⚠️ أعطال مفتوحة')}${chip('all','الكل')}</div>
       <span class="bnote" style="margin:0">${waHowSel()} <button class="bbtn sm" data-opsview>${OPS_VIEW==='compact'?'☰ العرض الكامل':'▦ العرض المختصر'}</button> التحديث تلقائي كل دقيقة · ${opsCanW()?'اضغط الزر عند كل حدث — ينحفظ مباشرة':'عرض فقط'}</span></div>`;
-    h+=capIssuesHtml(legs)+'<!--Y-->';
+    const top=h; h+=capIssuesHtml(legs)+'<!--Y-->';
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
-    const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(t.trip), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
+    const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(okey(t)), iss=OPS.issues.filter(i=>i.trip===t.trip), openI=iss.filter(i=>i.status==='مفتوح').length;
       const dep0=s.R[0]&&s.R[0].dep, dd=dep0?dMin(dep0,t.t0):null, lastR=s.R[s.R.length-1], da=lastR&&lastR.arr?dMin(lastR.arr,t.t1):null;
       const EAR=opsEarly(s.S,s.R);
       let inBus=0; const rows=s.S.map((st,i)=>{ const r=s.R[i]||{}, on=+r.on||0, off=+r.off||0; if(!r.skip) inBus+=on-off; const dis=opsCanW()?'':' disabled', first=i===0, last=i===s.S.length-1;
@@ -2801,7 +2842,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
           <td>${first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(r.by)+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
-      h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(t.trip)}">
+      h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(okey(t))}">
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
             <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px">${it.drivers.map(iq=>drvCtc(iq)).join('')}</div></div>
@@ -2811,8 +2852,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
               ${opsCanW()&&i.status==='مفتوح'?`<button class="bbtn sm" data-isolve="${esc(i.id)}">✓ تم الحل</button>`:''}</div>`).join('')}
             ${opsCanW()?`<button class="bbtn" data-issnew="${esc(t.trip)}" data-duty="${esc(it.duty)}" style="border-color:#dc2626;margin-top:6px">⚠️ تسجيل عطل / مشكلة</button>`:''}</div>
           ${opsTripForm(it,t,s)}</div>`:''}</div>`; return h; };
+    if(OPS_VIEW==='compact'){ const C2=opsCompact(legs,opsCard); $('bList').innerHTML=top.replace(/<div class="bchips"[\s\S]*?<\/div>/,'')+C2.tiles+capIssuesHtml(legs)+C2.body; return; }
     h=h.replace('<!--Y-->',yHtml(opsCard));
-    if(OPS_VIEW==='compact'){ $('bList').innerHTML=h.replace(/<div class="bchips"[\s\S]*?<\/div>/,'')+opsCompact(legs,opsCard); return; }
     L.forEach(x=>{ h+=opsCard(x); });
     $('bList').innerHTML=h;
   }
@@ -2863,10 +2904,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
         ${cd?`بدأ <b dir="ltr">${esc(cd.at)}</b> ${ctag(cd)}${atStop(cd)}${(()=>{ const e=dMin(cd.at,t.t0); return e!=null&&e< -15?` <span class="ops-bad">⚠️ قبل الموعد بـ${-e} د — تأكد من أفاقي قبل الاعتماد</span>`:''; })()}${w&&!r0.dep?` <button class="bbtn sm" data-qcap="dep" data-at="${esc(cd.at)}" ${a}>✓ اعتمد</button>`:''}`:'ما سجّل البداية'}
         ${mid?` · سجّل ${mid} محطة بالطريق`:''}${mp?` · <span class="ops-bad">فتح موقع ${mp} محطة بدون تسجيل</span>`:''}${C.undo?` · <span class="bnote" style="margin:0">↺ تراجع ${C.undo} مرة</span>`:''}${C.filter(x=>x.kind==='issue').map(x=>`<div class="ops-bad" style="margin-top:4px">🚨 بلاغ الكابتن <b dir="ltr">${esc(x.at)}</b>: ${esc(String(x.station||'').replace(/^بلاغ: /,''))}${+x.lat?` · <a href="https://maps.google.com/?q=${+x.lat},${+x.lng}" target="_blank" rel="noopener">📍 موقعه</a>`:''}</div>`).join('')}
         ${ca?` · وصل <b dir="ltr">${esc(ca.at)}</b> ${ctag(ca)}${atStop(ca)}${w&&!rl.arr?` <button class="bbtn sm" data-qcap="arr" data-at="${esc(ca.at)}" ${a}>✓ اعتمد</button>`:''}`:''}</div>`; }
-    const late=s.k==='late'||(s.d!=null&&s.d>10);
+    // أزرار «وش السبب؟» بس للتأخير الفعلي (أكثر من 20 د، أو ما تحركت) — مو لـ«ما انسجل الوصول»
+    const late=!s.noarr&&!/تسجيل الوصول/.test(s.lbl||'')&&((s.d!=null&&s.d>20)||(s.k==='late'&&!((s.R[0]||{}).dep||(s.R[0]||{}).skip)));
     if(late&&w){ h+=tr.reason?`<span class="bnote" style="margin:0">سبب التأخير: <b>${esc(tr.reason.split(' - ').pop())}</b></span>`
       :`<div class="ops-rq"><span class="ops-bad">⏱️ متأخرة — وش السبب؟</span>${OPS_QR.map(([l,k])=>`<button class="bchip" data-qreason="${k}" ${a}>${l}</button>`).join('')}</div>`; }
-    h+=`<button class="bbtn sm" data-qdet="${esc(t.trip)}" style="margin-inline-start:auto">${op?'▲ إخفاء التفاصيل':'✏️ تعديل الأوقات والتفاصيل'}</button></div>`;
+    h+=`<button class="bbtn sm" data-qdet="${esc(okey(t))}" style="margin-inline-start:auto">${op?'▲ إخفاء التفاصيل':'✏️ تعديل الأوقات والتفاصيل'}</button></div>`;
     return h; }
   async function qStop(it,t,s,i,patch){ const k=opsKey(t.trip,i), o=OPS.stops[k]||{};
     const rec=Object.assign({date:opsDate(),trip:t.trip,duty:it.duty,seq:i,station:s.S[i].st,arr:o.arr||'',dep:o.dep||'',on:o.on||'',off:o.off||'',skip:!!o.skip,note:o.note||''},patch);
