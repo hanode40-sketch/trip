@@ -2674,6 +2674,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(sm) L.push('📡 المصدر: '+sm.replace(/^\S+\s/,''));
       if(det2) L.push('📝 التفاصيل: '+det2);
       L.push('🕒 وقت البلاغ: '+c.at,'🚌 الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
+      const TT=it&&it.trips&&it.trips.find(x=>x.trip===c.trip); if(TT&&(TT.fr||TT.to)) L.push('🛣️ المسار: من '+(TT.fr||'—')+' إلى '+(TT.to||'—')+(TT.t0?' · '+TT.t0+(TT.t1?' – '+TT.t1:''):''));
       if(bus) L.push('🔢 الحافلة: '+bus);
       if(P!=='') L.push('👥 عدد الركاب: '+P);
       if(g0) L.push('🏢 كراج الرحلة: '+g0);
