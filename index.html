@@ -2598,9 +2598,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgo]'); if(!g) return; opsGo(g.dataset.capgo); });
   function opsGo(k){
     const find=()=>document.querySelector(`[data-opsopen="${CSS.escape(k)}"]`)||document.querySelector(`tr[data-ops="${CSS.escape(k)}"]`);
-    OPS_OPEN.add(k); Object.keys(OPS_SEC).forEach(x=>OPS_SEC[x]=true); drawOps(); let el=find();
+    OPS_OPEN.add(k); OPS_OPEN.add('Y:'+k); OPS_CF=''; Object.keys(OPS_SEC).forEach(x=>OPS_SEC[x]=true); drawOps(); let el=find()||document.querySelector(`[data-opsopen="${CSS.escape('Y:'+k)}"]`);
     if(!el&&$('bQ').value){ $('bQ').value=''; $('bQ').dispatchEvent(new Event('input',{bubbles:true})); drawOps(); el=find(); }
-    if(!el){ alert('الرحلة '+k+' مو موجودة في رحلات هذا اليوم — غيّر التاريخ أو الكراج.'); return; }
+    // الرحلة من كراج ثاني (البلاغات تطلع لكل الكراجات): نحوّل على «كل الكراجات» بدل الرسالة
+    if(!el&&$('bGar').value){ const g0=$('bGar').value; $('bGar').value=''; $('bGar').onchange(); drawOps(); el=find()||document.querySelector(`[data-opsopen="${CSS.escape('Y:'+k)}"]`);
+      if(!el){ $('bGar').value=g0; $('bGar').onchange(); drawOps(); } }
+    if(!el){ alert('الرحلة '+k+' مو في روستر '+$('bDate').value.split('-').reverse().join('/')+' — غالباً تتبع يوم ثاني (رحلة بعد منتصف الليل) أو ما انضافت في الروستر. جرّب اليوم السابق ‹ ›.'); return; }
     const box=el.closest('[data-opsopen]')||el.closest('table')||el; window.scrollBy({top:box.getBoundingClientRect().top-100,behavior:'smooth'});
     box.style.transition='box-shadow .3s'; box.style.boxShadow='0 0 0 3px #f59e0b'; setTimeout(()=>{ box.style.boxShadow=''; },2500); }
   $('bList').addEventListener('click',e=>{ const w=e.target.closest('[data-wahow]'); if(w){ waHowSet(w.dataset.wahow); drawOps(); } });
