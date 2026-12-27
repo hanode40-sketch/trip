@@ -2483,7 +2483,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const OPS_SUB={'عطل فني في الحافلة':['تهريب موية','عطل في القير','ظهور لمبة الوقوف (Stop)','ظهور لمبة المكينة','عطل في بالون الحافلة','عطل في المكينة','توقف الحافلة بشكل مفاجئ','عطل في الكفر الخلفي','عطل في المريا','بنشر كفر خلفي','بنشر كفر امامي','تسريب زيت','تسريب ديزل','انقطع السير','أخرى'],
     'حادث مروري':['حادث طفيف','حادث قوي','أخرى']}, OPS_SUB_SHORT={'عطل فني في الحافلة':'عطل فني','حادث مروري':'حادث مروري'};
   const OPS_KINDS=['عطل فني في الحافلة','حادث مروري','تأخير بسبب الزحام','مشكلة مع راكب','مشكلة مع السائق','تغيير مسار / تحويلة','إلغاء الرحلة','أخرى'];
-  const opsCanW=()=>!document.documentElement.classList.contains('nw-ro')&&!(auth.level&&auth.role!=='غرفة العمليات'&&auth.level('ops')==='v');   // «عرض» في مركز التحكم CDC: يشوف بدون أزرار تسجيل
+  // التسجيل في مركز التحكم CDC حسب صلاحية «مركز التحكم» نفسها (مو صلاحية إدارة الرحلات):
+  // «تسجيل/كامل» = يسجّل حتى لو إدارة الرحلات «عرض» · «عرض» = بدون أزرار · ما عنده العمود = حسب إدارة الرحلات
+  const opsCanW=()=>{ const ro=document.documentElement.classList.contains('nw-ro'); if(!auth.level) return !ro;
+    const lo=auth.level('ops'); if(lo==='r'||lo==='f') return true; if(auth.role==='غرفة العمليات') return true; if(lo==='v') return false; return !ro; };
   const opsKey=(trip,seq)=>trip+'|'+seq;
   async function opsLoad(force){ if(CTX) return; const date=$('bDate').value; if(!date) return; if(!force&&OPS_LOADED===date) return;
     try{ const j=await auth.call('opsDay',{date}); if(j&&j.ok&&$('bDate').value===date){ OPS={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(s=>{ OPS.stops[opsKey(s.trip,s.seq)]=s; }); (j.trips||[]).forEach(t=>{ OPS.trips[t.trip]=t; }); OPS_LOADED=date; if(OPS_MODE) drawOps(); } }catch(_){} yLoad(); }
