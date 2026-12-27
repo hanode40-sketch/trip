@@ -2682,6 +2682,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div class="bnote" style="margin:8px 0 4px">🏢 أرسل البلاغ لكراج:</div>
       <div class="ops-yn" id="cgG" data-v="${esc(g0)}" style="flex-wrap:wrap">${GL.map(g=>`<button class="bchip${g===g0?' on':''}" data-v="${esc(g)}">${esc(g)}</button>`).join('')}</div>
       <label class="bnote" style="display:block;margin:10px 0 0">👥 عدد الركاب في الحافلة<input id="cgP" type="number" min="0" max="99" inputmode="numeric" value="${pax}" placeholder="مثلاً 20" style="width:100%;font:inherit;padding:8px;box-sizing:border-box"></label>
+      <label class="bnote" style="display:block;margin:10px 0 0">🧭 عداد الكيلومتر<input id="cgKm" type="text" inputmode="numeric" maxlength="9" dir="ltr" placeholder="مثلاً 245310" style="width:100%;font:inherit;padding:8px;box-sizing:border-box"></label>
       <div class="bnote" style="margin:10px 0 4px">📷 تبي تضيف صور للبلاغ؟</div>
       <div class="ops-yn" id="cgPh" data-v="no"><button class="bchip on" data-v="no">لا</button><button class="bchip" data-v="yes">نعم — أضيف صور</button></div>
       <div id="cgPhBox" style="display:none;margin-top:6px"><input type="file" id="cgF" accept="image/*" multiple style="width:100%;font:inherit">
@@ -2691,7 +2692,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     qModal('📤 إرسال البلاغ للكراج',body,'💬 فتح الواتساب',async m=>{
       const g=m.querySelector('#cgG').dataset.v; if(!g) throw new Error('اختر الكراج');
       const nd=m.querySelector('#cgSup').dataset.v||'f';
-      const P=m.querySelector('#cgP').value.trim();
+      const P=m.querySelector('#cgP').value.trim(), KM=m.querySelector('#cgKm').value.replace(/[^\d]/g,'');
       const kind=X.src==='ops'?(X.iss.kind||'مشكلة'):TX, det=X.src==='ops'?X.txt.replace(kind,'').replace(/^\s*—\s*/,''):'';
       const L=['🚨 بلاغ '+kind];   // العنوان = نوع البلاغ (مثل «🚨 بلاغ عطل فني في الحافلة»)
       if(X.src!=='ops') L.push('📡 المصدر: الكابتن (من رابط الرحلة)');
@@ -2701,6 +2702,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       L.push('🕒 وقت البلاغ: '+c.at,'🚌 الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
       const TT=it&&it.trips&&it.trips.find(x=>x.trip===c.trip); if(TT&&(TT.fr||TT.to)) L.push('🛣️ المسار: من '+(TT.fr||'—')+' إلى '+(TT.to||'—')+(TT.t0?' · '+TT.t0+(TT.t1?' – '+TT.t1:''):''));
       if(bus) L.push('🔢 الحافلة: '+bus);
+      if(KM) L.push('🧭 عداد الكيلومتر: '+Number(KM).toLocaleString('en-US')+' كم');
       if(P!=='') L.push('👥 عدد الركاب: '+P);
       if(g0) L.push('🏢 كراج الرحلة: '+g0);
       if(drv) L.push(drv);
