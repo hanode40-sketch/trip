@@ -1418,6 +1418,16 @@ function captInit(groups,D){
     issBtn.style.background=ok?'#b45309':'#64748b'; const oa=issAt();
     issBtn.innerHTML=ok?issHtml:`⏳ «عندي مشكلة» يتفعّل مع خروجك من الكراج${oa?` — ${dayAr(oa)} <b dir="ltr">${hm2(oa)}</b>`:''}<br><small>Problem button opens at depot exit${oa?' · '+hm2(oa):''}</small>`; };
   updIss(); setInterval(updIss,60e3); window.__updIss=updIss;
+  // ⚠️ رابط رحلة لسا بعيدة (أكثر من 3 ساعات): غالباً الكابتن فاتح رابط بكرة وهو في رحلة اليوم — ننبّهه يفتح رابط رحلته الحالية
+  (()=>{ const st=groups.map(g=>openAt(g)).filter(v=>v!=null).map(v=>v+OPEN_BEFORE*60e3); if(!st.length) return; const s0=Math.min(...st);
+    if(Date.now()>=s0-3*3600e3||groups.some(g=>g.stops&&reg(g.code,0))) return;
+    const w=document.createElement('div'); w.className='cpt-note'; w.style.cssText='margin:0 0 12px';
+    w.innerHTML=`<div style="padding:12px;border-radius:12px;background:#7c2d12;color:#fff;font-weight:800;font-size:15px;line-height:1.6;text-align:center">
+      ⚠️ هذا رابط رحلة ${dayAr(s0)} الساعة <b dir="ltr">${hm2(s0)}</b> — لسا ما بدأت<br>
+      إذا أنت الحين في رحلة، افتح <u>رابط رحلتك الحالية</u> من رسائل الواتساب (الرابط اللي قبل هذا)<br>
+      <small style="font-weight:600">This link is for the trip ${dayEn(s0)} at ${hm2(s0)}. If you are on a trip now, open its own link (the previous message).<br>
+      <span dir="rtl">یہ ${dmy(s0)} کی ٹرپ کا لنک ہے — اگر آپ ابھی ٹرپ پر ہیں تو پچھلا لنک کھولیں</span></small></div>`;
+    box.prepend(w); })();
   ib.querySelector('button').onclick=()=>{ if(issLeft()>0||!issOpen()) return;
     const m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding:12px';
     m.innerHTML=`<div style="background:#fff;color:#0f172a;border-radius:16px;padding:16px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:8px">
@@ -2612,7 +2622,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const OPS_SRC=['📞 اتصال من الكابتن','🧑 راكب','🏢 الكراج','🛰️ رصد من الغرفة'];
   const issOrig=i=>{ const m=/\(البلاغ: (\d\d:\d\d) · ([^)]*)\)\s*$/.exec(String(i.note||'')); return m?{at:m[1],by:m[2]}:null; };
   const issNote=i=>String(i.note||'').replace(/\s*\(البلاغ: \d\d:\d\d · [^)]*\)\s*$/,'');
-  function capList(legs){ legs=legs||[]; const itOf=trip=>{ const lg=legs.find(x=>x.t.trip===trip); if(lg) return lg.it; try{ return (dayItems()||[]).find(x=>x.trips.some(t=>t.trip===trip)); }catch(_){ return null; } };
+  // + بلاغات أمس المفتوحة (لما تكون على «اليوم»): عليها شارة 🌙 — تتسجّل وتنقفل على تاريخ أمس
+  function capList(legs){ const L=capBase(legs);
+    if(!CTX&&OPS_MODE&&$('bDate').value===iso(new Date())&&Y.ops&&Y.date===ydOf($('bDate').value)){ const sv=ctxIn();
+      try{ capBase([]).filter(x=>!x.done).forEach(x=>{ x.y=1; x.rid=x.id; x.id='Y:'+x.id; x.date=Y.date; x.bus=x.it?busOf(x.it):''; x.stops=OPS.stops; L.push(x); }); } finally{ ctxOut(sv); } }
+    return L.sort((a,b)=>(a.y?1:0)-(b.y?1:0)||(String(b.c.at)<String(a.c.at)?-1:1)); }
+  function capBase(legs){ legs=legs||[]; const itOf=trip=>{ const lg=legs.find(x=>x.t.trip===trip); if(lg) return lg.it; try{ return (dayItems()||[]).find(x=>x.trips.some(t=>t.trip===trip)); }catch(_){ return null; } };
     const A=(OPS.capt||[]).filter(c=>c.kind==='issue').map(c=>{ const id=capId(c); return {id,c,txt:capTxt(c),src:'cap',done:OPS.issues.find(i=>i.id===id),it:itOf(c.trip)}; });
     const B=(OPS.issues||[]).filter(i=>!/^CAP-/.test(String(i.id))&&i.status!=='محذوف').map(i=>{ const o=issOrig(i), closed=i.status==='تم الحل';
       const at=o?o.at:String(i.at||'').slice(-5), n0=issNote(i), lm=/\s*📍?\s*(https?:\/\/\S+)/.exec(n0), n=lm?n0.replace(lm[0],'').trim():n0;
@@ -2625,11 +2640,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const open=L.filter(x=>!x.done), ok=L.filter(x=>x.done);
     // تنبيه صوتي لأي بلاغ جديد ما انشاف من فتح الصفحة
     if(CAP_SEEN===null){ CAP_SEEN=new Set(L.map(x=>x.id)); if(open.length) setTimeout(capBeep,300); }
-    else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
+    else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)&&!x.y); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
     const row=x=>{ const c=x.c, drv=x.it?x.it.drivers.map(iq=>drvCtc(iq)).join(''):'';
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(220,38,38,.25)">
-        <div><button type="button" data-capgo="${esc(c.trip)}" title="فتح الرحلة" style="font:inherit;font-weight:800;cursor:pointer;padding:3px 10px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit"><span style="font-weight:500;opacity:.8">🕒 وقت البلاغ</span> <span dir="ltr">${esc(c.at)}</span> · <span style="font-weight:500;opacity:.8">رحلة</span> ${esc(c.trip)} ${c.duty||x.it?`<span style="font-weight:500;opacity:.8">· واجب ${esc(c.duty||x.it.duty)}</span>`:''}${x.it&&busOf(x.it)?` · 🚌 <span style="font-weight:500;opacity:.8">حافلة</span> ${esc(busOf(x.it))}`:` · <span style="font-weight:500;opacity:.7">🚌 الحافلة ما تحددت</span>`} ↗</button> — <b>${esc(x.txt)}</b>${x.src==='ops'?` <span style="font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563eb">🛰️ من غرفة العمليات${x.who?' · '+esc(x.who):''}</span>`:''}${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:c.loc?` · <a href="${esc(c.loc)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 الموقع</a>`:''}
+        <div><button type="button" data-capgo="${esc(c.trip)}" title="فتح الرحلة" style="font:inherit;font-weight:800;cursor:pointer;padding:3px 10px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit"><span style="font-weight:500;opacity:.8">🕒 وقت البلاغ</span> <span dir="ltr">${esc(c.at)}</span> · <span style="font-weight:500;opacity:.8">رحلة</span> ${esc(c.trip)} ${c.duty||x.it?`<span style="font-weight:500;opacity:.8">· واجب ${esc(c.duty||x.it.duty)}</span>`:''}${x.y?` · <span style="background:#e0e7ff;color:#3730a3;border-radius:999px;padding:0 8px;font-size:12px">🌙 من أمس</span>`:''}${(x.y?x.bus:x.it&&busOf(x.it))?` · 🚌 <span style="font-weight:500;opacity:.8">حافلة</span> ${esc(x.y?x.bus:busOf(x.it))}`:` · <span style="font-weight:500;opacity:.7">🚌 الحافلة ما تحددت</span>`} ↗</button> — <b>${esc(x.txt)}</b>${x.src==='ops'?` <span style="font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563eb">🛰️ من غرفة العمليات${x.who?' · '+esc(x.who):''}</span>`:''}${+c.lat?` · <a href="https://maps.google.com/?q=${+c.lat},${+c.lng}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 موقعه</a>`:c.loc?` · <a href="${esc(c.loc)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">📍 الموقع</a>`:''}
           ${drv?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${drv}</div>`:''}${x.done?`<div class="bnote" style="margin:0;color:#16a34a">🔒 مغلق — ${esc(x.done.by)} · ${esc(String(x.done.at).slice(11,16))}${String(x.done.note||'').includes(' — ')?' · '+esc(String(x.done.note).split(' — ').slice(1).join(' — ')):''}</div>`:''}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${!x.done?`<button class="bbtn sm" data-capgar="${esc(x.id)}" style="border-color:#2563eb;color:#2563eb">📤 إرسال البلاغ للكراج</button>`:''}${!x.done&&opsCanW()?`<button class="bbtn sm" data-capok="${esc(x.id)}" style="border-color:#16a34a;color:#16a34a">🔒 إغلاق البلاغ</button>`:''}</div></div>`; };
     return `<div class="bwarn" style="border-color:#dc2626;margin:8px 0">
@@ -2641,23 +2656,24 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const x=capList().find(v=>v.id===id); if(!x) return; const c=x.c;
     const act=prompt('🔒 إغلاق البلاغ: '+c.trip+' — '+x.txt+' ('+c.at+')\n\nوش الإجراء اللي تم؟ (مثلاً: تواصلنا مع الكابتن / أرسلنا حافلة إسناد)',''); if(act===null) return;
     const a=act.trim();
-    const rec=x.src==='cap'?{date:opsDate(),trip:c.trip,duty:c.duty||'',station:'بلاغ الكابتن '+c.at,kind:'بلاغ الكابتن',note:capTxt(c)+(a?' — '+a:''),id,status:'تم الحل'}
-      :Object.assign({},x.iss,{date:opsDate(),note:issNote(x.iss)+(a?' — ✅ '+a:'')+' (البلاغ: '+c.at+' · '+(x.who||'')+')',status:'تم الحل'});
+    const dt=x.y?x.date:opsDate();
+    const rec=x.src==='cap'?{date:dt,trip:c.trip,duty:c.duty||'',station:'بلاغ الكابتن '+c.at,kind:'بلاغ الكابتن',note:capTxt(c)+(a?' — '+a:''),id:x.rid||id,status:'تم الحل'}
+      :Object.assign({},x.iss,{date:dt,note:issNote(x.iss)+(a?' — ✅ '+a:'')+' (البلاغ: '+c.at+' · '+(x.who||'')+')',status:'تم الحل'});
     const j=await auth.call('opsIssue',rec).catch(()=>null);
     if(!j||!j.ok) return alert('تعذّر الحفظ: '+((j&&j.error)||''));
-    opsLoad(true);
+    if(x.y) yLoad(); opsLoad(true);
   }
   /* 📤 إرسال البلاغ للكراج: رسالة واتساب جاهزة (الموظف يختار قروب/رقم الكراج) — النوع، الوقت، الرحلة، الواجب، الحافلة، الكباتن وجوالاتهم، والموقع */
   function capGarage(id){
     const X=capList().find(v=>v.id===id); if(!X) return; const c=X.c, it=X.it, TX=X.txt;
     const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
-    const bus=it&&typeof busOf==='function'?busOf(it):'', g0=(it&&it.garage)||'';
+    const bus=X.y?X.bus:(it&&typeof busOf==='function'?busOf(it):''), g0=(it&&it.garage)||'';
     // مركز التحكم CDC تختار الكراج (افتراضياً كراج الواجب) وهل تطلب حافلة إسناد
     const GL=[...new Set(GAR.map(x=>x[1]))];
     // المطلوب: متابعة بس / ورشة صيانة / ورشة + حافلة إسناد / حافلة إسناد — الافتراضي حسب نوع البلاغ (عطل = ورشة · حادث = ورشة + إسناد)
     const NEEDS=[['f','📌 متابعة فقط'],['w','🔧 ورشة صيانة'],['ws','🔧 ورشة + 🛠 حافلة إسناد'],['s','🛠 حافلة إسناد']];
     // عدد الركاب: تقدير من تسجيلات الركوب والنزول في الرحلة (يتعدّل) — ويطلع في الرسالة
-    const pax=(()=>{ let on=0,off=0,any=0; Object.values(OPS.stops||{}).forEach(r=>{ if(!r||r.trip!==c.trip) return; const a=+r.on||0,b=+r.off||0; if(a||b) any=1; on+=a; off+=b; }); return any?Math.max(0,on-off):''; })();
+    const pax=(()=>{ let on=0,off=0,any=0; Object.values((X.y?X.stops:OPS.stops)||{}).forEach(r=>{ if(!r||r.trip!==c.trip) return; const a=+r.on||0,b=+r.off||0; if(a||b) any=1; on+=a; off+=b; }); return any?Math.max(0,on-off):''; })();
     const dv=/حادث طفيف/.test(TX)?'w':/حادث/.test(TX)?'ws':/عطل|خراب|بنشر|كفر|تكييف|مكيف|حرارة|بطارية/.test(TX)?'w':'f';
     const body=`<div class="bnote" style="margin:4px 0">🚌 ${esc(c.trip)} · واجب ${esc(c.duty||'')} — <b>${esc(TX)}</b> (${esc(c.at)})${g0?` · كراج الرحلة: <b>${esc(g0)}</b>`:''}</div>
       <div class="bnote" style="margin:8px 0 4px">🏢 أرسل البلاغ لكراج:</div>
