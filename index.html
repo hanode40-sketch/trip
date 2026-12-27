@@ -4296,6 +4296,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(!x.breakAt) return err('حدد وقت التعطل'); if(!x.supBus) return err('اكتب رقم حافلة الإسناد'); if(!x.outAt) return err('حدد وقت خروج حافلة الإسناد');
       if(!x.d1) return err('اختر سائق حافلة الإسناد'); if(x.reason==='أخرى'&&x.reasonNote.length<3) return err('اكتب تفاصيل السبب');
       if(x.mapUrl&&!/^https?:\/\//i.test(x.mapUrl)) return err('رابط الموقع لازم يبدأ بـ https://');
+      // بلاغ إسناد مفتوح لنفس الحافلة أو نفس الواجب: نسأل قبل ما يتكرر (مثل: اثنين سجّلوا نفس العطل)
+      if(!ed){ const dup=[...(SUP_OPEN||[]),...(SUPS||[])].find(o=>o&&o.status!=='closed'&&((x.brokenBus&&String(o.brokenBus).trim()===x.brokenBus)||(o.date===x.date&&o.duty===x.duty)));
+        if(dup&&!confirm('⚠️ فيه بلاغ إسناد مفتوح لنفس '+(String(dup.brokenBus).trim()===x.brokenBus?'الحافلة '+x.brokenBus:'الواجب '+x.duty)+'\n'+
+          '• '+(dup.date||'').split('-').reverse().join('/')+' · التعطل '+(dup.breakAt||'—')+' · '+(dup.location||'')+(dup.by?' · سجّله '+dup.by:'')+'\n\nإذا هو نفس العطل: اضغط «إلغاء» وكمّل على البلاغ الموجود.\nتسجّل بلاغ جديد؟')) return; }
       const b=q('#sSave'); b.disabled=true; b.textContent='جاري الحفظ...';
       try{ const j=await auth.call(ed?'supportUpdate':'supportSave',ed?{id:ed.id,patch:x}:{rec:x});
         if(!j||!j.ok){ b.disabled=false; b.textContent='💾 حفظ'; if(j&&j.error==='UNKNOWN_ACTION'){ SUP_OK=false; return err('السيرفر ما فيه حفظ بلاغات الإسناد بعد — يحتاج تحديث كود Apps Script.'); } return err('تعذّر الحفظ: '+((j&&j.error)||'')); }
