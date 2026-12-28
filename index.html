@@ -3390,6 +3390,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     ur:'📍 اسٹاپس کی لوکیشن ٹرپ شیڈول لنک میں ہے — لنک کھولیں اور ہر اسٹاپ پر پہنچ کر بٹن دبائیں (لازمی):',
     hi:'📍 स्टॉप की लोकेशन ट्रिप शेड्यूल लिंक में है — लिंक खोलें और हर स्टॉप पर पहुँचकर बटन दबाएँ (ज़रूरी):',
     id:'📍 Lokasi halte ada di tautan jadwal perjalanan — buka dan tekan tombol saat tiba di setiap halte (wajib):'};
+  // ⚠️ الرابط شخصي: عدم استخدامه = ما قاد الرحلة (ينضاف تحت الرابط في رسالة المسار ورسالة الحافلة)
+  const LWARN={ar:'⚠️ *هذا الرابط خاص بك أنت.* إذا ما استخدمته في الرحلة (ما ضغطت الأزرار عند المحطات) يُعتبر إنك *لم تقم بالقيادة*.',
+    en:'⚠️ *This link is personal to you.* If you do not use it during the trip (tapping the buttons at the stops), it will be recorded that *you did not drive*.',
+    ur:'⚠️ *یہ لنک صرف آپ کا ہے۔* اگر ٹرپ میں استعمال نہ کیا (اسٹاپس پر بٹن نہ دبائے) تو سمجھا جائے گا کہ *آپ نے ڈرائیونگ نہیں کی*۔',
+    hi:'⚠️ *यह लिंक सिर्फ़ आपका है।* अगर ट्रिप में इस्तेमाल नहीं किया (स्टॉप पर बटन नहीं दबाए) तो माना जाएगा कि *आपने ड्राइविंग नहीं की*।',
+    id:'⚠️ *Tautan ini khusus untuk Anda.* Jika tidak digunakan selama perjalanan (menekan tombol di setiap halte), Anda akan dicatat *tidak mengemudi*.'};
   function compose(it,iq,lang){
     const r=DRV[iq]||[], name=r[1]||iq, X=ML[lang]||ML.en, dt=mins(it.disp.dt), t0=mins(it.disp.t0), prev=dt!=null&&dt>t0;
     const P=cardPeople(it), link=(!it.off&&window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it),legs:it.trips.map(t=>[t.trip,t.t0||'']),to:iq}))||'';   // ما فيه رابط (عطل) = ترجع روابط المواقع
@@ -3410,7 +3416,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         S2.forEach((s,k)=>{ if(!s){ m+=(MIDS[lang]||MIDS.en)(S.length-2)+'\n'; return; } k=s===S[S.length-1]?S.length-1:k; const rest=String(s[3]).toUpperCase()==='REST', tt=[s[1]&&X.a+s[1], s[2]&&X.d+s[2]].filter(Boolean).join(' / '), lk=mapLink(t.trip.split('-').slice(0,2).join('-'),s[0]);
           m+=(k+1)+'. '+s[0]+(rest?X.rest:'')+(tt?' — '+tt:'')+(lk&&!link?'\n   '+lk:'')+'\n'; }); }
     });
-    if(link) m+='\n'+(LNK[lang]||LNK.en)+'\n'+link+'\n';
+    if(link) m+='\n'+(LNK[lang]||LNK.en)+'\n'+link+'\n\n'+(LWARN[lang]||LWARN.en)+'\n';
     const lt=it.trips[it.trips.length-1], ac=window.accFor&&accFor(lt&&(lt.after&&!/keep bus/i.test(lt.after)?lt.after:lt.to));   // عمود "بعد الرحلة" في الجدول، وإلا محطة الوصول
     if(ac) m+='\n'+X.acc(ac)+'\n'+ac.url+'\n';
     return m+'\n'+X.bye;
@@ -3533,7 +3539,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     let lang=langPref[iq]||langOf(iq);
     const mk=l=>{ if(kind==='card'){ const P=cardPeople(it);
         const link=(window.cardLink&&cardLink({code:it.duty,trip:it.trips[0].trip,date:it.date,bus:busFull(it),p1:P[0]||null,p2:P[1]||null,ex:exOf(it),legs:it.trips.map(t=>[t.trip,t.t0||'']),to:iq}))||'';
-        return (BUSMSG[l]||BUSMSG.en)(r[1]||'',it.duty,dateTxt(it.date,l),busFull(it),link); } return compose(it,iq,l); };
+        return (BUSMSG[l]||BUSMSG.en)(r[1]||'',it.duty,dateTxt(it.date,l),busFull(it),link)+(link?'\n\n'+(LWARN[l]||LWARN.en):''); } return compose(it,iq,l); };
     let text;
     const PH=phonesOf(iq), orig=(PH.find(x=>x.wa)||PH[0]||{d:''}).d, origShow=window.waShow?waShow(orig):orig;
     if(kind==='card'&&!busOf(it)){ alert(L('حدد رقم الحافلة للواجب أول — جدول الرحلة ينرسل بعد تعيين الحافلة','Set the bus number for this duty first — the card is sent after the bus is assigned')); return; }
