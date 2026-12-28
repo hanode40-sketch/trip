@@ -2584,7 +2584,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(first&&(first.dep||first.skip)){
       // تعدّى وقت الوصول المجدول بساعة وما انسجل الوصول لآخر محطة → تنبيه (ما تبقى «جارية» طول الليل)
       const t1=mins(t.t1), bd=opsDate(), td=iso(new Date());
-      if(t0!=null&&t1!=null&&bd<=td){ const dur=((t1-t0)%1440+1440)%1440, past=bd<td?(nm0=>nm0+1440*Math.round((new Date(td)-new Date(bd))/864e5))(mins(nowHM())):nm, over=past-t0-dur;
+      if(t0!=null&&t1!=null&&bd<=td){ const dur=((t1-t0)%1440+1440)%1440, days=Math.round((new Date(td)-new Date(bd))/864e5)-(legNext(it,t)?1:0);   // رحلة بعد منتصف الليل لواجب أمس = تمشي اليوم (مو أمس)
+        const past=bd<td?(days>0?mins(nowHM())+1440*days:mins(nowHM())):nm, over=past-t0-dur;
         if(over>60) return {k:'late',noarr:1,lbl:'⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')',R,S,d:over}; }
       let d=null; S.forEach((st,i)=>{ const r=R[i]; if(!r||r.skip) return; if(r.arr&&st.arr) d=dMin(r.arr,st.arr); if(r.dep&&st.dep) d=dMin(r.dep,st.dep); });
       return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d}:{k:'run',lbl:'🟢 جارية',R,S,d}; }
@@ -2766,7 +2767,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c)&&i.status==='تم الحل')).map(c=>c.trip));
     const isCap=x=>x.y?!!x.cap:capTrips.has(x.t.trip), nOI=x=>x.y?(x.oi||0):openI(x.t);
     // رحلات أمس (بس لما تكون على «اليوم»)
-    const YX=[]; if(today){ const YL=yLegs(); if(YL.length){ const sv=ctxIn(); try{ YL.forEach(y=>{ const st=legState(y.it,y.t); if(st.k!=='done'){ st.k=y.k; st.lbl=y.lbl; } YX.push({it:y.it,t:y.t,s:st,y:1,cap:y.cap,oi:y.open}); }); } finally{ ctxOut(sv); } } }
+    const YX=[]; if(today){ const YL=yLegs(); if(YL.length){ const sv=ctxIn(); try{ YL.forEach(y=>{ const st=legState(y.it,y.t); if(st.k!=='done'&&(y.k==='late'||st.k!=='late')){ st.k=y.k; st.lbl=y.lbl; } YX.push({it:y.it,t:y.t,s:st,y:1,cap:y.cap,oi:y.open}); }); } finally{ ctxOut(sv); } } }
     const ALL=legs.concat(YX);
     const isNeed=x=>(x.s.k==='late'&&!oldNoDep(x))||nOI(x)||(x.s.k==='run'&&ear(x))||isCap(x);
     const need=ALL.filter(isNeed), needS=new Set(need);
