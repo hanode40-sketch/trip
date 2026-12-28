@@ -1784,7 +1784,8 @@ function captInit(groups,D){
     }
     const rows=v.replace(/\r/g,'').split('\n').filter(l=>l.trim()).map(l=>l.includes('\t')?l.split('\t'):l.split(/[,;]|\s{2,}|\s+(?=\d{10}\b)|(?<=\S)\s+(?=NW)/i));
     showParsed(rowsToOut(rows)); },250); });
-  $('rm-date').addEventListener('change',()=>{ if($('rm-paste').value.trim()) $('rm-paste').dispatchEvent(new Event('input')); });
+  $('rm-date').addEventListener('change',()=>{ const L=$('rm-l-paste'); if(L) L.textContent=L.textContent.replace(/\d+(\)?)$/,(rosterTpl().length+1)+'$1');   // عدد الصفوف حسب قالب التاريخ (166 من 30/12)
+    if($('rm-paste').value.trim()) $('rm-paste').dispatchEvent(new Event('input')); });
   $('rm-tpl').addEventListener('click',async()=>{ const b=$('rm-tpl'), t0=b.textContent, txt='Driver Duty\tTrip\n'+rosterTpl().map(r=>r[0]+'\t'+r[1]).join('\n');
     try{ await navigator.clipboard.writeText(txt); b.textContent='✓ انسخ — الصقه في عمودي A و B'; }catch(_){ prompt('انسخ:',txt); } setTimeout(()=>b.textContent=t0,2500); });
   /* لصق: زر يقرأ الحافظة — ولو انلصق والتركيز مو على المربع (مثلاً على التاريخ) نحطه في المربع */
