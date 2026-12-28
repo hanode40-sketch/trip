@@ -2605,6 +2605,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         out[i]={t:i===0||i===S.length-1?'one':'st',c:far[far.length-1]}; }
       else if(/غادر قبل الضغط/.test(note)) out[i]={t:'one',c:far.filter(c=>c.kind==='dep').pop()||far[far.length-1]}; });
     return out; }
+  const isEst=r=>!!r&&!!r.dep&&/مغادرة تقديرية/.test(r.note||'');   // المغادرة التقديرية (الكابتن ما ضغط «غادرت») ما تنعرض كوقت فعلي
   const rvKm=m=>+m>=1000?(+m/1000).toFixed(1)+' كم':Math.round(+m)+' م';
   // ملاحظة السطر بعد المراجعة: نشيل «مغادرة تقديرية / ما ضغط غادرت» ونشيل أي مراجعة قديمة، ونضيف النتيجة
   const rvNote=(n,res)=>{ const p=String(n||'').split(' · ').filter(x=>x&&!/^تمت المراجعة/.test(x)&&(!res||res==='لم يتوقف'||(x!=='مغادرة تقديرية'&&x!=='ما ضغط غادرت'))); if(res) p.push('تمت المراجعة: '+res); return p.join(' · '); };
@@ -2821,7 +2822,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       ${tile('need',need.length,'🔴 يحتاج إجراء',need.length?'#fee2e2':'#f1f5f9',need.length?'#b91c1c':'#475569')}${tile('cap',capOpen,'🚨 بلاغات مفتوحة',capOpen?'#fef3c7':'#f1f5f9',capOpen?'#92400e':'#475569')}
       ${tile('run',run.length,'🟢 جارية تمام','#dcfce7','#166534')}${tile('upc',upc.length,'⏳ قادمة خلال ساعتين','#f1f5f9','#334155')}</div>`;
     const lastEv=x=>{ let li=-1; x.s.R.forEach((r,i)=>{ if(r&&(r.arr||r.dep)) li=i; }); if(li<0) return ''; const r=x.s.R[li], st=x.s.S[li].st;
-      return r.dep?`آخر حدث: غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b>`:`آخر حدث: وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
+      return r.dep?(isEst(r)?`آخر حدث: غادر ${esc(st)} <span style="opacity:.8">(ما سجّل وقت المغادرة)</span>`:`آخر حدث: غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b>`):`آخر حدث: وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
     const progBar=x=>{ const n=x.s.S.length, d=x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length, p=n?Math.round(d/n*100):0;
       return `<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:7px;border-radius:4px;background:#e2e8f0;overflow:hidden;min-width:60px"><div style="height:100%;width:${p}%;background:${p>=100?'#16a34a':'#3b82f6'}"></div></div><span style="font-size:12px;font-weight:700;white-space:nowrap">${d}/${n}</span></div>`; };
     // وقت المغادرة/الوصول المجدول بنفس شكل بطاقة الإرسال (إطار ملوّن: كلمة + وقت عريض)
@@ -2843,7 +2844,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         line=late>0?`لم يبدأ · تأخر عن المغادرة ${late} د`:`لم يبدأ · المغادرة <b dir="ltr">${esc(S[0].dep||x.t.t0)}</b>`; pos=0;
         next=`<span style="color:${C.b}">🔵</span> ${esc(S[0].st)} · المغادرة <b dir="ltr">${esc(S[0].dep||x.t.t0)}</b>`; }
       else { const atStop=lastR.arr&&!lastR.dep&&!lastR.skip, ni=li+1, nAt=at(ni);
-        last=`<span style="color:${C.g}">🟢</span> ${esc(S[li].st)} · ${lastR.skip?'سكيب':atStop?'وصل':'غادر'} <b dir="ltr">${esc(atStop?lastR.arr:(lastR.dep||lastR.arr||''))}</b>`;
+        last=`<span style="color:${C.g}">🟢</span> ${esc(S[li].st)} · ${lastR.skip?'سكيب':atStop?'وصل':'غادر'} ${!atStop&&!lastR.skip&&isEst(lastR)?'<span style="opacity:.8">(ما سجّل الوقت)</span>':`<b dir="ltr">${esc(atStop?lastR.arr:(lastR.dep||lastR.arr||''))}</b>`}`;
         const exp=nAt!=null?(nAt+Math.max(0,dly)+1440)%1440:null, hm=v=>String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
         const over=nAt!=null?dm(now,nAt):0, rem=exp!=null?dm(exp,now):null;
         if(x.s.noarr||/تسجيل الوصول/.test(x.s.lbl||'')){ col='r'; const o2=at(n-1)!=null?dm(now,at(n-1)):0; line=`⚠️ ما انسجل الوصول إلى <b>${esc(S[n-1].st)}</b>`+(o2>0?` · فات موعده بـ ${o2} د`:''); }
@@ -2943,12 +2944,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
         return `<tr class="${r.skip?'ops-skip':''}" data-ops="${esc(t.trip)}" data-seq="${i}" data-st="${esc(st.st)}" data-duty="${esc(it.duty)}">
           <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}${RV[i]?` <span class="ops-rv">🔎 تحتاج مراجعة</span>`:''}${RV[i]&&RV[i].c?`<div class="bnote" style="margin:0;color:#6d28d9">ضغط «${RV[i].c.kind==='dep'?'غادرت':'وصلت'}» <b dir="ltr">${esc(RV[i].c.at)}</b> وهو بعيد ${rvKm(RV[i].c.dist)} · <a href="https://www.google.com/maps/search/?api=1&query=${+RV[i].c.lat},${+RV[i].c.lng}" target="_blank" rel="noopener">📍 مكانه</a></div>`:''}${!RV[i]&&/تمت المراجعة/.test(r.note||'')?`<div class="bnote" style="margin:0;color:#6d28d9">✔ ${esc((String(r.note).match(/تمت المراجعة: [^·]+/)||['تمت المراجعة'])[0].trim())}</div>`:''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
           <td>${first?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
-          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${EAR[i]&&EAR[i].np&&!dvOf(r.note)?'<span class="ops-bad">⚠️ ما ضغط «غادرت» — المغادرة تقديرية</span>':''}${EAR[i]&&EAR[i].far&&!RV[i]?'<span class="ops-bad">⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)</span>':''}${dvCell(i,r,st,EAR[i],dis)}`}</td>
+          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(isEst(r)?'':(r.dep||''))}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${isEst(r)&&!(EAR[i]&&!EAR[i].real&&EAR[i].min)?'<span class="ops-bad">⏳ لم يسجّل السائق المغادرة</span>':''}${EAR[i]&&EAR[i].far&&!RV[i]?'<span class="ops-bad">⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)</span>':''}${dvCell(i,r,st,EAR[i],dis)}`}</td>
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
           <td>${r.skip?'—':stRsCell(r,st,dis)}</td>
-          <td>${RV[i]?`<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="bbtn sm" data-rvok="${esc(RV[i].c&&RV[i].c.kind==='arr'?RV[i].c.at:'')}" style="border-color:#16a34a;white-space:nowrap"${dis}>✅ توقف</button>${RV[i].t==='st'?`<button class="bbtn sm" data-rvno style="border-color:#dc2626;white-space:nowrap"${dis}>⏭ لم يتوقف</button>`:''}</div><div class="bnote" style="margin:0">تأكد من أفاقي${RV[i].t==='one'?' وصحّح الوقت':''}</div>`:first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(capWho(t.trip,i,r.by))+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
+          <td>${RV[i]?`<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="bbtn sm" data-rvok="${esc(RV[i].c&&RV[i].c.kind==='arr'?RV[i].c.at:'')}" style="border-color:#16a34a;white-space:nowrap"${dis}>✅ توقف</button>${RV[i].t==='st'?`<button class="bbtn sm" data-rvno style="border-color:#dc2626;white-space:nowrap"${dis}>⏭ لم يتوقف</button>`:''}</div><div class="bnote" style="margin:0">تأكد من أفاقي${RV[i].t==='one'?' وصحّح الوقت':''}</div>`:first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(capWho(t.trip,i,r.by))+' · '+esc(String(r.at).slice(11,16)):''}</div></td></tr>`; }).join('');
       h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(okey(t))}">
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
@@ -2990,7 +2991,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(E&&!E.real&&E.min) return `<div style="border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:6px 8px;margin-top:4px;font-size:12px;line-height:1.6;color:#7f1d1d">
         <b style="color:#dc2626">⚠️ اشتباه مغادرة قبل الموعد</b><br>المغادرة المجدولة <b dir="ltr">${esc(st.dep)}</b><br>${E.np||/مغادرة تقديرية/.test(r.note||'')||!r.dep?'لم يسجل السائق المغادرة':'سجّل السائق المغادرة '+esc(r.dep)}<br>وصل إلى المحطة التالية${E.nx?' ('+esc(E.nx)+')':''} الساعة <b dir="ltr">${esc(E.na||'')}</b>
         <div>${btn('🔍 التحقق من المغادرة')}</div></div>`;
-    if(r.dep&&st.dep){ const d=dMin(r.dep,st.dep); return depTag(d)+(d!=null&&d<0?'<div>'+btn('🔍 تحقق',1)+'</div>':''); }
+    if(r.dep&&st.dep&&!isEst(r)){ const d=dMin(r.dep,st.dep); return depTag(d)+(d!=null&&d<0?'<div>'+btn('🔍 تحقق',1)+'</div>':''); }
     return ''; }
   function dvModal(tr){ const trip=tr.dataset.ops, duty=tr.dataset.duty, i=+tr.dataset.seq, it=dayItems().find(x=>x.duty===duty), t=it&&it.trips.find(x=>x.trip===trip); if(!t) return;
     const s=legState(it,t), st=s.S[i], r=s.R[i]||{}, E=opsEarly(s.S,s.R)[i]||{}, v=dvOf(r.note)||{}, est=/مغادرة تقديرية/.test(r.note||'')||E.np;
@@ -3085,6 +3086,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return h; }
   async function qStop(it,t,s,i,patch){ const k=opsKey(t.trip,i), o=OPS.stops[k]||{};
     const rec=Object.assign({date:opsDate(),trip:t.trip,duty:it.duty,seq:i,station:s.S[i].st,arr:o.arr||'',dep:o.dep||'',on:o.on||'',off:o.off||'',skip:!!o.skip,note:o.note||''},patch);
+    if(!('dep' in patch)&&isEst(o)) rec.keepEst=1;   // تعديل ثاني على المحطة ما يحوّل المغادرة التقديرية لفعلية
     const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
   async function qTrip(it,t,patch){ const o=OPS.trips[t.trip]||{}, rec={date:opsDate(),trip:t.trip,duty:it.duty};
     OPS_TK.forEach(x=>{ rec[x]=o[x]||''; }); Object.assign(rec,patch);
@@ -3123,6 +3125,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     drawOps(); }
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
     const rec={date:opsDate(),trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:tr._note!=null?tr._note:(old.note||'')};
+    if(!rec.dep&&isEst(old)){ rec.dep=old.dep; rec.keepEst=1; }   // الخانة فاضية لأن المغادرة تقديرية — نخليها تقديرية (ما تتحول فعلية)
     const rs=tr.querySelector('[data-f="rs"]'); if(rs){ let v=rs.value;
       if(v==='__o'){ v=(prompt('وش سبب التأخير في «'+tr.dataset.st+'»؟')||'').replace(/·/g,'-').trim().slice(0,60); if(!v){ rs.value=stRs(old.note); return; } }
       rec.note=String(rec.note||'').split(' · ').filter(x=>x&&!/^سبب التأخير:/.test(x)).concat(v?['سبب التأخير: '+v]:[]).join(' · '); }
