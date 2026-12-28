@@ -1171,7 +1171,7 @@ send2Btn.addEventListener('click',()=>openChooser(2));
     try{
       const html=await fetch('https://op.nwbus.sa/all-op/login.html').then(r=>r.text()), api=(html.match(/AUTH_URL\s*=\s*'([^']+)'/)||[])[1];
       window.__tcApi=api; window.__tcId=cid;
-      const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid})}).then(r=>r.json());
+      const j=await fetch(api,{method:'POST',body:JSON.stringify({action:'tcGet',id:cid,open:1})}).then(r=>r.json());
       if(!j||!j.ok||!j.data) throw (j&&j.error==='NOT_FOUND'?{nf:1}:0);
       window.__tcSched=j.sched||{}; window.__tcOps=j.ops||null; window.__tcExit=j.exit||'';   // أرقام مركز التحكم CDC (من الخادم)   // مواعيد المغادرة المجدولة لمحطات الطريق (زر «غادرت»)
       const x=j.data, n=new URLSearchParams({card:x.code||'',t:x.trip||'',d:x.date||'',b:x.bus||''});
@@ -2802,6 +2802,23 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const ear=x=>Object.values(opsEarly(x.s.S,x.s.R)).filter(e=>!(e.far&&!e.min)).length;   // «ضغط غادرت بعيد» صار «تحتاج مراجعة»
     const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c)&&i.status==='تم الحل')).map(c=>c.trip));
     const isCap=x=>x.y?!!x.cap:capTrips.has(x.t.trip), nOI=x=>x.y?(x.oi||0):openI(x.t);
+    /* 📲 حالة كل كابتن مع رابطه: فتح الرابط (سطر «open» من الخادم) · سجّل كم محطة في هالرحلة — تشتغل بعد ما يبدأ الخادم يسجّل الفتح (OPEN_LIVE) */
+    const OPEN_LIVE=(OPS.capt||[]).some(c=>c.kind==='open')||((Y.ops&&Y.ops.capt)||[]).some(c=>c.kind==='open');
+    const capOf=x=>x.y&&Y.ops?Y.ops.capt||[]:OPS.capt||[];
+    const drvSt=(x,iq)=>{ const C=capOf(x), taps=new Set(C.filter(c=>c.iq===iq&&c.trip===x.t.trip&&(c.kind==='arr'||c.kind==='dep')).map(c=>c.seq)).size;
+      const op=C.filter(c=>c.iq===iq&&c.kind==='open'&&(c.duty===x.it.duty||c.trip===x.t.trip))[0], any=C.some(c=>c.iq===iq&&(c.kind==='arr'||c.kind==='dep'||c.kind==='map'));
+      const mate=x.it.drivers.some(o=>o!==iq&&C.some(c=>c.iq===o&&c.trip===x.t.trip&&(c.kind==='arr'||c.kind==='dep')));
+      const started=x.s.k!=='wait', N=x.s.S.length, t0=mins(x.t.t0), left=t0!=null?(((t0-nm)%1440)+1440+720)%1440-720:null;
+      if(taps) return {k:'g',t:'🟢 سجّل '+taps+'/'+N};
+      if(mate) return {k:'n',t:'⚪ ما سجّل (مو دوره غالباً)'};
+      if(op||any) return started?{k:'o',t:'🟠 فتح الرابط وما سجّل'}:{k:'g',t:'🟢 فتح الرابط'+(op?' '+op.at:'')};
+      if(!OPEN_LIVE) return null;
+      const sent=sentOf(x.it,iq).some(z=>z.kind==='مسار'||z.kind==='بطاقة');   // المسار وبطاقة الحافلة الثنتين فيها الرابط
+      if(!started&&left!=null&&left>15) return {k:'n',t:sent?'⚪ لسا ما فتح الرابط':'⚪ لسا ما انرسل له الرابط'};
+      return {k:'r',t:sent?'🔴 ما فتح الرابط':'🔴 ما انرسل له الرابط',sent}; };
+    // قبل المغادرة بـ 15 د (أو تأخرت) وولا كابتن فتح الرابط = تدخل فوري
+    const noOpen=x=>{ if(!OPEN_LIVE||x.y||!today||x.s.k!=='wait'&&!(x.s.k==='late'&&!started(x))) return false; const t0=mins(x.t.t0); if(t0==null) return false; const left=(((t0-nm)%1440)+1440+720)%1440-720;
+      return left<=15&&left>=-120&&x.it.drivers.length>0&&x.it.drivers.every(iq=>{ const d=drvSt(x,iq); return d&&d.k==='r'; }); };
     // رحلات أمس (بس لما تكون على «اليوم»)
     const YX=[]; if(today){ const YL=yLegs(); if(YL.length){ const sv=ctxIn(); try{ YL.forEach(y=>{ const st=legState(y.it,y.t); if(st.k!=='done'&&(y.k==='late'||st.k!=='late')){ st.k=y.k; st.lbl=y.lbl; } YX.push({it:y.it,t:y.t,s:st,y:1,cap:y.cap,oi:y.open}); }); } finally{ ctxOut(sv); } } }
     const ALL=legs.concat(YX);
@@ -2810,7 +2827,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const r=R[li]; if(r.arr&&!r.dep&&!r.skip) return 0; const a=mins(S[li+1].arr||S[li+1].dep); if(a==null) return 0; const v=(((mins(nowHM())-a)%1440)+1440+720)%1440-720; return v>15?v:0; };
     /* 🔴 تدخل فوري = شي يصير الحين ويحتاج اتصال/تصرّف · 🟠 تحتاج مراجعة = تسجيل ناقص أو مشكوك فيه يتصحح من آفاقي (مو مستعجل) */
     const late20=x=>x.s.k==='late'&&!x.s.noarr&&!/تسجيل الوصول/.test(x.s.lbl||'');
-    const isUrg=x=>(late20(x)&&!oldNoDep(x))||ovd(x)>0||isCap(x)||nOI(x)>0;
+    const isUrg=x=>noOpen(x)||(late20(x)&&!oldNoDep(x))||ovd(x)>0||isCap(x)||nOI(x)>0;
     const isRev=x=>x.s.rv>0||!!x.s.noarr||/تسجيل الوصول/.test(x.s.lbl||'')||oldNoDep(x)||(x.s.k==='run'&&ear(x)>0);
     const urg=ALL.filter(isUrg), urgS=new Set(urg), rev=ALL.filter(x=>!urgS.has(x)&&isRev(x)), revS=new Set(rev);
     const need=urg.concat(rev), needS=new Set(need), capL=ALL.filter(x=>isCap(x)||nOI(x)>0);
@@ -2889,7 +2906,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
         if(S.rv&&(S.noarr||/تسجيل الوصول/.test(S.lbl||''))) tags.push(tag('ما انسجل الوصول','#c2410c'));
         if(ear(x)&&!/قبل الموعد/.test(main)) tags.push(tag('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#b45309'));
       } else if(mode==='need'||mode==='stale'){
-        if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
+        if(noOpen(x)) main=pill('🔴 ما فتح الرابط · تطلع '+esc(x.t.t0),'#b91c1c','#fee2e2');
+        else if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
         else if(S.k==='late'&&!started(x)) main=pill('🔴 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2');
         else if(ovd(x)) main=pill('⚠️ ما وصل المحطة التالية · فات بـ '+ovd(x)+' د','#b91c1c','#fee2e2');
         else if(S.k==='late'&&lat!=null) main=pill('🔴 متأخرة '+lat+' د','#b91c1c','#fee2e2');
@@ -2918,7 +2936,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <div><b style="font-size:16px">${esc(x.t.trip)}</b>${bus?` <span style="font-size:13px;font-weight:800;white-space:nowrap">🚍 ${esc(bus)}</span>`:''}<div class="bnote" style="margin:0">${esc(x.it.duty)}</div><div class="bnote" style="margin:0" dir="ltr">${esc(x.t.t0)} → ${esc(x.t.t1)}</div>
             ${x.y?`<span style="display:inline-block;margin-top:3px;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap">🌙 من أمس</span>`:''}</div>
           <div style="min-width:0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px"><div style="min-width:0"><div class="bnote" style="margin:0;font-size:11px">آخر محطة</div>${j.last||'<span class="bnote" style="margin:0">لسا ما بدأت</span>'}</div><div style="min-width:0"><div class="bnote" style="margin:0;font-size:11px">المحطة التالية</div>${nst}</div></div>
-            ${mode==='upc'?'':j.bar}<div class="bnote" style="margin:2px 0 0;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${drv||'—'} · ${x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length}/${x.s.S.length} محطة</div></div>
+            ${mode==='upc'?'':j.bar}<div style="margin:3px 0 0;font-size:11px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center">${x.it.drivers.length?x.it.drivers.map(iq=>{ const d=drvSt(x,iq), c={g:'#15803d',o:'#c2410c',r:'#dc2626',n:'#64748b'}[d?d.k:'n'];
+              return `<span style="white-space:nowrap">👤 ${drvCtc(iq,1)}${d?` <b style="color:${c}">${esc(d.t)}</b>`:''}${d&&d.k==='r'&&opsCanW()?` <button class="bbtn sm" data-cdsend="${esc(x.it.duty)}" data-iq="${esc(iq)}" style="padding:1px 6px;font-size:11px" title="يفتح نافذة إرسال المسار للكابتن">📩 ${d.sent?'إعادة إرسال الرابط':'إرسال الرابط'}</button>`:''}</span>`; }).join(''):'<span class="bnote" style="margin:0">👤 —</span>'}<span class="bnote" style="margin:0">· ${x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length}/${x.s.S.length} محطة</span></div></div>
           <div style="min-width:0">${(st=>st+((urgM||mode==='rev')&&j.short&&!/^اكتملت/.test(j.short)&&st.indexOf(j.short)<0?`<div class="bnote" style="margin:3px 0 0;color:${j.c};font-weight:700">${esc(j.short)}</div>`:''))(status(x,mode))}</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${urgM||mode==='upc'?actBtn(x):''}<button class="bbtn sm" data-opsopen="${esc(k)}" style="white-space:nowrap">${op?'▲ إخفاء':act}</button>${opsCanW()?`<button class="bbtn sm" data-issnew="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}" title="تسجيل بلاغ من غرفة العمليات" style="white-space:nowrap;border-color:#dc2626;color:#dc2626">🚨</button>`:''}</div></div>
         ${op?`<div style="padding:0 8px 8px">${opsCard(x)}</div>`:''}</div>`; };
@@ -2940,6 +2959,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(YX.length) h+=`<div class="bnote" style="margin:10px 0 0">🌙 <b>من أمس</b> = رحلة طلعت أمس (${esc(Y.date.split('-').reverse().join('/'))}) ولسا ماشية — أي تسجيل فيها ينحفظ على تاريخ أمس تلقائياً.</div>`;
     return {tiles,body:h};
   }
+  $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-cdsend]'); if(b){ e.stopPropagation(); openSend(b.dataset.cdsend,b.dataset.iq,'msg'); return; } if(e.target.closest('[data-opsopen] a[href]')) e.stopPropagation(); },true);   // واتساب داخل صف الرحلة ما يفتح/يقفل الكارت
   $('bList').addEventListener('click',e=>{ const t=e.target.closest('[data-cf]'); if(t){ const k=t.dataset.cf; if(k==='all') OPS_CF.clear(); else if(OPS_CF.has(k)) OPS_CF.delete(k); else OPS_CF.add(k); drawOps(); } });
   $('bList').addEventListener('click',e=>{ const v=e.target.closest('[data-opsview]'), sc=e.target.closest('[data-opssec]');
     if(v){ OPS_VIEW=OPS_VIEW==='compact'?'full':'compact'; try{ localStorage.setItem('nwOpsView',OPS_VIEW); }catch(_){} drawOps(); }
