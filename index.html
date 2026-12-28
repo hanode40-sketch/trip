@@ -2579,7 +2579,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return {res,min:+(t.match(/(\d+) د/)||[0,0])[1],auth:g('صرّح'),nt:g('ملاحظة التحقق'),ph:g('صورة آفاقي')}; }
   function legStops(t){ let L=(t.stops||[]).filter(s=>String(s[3]||'').toUpperCase()!=='INACTIVE').map(s=>({st:s[0],arr:s[1]||'',dep:s[2]||''}));   // المحطة الموقوفة (INACTIVE) ما تطلع — نفس جدول الرحلة ورابط الكابتن
     if(!L.length) L=[{st:t.fr,arr:'',dep:t.t0},{st:t.to,arr:t.t1,dep:''}];
-    else { if(L[0].st!==t.fr) L.unshift({st:t.fr,arr:'',dep:t.t0}); if(L[L.length-1].st!==t.to) L.push({st:t.to,arr:t.t1,dep:''}); }
+    else { const nn=x=>String(x||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\bnew\b/g,' ').replace(/[^a-z0-9\u0600-\u06ff]/g,'');   // نفس المحطة بكتابة مختلفة («Jeddah Airport - Terminal 4» = «Jeddah Airport Terminal 4») ما تتكرر
+      if(nn(L[0].st)!==nn(t.fr)) L.unshift({st:t.fr,arr:'',dep:t.t0}); if(nn(L[L.length-1].st)!==nn(t.to)) L.push({st:t.to,arr:t.t1,dep:''}); }
     return L; }
   /* سياق «رحلات أمس» داخل مركز التحكم: بطاقات أمس تنرسم وتتسجّل بنفس دوال اليوم — بس على بيانات أمس وتاريخه.
      CTX = {date} وقت ما نشتغل على بطاقة أمس (نبدّل OPS/BUSES/ROSTER مؤقتاً ونرجّعها) */
