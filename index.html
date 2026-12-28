@@ -2797,6 +2797,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return r.dep?`آخر حدث: غادر ${esc(st)} <b dir="ltr">${esc(r.dep)}</b>`:`آخر حدث: وصل ${esc(st)} <b dir="ltr">${esc(r.arr)}</b>`; };
     const progBar=x=>{ const n=x.s.S.length, d=x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length, p=n?Math.round(d/n*100):0;
       return `<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:7px;border-radius:4px;background:#e2e8f0;overflow:hidden;min-width:60px"><div style="height:100%;width:${p}%;background:${p>=100?'#16a34a':'#3b82f6'}"></div></div><span style="font-size:12px;font-weight:700;white-space:nowrap">${d}/${n}</span></div>`; };
+    // وقت المغادرة/الوصول المجدول بنفس شكل بطاقة الإرسال (إطار ملوّن: كلمة + وقت عريض)
+    const tchip=(l,t,c)=>t?`<span style="display:inline-flex;align-items:center;gap:5px;border:1.5px solid ${c};border-radius:8px;padding:1px 8px;background:${c}14"><span style="font-size:11px;color:${c}">${l}</span><b dir="ltr" style="font-size:14px;color:${c}">${esc(t)}</b></span>`:'';
     const pill=(t,fg,bg)=>`<span style="display:inline-block;font-size:14px;font-weight:800;color:${fg};background:${bg};border-radius:8px;padding:3px 10px;white-space:nowrap">${t}</span>`;
     const tag=(t,fg)=>`<span style="font-size:12px;font-weight:700;color:${fg};white-space:nowrap">${t}</span>`;
     // الحالة الرئيسية (حبة كبيرة ملونة) + علامات ثانوية صغيرة
@@ -2826,7 +2828,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         <div data-opsopen="${esc(k)}" style="display:grid;grid-template-columns:minmax(110px,130px) minmax(0,1.5fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;cursor:pointer">
           <div><b style="font-size:16px">${esc(x.t.trip)}</b><div class="bnote" style="margin:0">${esc(x.it.duty)}${busOf(x.it)?' · 🚌 '+esc(busOf(x.it)):''}</div>
             ${x.y?`<span style="display:inline-block;margin-top:3px;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap">🌙 من أمس ${esc(x.t.t0)}</span>`:''}</div>
-          <div style="min-width:0">${status(x,mode)}${le?`<div class="bnote" style="margin:3px 0 0">${le}</div>`:''}<div class="bnote" style="margin:1px 0 0">من ${esc(x.t.fr)} إلى ${esc(x.t.to)} · <span dir="ltr">${esc(x.t.t0)}–${esc(x.t.t1)}</span></div></div>
+          <div style="min-width:0">${status(x,mode)}${le?`<div class="bnote" style="margin:3px 0 0">${le}</div>`:''}<div class="bnote" style="margin:2px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">${tchip('مغادرة',x.t.t0,'#16a34a')}${tchip('وصول',x.t.t1,'#3b82f6')}<span>من ${esc(x.t.fr)} إلى ${esc(x.t.to)}</span></div></div>
           <div style="min-width:0">${mode==='upc'?'':progBar(x)}<div class="bnote" style="margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${drv||'—'}</div></div>
           <div style="display:flex;gap:6px;align-items:center">${opsCanW()?`<button class="bbtn sm" data-issnew="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}" title="تسجيل بلاغ من غرفة العمليات" style="white-space:nowrap;border-color:#dc2626;color:#dc2626">🚨 بلاغ</button>`:''}${mode==='need'||mode==='upc'||mode==='stale'?actBtn(x):''}<span class="bnote" style="margin:0">${op?'▲':'▼'}</span></div></div>
         ${op?`<div style="padding:0 8px 8px">${opsCard(x)}</div>`:''}</div>`; };
