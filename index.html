@@ -2778,7 +2778,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     // رحلات أمس (بس لما تكون على «اليوم»)
     const YX=[]; if(today){ const YL=yLegs(); if(YL.length){ const sv=ctxIn(); try{ YL.forEach(y=>{ const st=legState(y.it,y.t); if(st.k!=='done'&&(y.k==='late'||st.k!=='late')){ st.k=y.k; st.lbl=y.lbl; } YX.push({it:y.it,t:y.t,s:st,y:1,cap:y.cap,oi:y.open}); }); } finally{ ctxOut(sv); } } }
     const ALL=legs.concat(YX);
-    const isNeed=x=>(x.s.k==='late'&&!oldNoDep(x))||nOI(x)||(x.s.k==='run'&&ear(x))||isCap(x);
+    // فات موعد الوصول للمحطة التالية بأكثر من 15 د بدون تسجيل (الكابتن غادر ولسا ما سجّل اللي بعدها)
+    const ovd=x=>{ if(x.s.k!=='run') return 0; const S=x.s.S,R=x.s.R; let li=-1; R.forEach((r,i)=>{ if(r&&(r.arr||r.dep||r.skip)) li=i; }); if(li<0||li>=S.length-1) return 0;
+      const r=R[li]; if(r.arr&&!r.dep&&!r.skip) return 0; const a=mins(S[li+1].arr||S[li+1].dep); if(a==null) return 0; const v=(((mins(nowHM())-a)%1440)+1440+720)%1440-720; return v>15?v:0; };
+    const isNeed=x=>(x.s.k==='late'&&!oldNoDep(x))||nOI(x)||(x.s.k==='run'&&ear(x))||isCap(x)||ovd(x)>0;
     const need=ALL.filter(isNeed), needS=new Set(need);
     const stale=ALL.filter(x=>oldNoDep(x)&&!needS.has(x));
     const run=ALL.filter(x=>x.s.k==='run'&&!needS.has(x));
@@ -2799,6 +2802,42 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return `<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:7px;border-radius:4px;background:#e2e8f0;overflow:hidden;min-width:60px"><div style="height:100%;width:${p}%;background:${p>=100?'#16a34a':'#3b82f6'}"></div></div><span style="font-size:12px;font-weight:700;white-space:nowrap">${d}/${n}</span></div>`; };
     // وقت المغادرة/الوصول المجدول بنفس شكل بطاقة الإرسال (إطار ملوّن: كلمة + وقت عريض)
     const tchip=(l,t,c)=>t?`<span style="display:inline-flex;align-items:center;gap:5px;border:1.5px solid ${c};border-radius:8px;padding:1px 8px;background:${c}14"><span style="font-size:11px;color:${c}">${l}</span><b dir="ltr" style="font-size:14px;color:${c}">${esc(t)}</b></span>`:'';
+    /* 🚌 مؤشر الرحلة: آخر محطة مسجّلة + المحطة التالية + الوصول المتوقع، والوصف يتغيّر حسب حالة الكابتن.
+       الألوان: 🟢 في الوقت · 🟡 تأخير بسيط (≤20 د) · 🔴 تجاوز موعد الوصول بدون تسجيل / تأخير كبير · 🔵 في الطريق */
+    const dm=(a,b)=>(((a-b)%1440)+1440+720)%1440-720;   // فرق دقائق مع لف منتصف الليل
+    const journey=x=>{ const S=x.s.S, R=x.s.R, n=S.length, now=mins(nowHM()); if(!n) return '';
+      const at=i=>mins(S[i].arr||S[i].dep), dt=i=>mins(S[i].dep||S[i].arr);
+      let li=-1; R.forEach((r,i)=>{ if(r&&(r.arr||r.dep||r.skip)) li=i; });
+      const C={g:'#16a34a',y:'#ca8a04',r:'#dc2626',b:'#2563eb',m:'#64748b'};
+      let col='m', line='', last='', next='', pos=0;
+      const lastR=li>=0?R[li]:null, doneAll=li===n-1&&!!(lastR.arr||lastR.skip)||x.s.k==='done';
+      // التأخير عند آخر تسجيل (فعلي − مجدول)
+      let dly=0; if(lastR){ const act=mins(lastR.dep||lastR.arr), sch=lastR.dep?dt(li):at(li); if(act!=null&&sch!=null) dly=dm(act,sch); }
+      if(doneAll){ col='g'; line='✅ اكتملت الرحلة'+(lastR&&lastR.arr?' · وصل <b dir="ltr">'+esc(lastR.arr)+'</b>':''); pos=1;
+        last=`<span style="color:${C.g}">🟢</span> ${esc(S[n-1].st)}`; }
+      else if(li<0){ const t0=dt(0), late=t0!=null?dm(now,t0):0; col=late>20?'r':late>5?'y':'m';
+        line=late>0?`لم يبدأ · تأخر عن المغادرة ${late} د`:`لم يبدأ · المغادرة <b dir="ltr">${esc(S[0].dep||x.t.t0)}</b>`; pos=0;
+        next=`<span style="color:${C.b}">🔵</span> ${esc(S[0].st)} · المغادرة <b dir="ltr">${esc(S[0].dep||x.t.t0)}</b>`; }
+      else { const atStop=lastR.arr&&!lastR.dep&&!lastR.skip, ni=li+1, nAt=at(ni);
+        last=`<span style="color:${C.g}">🟢</span> ${esc(S[li].st)} · ${lastR.skip?'سكيب':atStop?'وصل':'غادر'} <b dir="ltr">${esc(atStop?lastR.arr:(lastR.dep||lastR.arr||''))}</b>`;
+        const exp=nAt!=null?(nAt+Math.max(0,dly)+1440)%1440:null, hm=v=>String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
+        const over=nAt!=null?dm(now,nAt):0, rem=exp!=null?dm(exp,now):null;
+        if(x.s.noarr||/تسجيل الوصول/.test(x.s.lbl||'')){ col='r'; const o2=at(n-1)!=null?dm(now,at(n-1)):0; line=`⚠️ ما انسجل الوصول إلى <b>${esc(S[n-1].st)}</b>`+(o2>0?` · فات موعده بـ ${o2} د`:''); }
+        else if(atStop){ col=dly>20?'r':dly>5?'y':'g'; line=`🅿️ متوقف حالياً في <b>${esc(S[li].st)}</b>`+(dly>5?` · متأخر ${dly} د`:'');
+          const d0=dt(li); if(d0!=null){ const w=dm(now,d0); if(w>20){ col='r'; line+=` · فات موعد مغادرته بـ ${w} د`; } } }
+        else if(over>15){ col='r'; line=`⚠️ تجاوز موعد الوصول إلى <b>${esc(S[ni].st)}</b> بـ ${over} د`; }
+        else { col='b'; line=`🚌 في الطريق إلى <b>${esc(S[ni].st)}</b>`+(rem!=null?(rem>=0?` · متبقي ${rem} د`:` · متأخر ${-rem} د`):''); }
+        if(ni<n) next=`<span style="color:${C.b}">🔵</span> ${esc(S[ni].st)}${exp!=null?` · الوصول المتوقع <b dir="ltr">${hm(exp)}</b>`:''}`;
+        // مكان الحافلة على المؤشر: المحطة + جزء المسافة للتالية حسب الوقت
+        let fr=0; if(!atStop&&ni<n){ const a0=mins(lastR.dep||lastR.arr), a1=exp; if(a0!=null&&a1!=null){ const tot=dm(a1,a0)||1; fr=Math.max(0,Math.min(.95,dm(now,a0)/tot)); } }
+        pos=n>1?Math.min(1,(li+fr)/(n-1)):1; }
+      const c=C[col], pct=Math.round(pos*100);
+      return `<div style="font-size:13px;font-weight:800;color:${c};margin-bottom:4px;line-height:1.4">${line}</div>
+        <div style="position:relative;height:8px;border-radius:4px;background:#e2e8f0;margin:10px 4px 4px">
+          <div style="position:absolute;top:0;bottom:0;right:0;width:${pct}%;border-radius:4px;background:${c}"></div>
+          ${S.map((_,i)=>`<span title="${esc(S[i].st)}" style="position:absolute;top:50%;right:${n>1?i/(n-1)*100:0}%;width:6px;height:6px;margin:-3px -3px 0 0;border-radius:50%;background:${i<=li?c:'#94a3b8'}"></span>`).join('')}
+          <span style="position:absolute;top:50%;right:${pct}%;transform:translate(50%,-62%);font-size:17px;line-height:1;transition:right .6s">🚌</span></div>
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:3px;flex-wrap:wrap"><span>${last}</span><span>${next}</span></div>`; };
     const pill=(t,fg,bg)=>`<span style="display:inline-block;font-size:14px;font-weight:800;color:${fg};background:${bg};border-radius:8px;padding:3px 10px;white-space:nowrap">${t}</span>`;
     const tag=(t,fg)=>`<span style="font-size:12px;font-weight:700;color:${fg};white-space:nowrap">${t}</span>`;
     // الحالة الرئيسية (حبة كبيرة ملونة) + علامات ثانوية صغيرة
@@ -2807,6 +2846,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(mode==='need'||mode==='stale'){
         if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
         else if(S.k==='late'&&!started(x)) main=pill('🔴 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2');
+        else if(ovd(x)) main=pill('⚠️ ما وصل المحطة التالية · فات بـ '+ovd(x)+' د','#b91c1c','#fee2e2');
         else if(S.k==='late'&&lat!=null) main=pill('🔴 متأخرة '+lat+' د','#b91c1c','#fee2e2');
         else if(S.k==='late') main=pill('🔴 متأخرة','#b91c1c','#fee2e2');
         else if(isCap(x)) main=pill('🚨 فيها بلاغ كابتن','#92400e','#fef3c7');
@@ -2829,7 +2869,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <div><b style="font-size:16px">${esc(x.t.trip)}</b><div class="bnote" style="margin:0">${esc(x.it.duty)}${busOf(x.it)?' · 🚌 '+esc(busOf(x.it)):''}</div>
             ${x.y?`<span style="display:inline-block;margin-top:3px;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap">🌙 من أمس ${esc(x.t.t0)}</span>`:''}</div>
           <div style="min-width:0">${status(x,mode)}${le?`<div class="bnote" style="margin:3px 0 0">${le}</div>`:''}<div class="bnote" style="margin:2px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">${tchip('مغادرة',x.t.t0,'#16a34a')}${tchip('وصول',x.t.t1,'#3b82f6')}<span>من ${esc(x.t.fr)} إلى ${esc(x.t.to)}</span></div></div>
-          <div style="min-width:0">${mode==='upc'?'':progBar(x)}<div class="bnote" style="margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${drv||'—'}</div></div>
+          <div style="min-width:0">${mode==='upc'?'':journey(x)}<div class="bnote" style="margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${drv||'—'} <span style="opacity:.7">· ${x.s.R.filter(r=>r&&(r.arr||r.dep||r.skip)).length}/${x.s.S.length} محطة</span></div></div>
           <div style="display:flex;gap:6px;align-items:center">${opsCanW()?`<button class="bbtn sm" data-issnew="${esc(x.t.trip)}" data-duty="${esc(x.it.duty)}" title="تسجيل بلاغ من غرفة العمليات" style="white-space:nowrap;border-color:#dc2626;color:#dc2626">🚨 بلاغ</button>`:''}${mode==='need'||mode==='upc'||mode==='stale'?actBtn(x):''}<span class="bnote" style="margin:0">${op?'▲':'▼'}</span></div></div>
         ${op?`<div style="padding:0 8px 8px">${opsCard(x)}</div>`:''}</div>`; };
     // رحلة أمس: ترسم داخل سياق أمس (بياناتها وتاريخها) — والأزرار تتسجّل على تاريخ أمس
