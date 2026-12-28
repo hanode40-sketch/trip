@@ -2577,6 +2577,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const okey=t=>(CTX?'Y:':'')+t.trip;   // مفتاح فتح الكارت: رحلة أمس غير رحلة اليوم بنفس الرقم
   async function runCtx(cx,fn){ if(!cx||CTX) return fn(); const sv=ctxIn(); try{ return await fn(); } finally{ ctxOut(sv); drawOps(); } }
   /* رحلة بعد منتصف الليل لواجب يطلع بالمساء (مثل واجب 22:30 ورحلته 03:00) = تمشي اليوم اللي بعده — ما تنحسب متأخرة ولا قادمة اليوم */
+  // «الكابتن (تلقائي)» → اسم الكابتن اللي ضغط فعلاً (من تسجيلات رابط الكابتن: آخر وصل/غادر لنفس المحطة)
+  const capWho=(trip,seq,by)=>{ if(!/الكابتن/.test(String(by||''))) return by; const c=(OPS.capt||[]).filter(x=>x.trip===trip&&+x.seq===+seq&&(x.kind==='arr'||x.kind==='dep')&&x.iq).pop();
+    const n=c&&((DRV[c.iq]||[])[1]||c.iq); return n?'👤 '+n+' (الكابتن)':by; };
   const legNext=(it,t)=>{ const st=mins(it&&it.disp&&it.disp.t0), t0=mins(t.t0); return st!=null&&t0!=null&&t0<st; };
   function legState(it,t){ const S=legStops(t), R=S.map((s,i)=>OPS.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
     const today=opsDate()===iso(new Date()), nm=today?mins(nowHM()):null, t0=mins(t.t0);
@@ -2870,7 +2873,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
-          <td>${first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(r.by)+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
+          <td>${first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(capWho(t.trip,i,r.by))+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
       h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(okey(t))}">
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
