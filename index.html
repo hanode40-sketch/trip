@@ -1891,7 +1891,7 @@ function captInit(groups,D){
   .ops-tf{margin-top:12px;border-top:1px dashed var(--nw-line,#e2e8f0);padding-top:8px}.ops-tg{font-weight:700;font-size:13px;margin:8px 0 4px}.ops-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.ops-f{display:flex;flex-direction:column;gap:3px;font-size:12px}.ops-f span{color:var(--nw-muted,#64748b)}.ops-f input,.ops-f select{padding:7px 8px;border:1px solid var(--nw-line,#cbd5e1);border-radius:8px;font:inherit;font-size:14px;background:var(--nw-card,#fff);color:inherit;min-width:0}
   .ops-c{margin:10px 0;background:var(--nw-card,#fff);border:1px solid var(--nw-line,#e2e8f0);border-radius:12px;padding:0;overflow:hidden;border-inline-start:6px solid #94a3b8}.ops-c.ops-run{border-inline-start-color:#16a34a}.ops-c.ops-late{border-inline-start-color:#dc2626}.ops-c.ops-done{border-inline-start-color:#2563eb;opacity:.85}
   .ops-h{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer}
-  .ops-st{font-weight:800;font-size:13px}.ops-ok{color:#16a34a;font-weight:700;font-size:12px}.ops-warn{color:#d97706;font-weight:700;font-size:12px}.ops-bad{color:#dc2626;font-weight:700;font-size:12px}
+  .ops-st{font-weight:800;font-size:13px}.ops-ok{color:#16a34a;font-weight:700;font-size:12px}.ops-warn{color:#d97706;font-weight:700;font-size:12px}.ops-bad{color:#dc2626;font-weight:700;font-size:12px}.ops-rv{display:inline-block;color:#6d28d9;background:#ede9fe;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12px}
   .ops-b{padding:0 12px 12px}.ops-t{width:100%;border-collapse:collapse;font-size:13px}.ops-t th,.ops-t td{padding:6px;border-top:1px solid var(--nw-border,#e2e8f0);vertical-align:top;text-align:start}
   .ops-t tr.ops-skip{opacity:.55}.ops-tm{display:flex;gap:4px;align-items:center}.ops-tm input{font:inherit;padding:4px;width:96px}.ops-n{font:inherit;padding:4px;width:64px}
   .ops-i{padding:6px 8px;border-radius:8px;background:rgba(148,163,184,.12);margin-top:4px;font-size:13px}.ops-i.open{background:rgba(220,38,38,.1)}
@@ -2561,13 +2561,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return d<0?pill('#B45309','#F5B82E','Early · مبكر '+(-d)+' د'):d<21?pill('#15803D','#3DD68C','On-time'+(d>0?' · متأخر '+d+' د':'')):pill('#DC2626','#F2555A','Delayed · متأخر '+d+' د'); };
   function opsEarly(S,R){ const out={};
     S.forEach((st,i)=>{ if(i===S.length-1||!st.dep) return; const r=R[i]||{}; if(r.skip) return;
-      const est=/مغادرة تقديرية/.test(r.note||'');
+      const est=/مغادرة تقديرية/.test(r.note||'')&&!RV_OK.test(r.note||'');
       if(r.dep&&!est){ const d=dMin(r.dep,st.dep); if(d!=null&&d<0) out[i]={min:-d,real:1}; return; }
       for(let j=i+1;j<S.length;j++){ const q=R[j]||{}; if(q.skip) continue; if(!q.arr||!S[j].arr) return;
         const tr=dMin(S[j].arr,st.dep); if(tr==null||tr<0) return; const imp=mins(q.arr)-tr, sd=mins(st.dep); let e=sd-imp; if(e<-720) e+=1440; if(e>720) e-=1440;
         if(e>10) out[i]={min:e,real:0,at:String(Math.floor(((imp%1440)+1440)%1440/60)).padStart(2,'0')+':'+String((((imp%1440)+1440)%1440)%60).padStart(2,'0')}; return; } });
     // زر «غادرت» من رابط الكابتن: ما ضغطه (المغادرة تقديرية) أو ضغطه وهو بعيد عن المحطة
-    S.forEach((st,i)=>{ const n=(R[i]||{}).note||''; const np=/ما ضغط غادرت/.test(n), far=/غادر قبل الضغط/.test(n);
+    S.forEach((st,i)=>{ const n=(R[i]||{}).note||''; const np=/ما ضغط غادرت/.test(n), far=/غادر قبل الضغط/.test(n)&&!RV_OK.test(n);
       if(np||far) out[i]=Object.assign(out[i]||{min:0,real:1},{np,far}); });
     return out; }
   function legStops(t){ let L=(t.stops||[]).filter(s=>String(s[3]||'').toUpperCase()!=='INACTIVE').map(s=>({st:s[0],arr:s[1]||'',dep:s[2]||''}));   // المحطة الموقوفة (INACTIVE) ما تطلع — نفس جدول الرحلة ورابط الكابتن
@@ -2588,7 +2588,21 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const capWho=(trip,seq,by)=>{ if(!/الكابتن/.test(String(by||''))) return by; const c=(OPS.capt||[]).filter(x=>x.trip===trip&&+x.seq===+seq&&(x.kind==='arr'||x.kind==='dep')&&x.iq).pop();
     const n=c&&((DRV[c.iq]||[])[1]||c.iq); return n?'👤 '+n+' (الكابتن)':by; };
   const legNext=(it,t)=>{ const st=mins(it&&it.disp&&it.disp.t0), t0=mins(t.t0); return st!=null&&t0!=null&&t0<st; };
-  function legState(it,t){ const S=legStops(t), R=S.map((s,i)=>OPS.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
+  /* «تحتاج مراجعة»: الكابتن ضغط وهو بعيد عن المحطة (أكثر من 500 م) — غرفة العمليات تتأكد من أفاقي: توقف (تكتب الأوقات) أو لم يتوقف (سكيب) */
+  const OPS_NEAR=500, RV_OK=/تمت المراجعة/;
+  function opsRev(t,S,R){ const T={}, out={};
+    (OPS.capt||[]).filter(c=>c.trip===t.trip&&(c.kind==='arr'||c.kind==='dep'||c.kind==='undo')).forEach(c=>{ const L=T[c.seq]||(T[c.seq]=[]); if(c.kind==='undo') L.pop(); else L.push(c); });
+    S.forEach((st,i)=>{ const r=R[i]||{}, note=r.note||''; if(r.skip||RV_OK.test(note)) return;
+      const L=(T[i]||[]).filter(c=>c.dist!==''&&c.dist!=null&&+c.lat), far=L.filter(c=>+c.dist>OPS_NEAR), near=L.filter(c=>+c.dist<=OPS_NEAR);
+      if(far.length&&!near.length){ if((r.arr||(i===0&&r.dep))&&r.by&&!/الكابتن/.test(r.by)) return;   // انكتبت يدوي من قبل = انراجعت
+        out[i]={t:i===0||i===S.length-1?'one':'st',c:far[far.length-1]}; }
+      else if(/غادر قبل الضغط/.test(note)) out[i]={t:'one',c:far.filter(c=>c.kind==='dep').pop()||far[far.length-1]}; });
+    return out; }
+  const rvKm=m=>+m>=1000?(+m/1000).toFixed(1)+' كم':Math.round(+m)+' م';
+  // ملاحظة السطر بعد المراجعة: نشيل «مغادرة تقديرية / ما ضغط غادرت» ونشيل أي مراجعة قديمة، ونضيف النتيجة
+  const rvNote=(n,res)=>{ const p=String(n||'').split(' · ').filter(x=>x&&!/^تمت المراجعة/.test(x)&&(!res||res==='لم يتوقف'||(x!=='مغادرة تقديرية'&&x!=='ما ضغط غادرت'))); if(res) p.push('تمت المراجعة: '+res); return p.join(' · '); };
+  function legState(it,t){ const s=legState0(it,t); s.RV=opsRev(t,s.S,s.R); s.rv=Object.keys(s.RV).length; return s; }
+  function legState0(it,t){ const S=legStops(t), R=S.map((s,i)=>OPS.stops[opsKey(t.trip,i)]||null), first=R[0], last=R[S.length-1];
     const today=opsDate()===iso(new Date()), nm=today?mins(nowHM()):null, t0=mins(t.t0);
     if(last&&(last.arr||last.skip)) return {k:'done',lbl:'✅ وصلت',R,S};
     if(first&&(first.dep||first.skip)){
@@ -2773,7 +2787,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const started=x=>{ const r=x.s.R[0]; return !!(r&&(r.dep||r.skip)); };
     const ago=x=>{ const t0=mins(x.t.t0); if(t0==null||!today) return 0; let d=nm-t0; if(d<-720) d+=1440; return d; };
     const oldNoDep=x=>!x.y&&x.s.k==='late'&&!started(x)&&(!today||ago(x)>60);
-    const ear=x=>Object.keys(opsEarly(x.s.S,x.s.R)).length;
+    const ear=x=>Object.values(opsEarly(x.s.S,x.s.R)).filter(e=>!(e.far&&!e.min)).length;   // «ضغط غادرت بعيد» صار «تحتاج مراجعة»
     const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c)&&i.status==='تم الحل')).map(c=>c.trip));
     const isCap=x=>x.y?!!x.cap:capTrips.has(x.t.trip), nOI=x=>x.y?(x.oi||0):openI(x.t);
     // رحلات أمس (بس لما تكون على «اليوم»)
@@ -2782,7 +2796,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     // فات موعد الوصول للمحطة التالية بأكثر من 15 د بدون تسجيل (الكابتن غادر ولسا ما سجّل اللي بعدها)
     const ovd=x=>{ if(x.s.k!=='run') return 0; const S=x.s.S,R=x.s.R; let li=-1; R.forEach((r,i)=>{ if(r&&(r.arr||r.dep||r.skip)) li=i; }); if(li<0||li>=S.length-1) return 0;
       const r=R[li]; if(r.arr&&!r.dep&&!r.skip) return 0; const a=mins(S[li+1].arr||S[li+1].dep); if(a==null) return 0; const v=(((mins(nowHM())-a)%1440)+1440+720)%1440-720; return v>15?v:0; };
-    const isNeed=x=>(x.s.k==='late'&&!oldNoDep(x))||nOI(x)||(x.s.k==='run'&&ear(x))||isCap(x)||ovd(x)>0;
+    const isNeed=x=>x.s.rv>0||(x.s.k==='late'&&!oldNoDep(x))||nOI(x)||(x.s.k==='run'&&ear(x))||isCap(x)||ovd(x)>0;
     const need=ALL.filter(isNeed), needS=new Set(need);
     const stale=ALL.filter(x=>oldNoDep(x)&&!needS.has(x));
     const run=ALL.filter(x=>x.s.k==='run'&&!needS.has(x));
@@ -2846,6 +2860,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       let main;
       if(mode==='need'||mode==='stale'){
         if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
+        else if(S.rv) main=pill('🔎 تحتاج مراجعة · '+S.rv+' محطة','#6d28d9','#ede9fe');
         else if(S.k==='late'&&!started(x)) main=pill('🔴 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2');
         else if(ovd(x)) main=pill('⚠️ ما وصل المحطة التالية · فات بـ '+ovd(x)+' د','#b91c1c','#fee2e2');
         else if(S.k==='late'&&lat!=null) main=pill('🔴 متأخرة '+lat+' د','#b91c1c','#fee2e2');
@@ -2854,6 +2869,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         else if(nOI(x)) main=pill('⚠️ مشكلة مفتوحة','#b91c1c','#fee2e2');
         else if(ear(x)) main=pill('🟡 غادر قبل الموعد','#92400e','#fef3c7');
         else main=pill(esc(S.lbl),'#b91c1c','#fee2e2');
+        if(S.rv&&S.k==='late'&&lat!=null&&lat>0) tags.push(tag('🔴 متأخرة '+lat+' د','#dc2626'));
         if(isCap(x)&&!/بلاغ/.test(main)) tags.push(tag('🚨 بلاغ كابتن','#b45309'));
         if(nOI(x)&&!/مشكلة مفتوحة/.test(main)) tags.push(tag('⚠️ '+nOI(x)+' مشكلة مفتوحة','#dc2626'));
         if(ear(x)&&!/قبل الموعد/.test(main)) tags.push(tag('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#b45309'));
@@ -2913,22 +2929,22 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!L.length) h+='<div class="bmsg">ما فيه رحلات في هذا الفلتر.</div>';
     const opsCard=({it,t,s})=>{ let h=''; const op=OPS_OPEN.has(okey(t)), iss=OPS.issues.filter(i=>i.trip===t.trip&&!(/^CAP-/.test(String(i.id))&&i.status==='مفتوح')), openI=iss.filter(i=>i.status==='مفتوح').length;
       const dep0=s.R[0]&&s.R[0].dep, dd=dep0?dMin(dep0,t.t0):null, lastR=s.R[s.R.length-1], da=lastR&&lastR.arr?dMin(lastR.arr,t.t1):null;
-      const EAR=opsEarly(s.S,s.R);
+      const EAR=opsEarly(s.S,s.R), RV=s.RV||{};
       let inBus=0; const rows=s.S.map((st,i)=>{ const r=s.R[i]||{}, on=+r.on||0, off=+r.off||0; if(!r.skip) inBus+=on-off; const dis=opsCanW()?'':' disabled', first=i===0, last=i===s.S.length-1;
         return `<tr class="${r.skip?'ops-skip':''}" data-ops="${esc(t.trip)}" data-seq="${i}" data-st="${esc(st.st)}" data-duty="${esc(it.duty)}">
-          <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
+          <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}${RV[i]?` <span class="ops-rv">🔎 تحتاج مراجعة</span>`:''}${RV[i]&&RV[i].c?`<div class="bnote" style="margin:0;color:#6d28d9">ضغط «${RV[i].c.kind==='dep'?'غادرت':'وصلت'}» <b dir="ltr">${esc(RV[i].c.at)}</b> وهو بعيد ${rvKm(RV[i].c.dist)} · <a href="https://www.google.com/maps/search/?api=1&query=${+RV[i].c.lat},${+RV[i].c.lng}" target="_blank" rel="noopener">📍 مكانه</a></div>`:''}${!RV[i]&&/تمت المراجعة/.test(r.note||'')?`<div class="bnote" style="margin:0;color:#6d28d9">✔ ${esc((String(r.note).match(/تمت المراجعة: [^·]+/)||['تمت المراجعة'])[0].trim())}</div>`:''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
           <td>${first?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
-          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${EAR[i]&&EAR[i].np?'<span class="ops-bad">⚠️ ما ضغط «غادرت» — المغادرة تقديرية</span>':''}${EAR[i]&&EAR[i].far?'<span class="ops-bad">⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)</span>':''}${EAR[i]&&!EAR[i].real&&EAR[i].min?`<span class="ops-bad">⚠️ غالباً غادر قبل الموعد ~${EAR[i].min} د</span><div class="bnote" style="margin:0">حسب وصوله للمحطة اللي بعدها (غادر تقريباً ${EAR[i].at})</div>`:r.dep&&st.dep?depTag(dMin(r.dep,st.dep)):''}`}</td>
+          <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(r.dep||'')}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${EAR[i]&&EAR[i].np?'<span class="ops-bad">⚠️ ما ضغط «غادرت» — المغادرة تقديرية</span>':''}${EAR[i]&&EAR[i].far&&!RV[i]?'<span class="ops-bad">⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)</span>':''}${EAR[i]&&!EAR[i].real&&EAR[i].min?`<span class="ops-bad">⚠️ غالباً غادر قبل الموعد ~${EAR[i].min} د</span><div class="bnote" style="margin:0">حسب وصوله للمحطة اللي بعدها (غادر تقريباً ${EAR[i].at})</div>`:r.dep&&st.dep?depTag(dMin(r.dep,st.dep)):''}`}</td>
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
           <td>${first?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="off" value="${esc(r.off||'')}" class="ops-n"${dis}>`}</td>
           <td class="n"><b>${r.skip?'—':inBus}</b></td>
-          <td>${first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(capWho(t.trip,i,r.by))+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
+          <td>${RV[i]?`<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="bbtn sm" data-rvok="${esc(RV[i].c&&RV[i].c.kind==='arr'?RV[i].c.at:'')}" style="border-color:#16a34a;white-space:nowrap"${dis}>✅ توقف</button>${RV[i].t==='st'?`<button class="bbtn sm" data-rvno style="border-color:#dc2626;white-space:nowrap"${dis}>⏭ لم يتوقف</button>`:''}</div><div class="bnote" style="margin:0">تأكد من أفاقي${RV[i].t==='one'?' وصحّح الوقت':''}</div>`:first||last?'':`<button class="bbtn sm" data-skip${dis}>${r.skip?'↩️ إلغاء السكيب':'⏭ سكيب'}</button>`}<div class="bnote" style="margin:0">${r.by&&(r.arr||r.dep||r.on||r.off||r.skip)?esc(capWho(t.trip,i,r.by))+' · '+esc(String(r.at).slice(11,16)):''}${/مغادرة تقديرية/.test(r.note||'')?'<br>≈ المغادرة تقديرية (الوصول + مدة الوقوف)':''}</div></td></tr>`; }).join('');
       h+=`<div class="ops-c ops-${s.k}"><div class="ops-h" data-opsopen="${esc(okey(t))}">
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
             <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px">${it.drivers.map(iq=>drvCtc(iq)).join('')}</div></div>
-          <div style="text-align:end"><span class="ops-st">${s.lbl}</span>${dep0?`<div class="bnote" style="margin:0">غادرت <b dir="ltr">${esc(dep0)}</b> ${dTag(dd)}</div>`:''}${lastR&&lastR.arr?`<div class="bnote" style="margin:0">وصلت <b dir="ltr">${esc(lastR.arr)}</b> ${dTag(da)}</div>`:''}${openI?`<div class="ops-bad">⚠️ ${openI} مشكلة مفتوحة</div>`:''}<div class="bnote" style="margin:0">${op?'▲ إخفاء':'▼ التفاصيل'}</div></div></div>
-        ${opsQuick(it,t,s,op)}${op?`<div class="ops-b"><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>#</th><th>المحطة (المجدول)</th><th>الوصول الفعلي</th><th>المغادرة الفعلية</th><th>ركوب</th><th>نزول</th><th>داخل الباص</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div style="text-align:end"><span class="ops-st">${s.lbl}</span>${dep0?`<div class="bnote" style="margin:0">غادرت <b dir="ltr">${esc(dep0)}</b> ${dTag(dd)}</div>`:''}${lastR&&lastR.arr?`<div class="bnote" style="margin:0">وصلت <b dir="ltr">${esc(lastR.arr)}</b> ${dTag(da)}</div>`:''}${openI?`<div class="ops-bad">⚠️ ${openI} مشكلة مفتوحة</div>`:''}${s.rv?`<div><span class="ops-rv">🔎 ${s.rv} محطة تحتاج مراجعة</span></div>`:''}<div class="bnote" style="margin:0">${op?'▲ إخفاء':'▼ التفاصيل'}</div></div></div>
+        ${opsQuick(it,t,s,op)}${op?`<div class="ops-b"><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>#</th><th>المحطة (المجدول)</th><th>الوصول الفعلي</th><th>المغادرة الفعلية</th><th>ركوب</th><th>نزول</th><th>داخل الباص</th><th>المراجعة</th></tr></thead><tbody>${rows}</tbody></table></div>
           <div style="margin-top:8px">${iss.map(i=>`<div class="ops-i ${i.status==='مفتوح'?'open':''}">⚠️ <b>${esc(i.kind)}</b>${i.station?' — '+esc(i.station):''} · ${esc(i.note)} <span class="bnote" style="margin:0">(${esc(i.by)} · ${esc(String(i.at).slice(11,16))} · ${esc(i.status)})</span>
               ${opsCanW()&&i.status==='مفتوح'?`<button class="bbtn sm" data-isolve="${esc(i.id)}">✓ تم الحل</button>`:''}</div>`).join('')}
             ${opsCanW()?`<button class="bbtn" data-issnew="${esc(t.trip)}" data-duty="${esc(it.duty)}" style="border-color:#dc2626;margin-top:6px">⚠️ تسجيل عطل / مشكلة</button>`:''}</div>
@@ -3030,7 +3046,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية مركز التحكم CDC':e.message||'تأكد من النت')); }
     drawOps(); }
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
-    const rec={date:opsDate(),trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:old.note||''};
+    const rec={date:opsDate(),trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:tr._note!=null?tr._note:(old.note||'')};
     tr.style.opacity='.6';
     try{ const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
     catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية تسجيل في مسار الرحلة':e.message||'تأكد من النت')); }
@@ -3070,7 +3086,17 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return;
     const f=e.target.closest('[data-opsf]'); if(f){ OPS_F=f.dataset.opsf; drawOps(); return; }
     const n=e.target.closest('[data-now]'); if(n){ const tr=n.closest('tr'), inp=tr.querySelector('[data-f="'+n.dataset.now+'"]'); inp.value=nowHM(); return opsSaveRow(tr); }
-    const sk=e.target.closest('[data-skip]'); if(sk){ const tr=sk.closest('tr'), k=opsKey(tr.dataset.ops,+tr.dataset.seq); tr._skip=!(OPS.stops[k]&&OPS.stops[k].skip); return opsSaveRow(tr); }
+    const sk=e.target.closest('[data-skip]'); if(sk){ const tr=sk.closest('tr'), k=opsKey(tr.dataset.ops,+tr.dataset.seq); tr._skip=!(OPS.stops[k]&&OPS.stops[k].skip);
+      if(!tr._skip) tr._note=rvNote((OPS.stops[k]||{}).note,'').replace(/^ · /,''); return opsSaveRow(tr); }
+    const rv=e.target.closest('[data-rvok],[data-rvno]'); if(rv){ const tr=rv.closest('tr'), k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{}, st=tr.dataset.st;
+      const fa=tr.querySelector('[data-f="arr"]'), fd=tr.querySelector('[data-f="dep"]');
+      if(rv.dataset.rvno!=null){ if(!confirm('تأكدت من أفاقي إن الكابتن ما توقف في «'+st+'»؟\nتنحسب المحطة «سكيب».')) return;
+        if(fa) fa.value=''; if(fd) fd.value=''; tr._skip=true; tr._note=rvNote(old.note,'لم يتوقف'); return opsSaveRow(tr); }
+      if(fa&&!fa.value&&rv.dataset.rvok) fa.value=rv.dataset.rvok;
+      const a=fa?fa.value:'', d=fd?fd.value:'';
+      if(!a&&!d){ alert('اكتب وقت الوصول أو المغادرة من أفاقي أول.'); (fa||fd).focus(); return; }
+      if(!confirm('تأكدت من أفاقي إن الكابتن توقف في «'+st+'»؟\n'+(fa?'الوصول: '+(a||'—'):'')+(fa&&fd?' · ':'')+(fd?'المغادرة: '+(d||'—'):'')+'\n\n(إذا الوقت مختلف: اضغط «إلغاء» وعدّل الخانات من أفاقي، وبعدين اضغط «✅ توقف» مرة ثانية)')) return;
+      tr._skip=false; tr._note=rvNote(old.note,'توقف'); return opsSaveRow(tr); }
     const ni=e.target.closest('[data-issnew]'); if(ni){ opsIssueModal(ni.dataset.issnew,ni.dataset.duty); return; }
     const sv=e.target.closest('[data-isolve]'); if(sv){ const i=OPS.issues.find(x=>x.id===sv.dataset.isolve); if(!i) return; sv.disabled=true;
       return auth.call('opsIssue',Object.assign({},i,{status:'تم الحل'})).then(j=>{ if(j&&j.ok) i.status='تم الحل'; drawOps(); }); }
