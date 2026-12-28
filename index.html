@@ -2612,6 +2612,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(far.length&&!near.length){         out[i]={t:i===0||i===S.length-1?'one':'st',c:far[far.length-1]}; }
       else if(hp(note,'غادر قبل الضغط')) out[i]={t:'one',c:far.filter(c=>c.kind==='dep').pop()||far[far.length-1]}; });
     return out; }
+  const noEst=n=>String(n||'').split(' · ').filter(x=>x&&x.trim()!=='مغادرة تقديرية').join(' · ');
   const isEst=r=>!!r&&!!r.dep&&hp(r.note,'مغادرة تقديرية');   // المغادرة التقديرية (الكابتن ما ضغط «غادرت») ما تنعرض كوقت فعلي
   const rvKm=m=>+m>=1000?(+m/1000).toFixed(1)+' كم':Math.round(+m)+' م';
   // ملاحظة السطر بعد المراجعة: نشيل «مغادرة تقديرية / ما ضغط غادرت» ونشيل أي مراجعة قديمة، ونضيف النتيجة
@@ -3134,6 +3135,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   async function qStop(it,t,s,i,patch){ const k=opsKey(t.trip,i), o=OPS.stops[k]||{};
     const rec=Object.assign({date:opsDate(),trip:t.trip,duty:it.duty,seq:i,station:s.S[i].st,arr:o.arr||'',dep:o.dep||'',on:o.on||'',off:o.off||'',skip:!!o.skip,note:o.note||''},patch);
     if(!('dep' in patch)&&isEst(o)) rec.keepEst=1;   // تعديل ثاني على المحطة ما يحوّل المغادرة التقديرية لفعلية
+    if(!rec.keepEst) rec.note=noEst(rec.note);
     const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
   async function qTrip(it,t,patch){ const o=OPS.trips[t.trip]||{}, rec={date:opsDate(),trip:t.trip,duty:it.duty};
     OPS_TK.forEach(x=>{ rec[x]=o[x]||''; }); Object.assign(rec,patch);
@@ -3173,6 +3175,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
     const rec={date:opsDate(),trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:tr._note!=null?tr._note:(old.note||'')};
     if(!rec.dep&&isEst(old)){ rec.dep=old.dep; rec.keepEst=1; }   // الخانة فاضية لأن المغادرة تقديرية — نخليها تقديرية (ما تتحول فعلية)
+    if(!rec.keepEst) rec.note=noEst(rec.note);   // كتب وقت المغادرة بيده = صارت فعلية (نفس اللي يسويه الخادم) — وإلا تبقى الخانة فاضية بعد الحفظ
     const rs=tr.querySelector('[data-f="rs"]'); if(rs){ let v=rs.value;
       if(v==='__o'){ v=(prompt('وش سبب التأخير في «'+tr.dataset.st+'»؟')||'').replace(/·/g,'-').trim().slice(0,60); if(!v){ rs.value=stRs(old.note); return; } }
       rec.note=String(rec.note||'').split(' · ').filter(x=>x&&!/^سبب التأخير:/.test(x)).concat(v?['سبب التأخير: '+v]:[]).join(' · '); }
