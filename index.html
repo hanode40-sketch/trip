@@ -2246,7 +2246,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     return (isM&&f!=='0')||auth.role==='غرفة العمليات'||(!isM&&auth.can&&auth.can('ops')); })();   // حساب مركز التحكم CDC (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
   if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ مركز التحكم CDC (تجريبي)'; } }
   else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
-  tab((()=>{ if(location.hash==='#ops'&&OPS_PREVIEW) return 'ops'; if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; const v=localStorage.getItem('nwTripTab')||'board'; return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
+  tab((()=>{ if(location.hash==='#ops'&&OPS_PREVIEW) return 'ops'; if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; let v=localStorage.getItem('nwTripTab')||'board'; if(v==='ops'&&auth.role!=='غرفة العمليات') v='board';   // «إدارة الرحلات» تفتح لوحة الترحيل — مركز التحكم له رابطه (#ops)
+    return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
 
   /* ---------- الجدول ---------- */
   /* نسختين: الجدول الحالي + السابق. أي تاريخ قبل بداية الجدول الحالي يقرأ السابق */
