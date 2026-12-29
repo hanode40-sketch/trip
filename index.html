@@ -2597,6 +2597,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
      CTX = {date} وقت ما نشتغل على بطاقة أمس (نبدّل OPS/BUSES/ROSTER مؤقتاً ونرجّعها) */
   let CTX=null;
   const opsDate=()=>CTX?CTX.date:$('bDate').value;
+  // الضغط داخل خانة (وقت/ركاب/قائمة) في رحلة أمس: ما ندخل سياق أمس — لأن الخروج منه يعيد رسم الصفحة ويضيّع المؤشر من الخانة
+  const ctxOfClick=el=>el&&el.closest&&el.closest('input,select,textarea')?null:ctxOf(el);
   const ctxOf=el=>{ const b=el&&el.closest&&el.closest('[data-odate]'); return b&&Y.ops&&b.dataset.odate===Y.date?{date:Y.date}:null; };
   function ctxIn(){ const sv={OPS,BUSES,ROSTER}; CTX={date:Y.date}; OPS=Y.ops; BUSES=Y.buses||{}; ROSTER=Y.roster; return sv; }
   function ctxOut(sv){ Y.ops=OPS; OPS=sv.OPS; BUSES=sv.BUSES; ROSTER=sv.ROSTER; CTX=null; }
@@ -3255,7 +3257,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const j=await auth.call('opsIssue',{date:opsDate(),trip,duty,station:'',kind:kindOf(),note});
         if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.issues.push({date:opsDate(),trip,duty,station:'',kind:kindOf(),note,by:j.by,at:j.at,id:j.id,status:'مفتوح'}); close(); drawOps(); }
       catch(er){ e.target.disabled=false; alert('ما انحفظ: '+(er.message||'')); } }); }
-  $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return;
+  $('bList').addEventListener('click',e=>runCtx(ctxOfClick(e.target),()=>(e=>{ if(!OPS_MODE) return;
     const f=e.target.closest('[data-opsf]'); if(f){ OPS_F=f.dataset.opsf; drawOps(); return; }
     const n=e.target.closest('[data-now]'); if(n){ const tr=n.closest('tr'), inp=tr.querySelector('[data-f="'+n.dataset.now+'"]'); inp.value=nowHM(); return opsSaveRow(tr); }
     const sk=e.target.closest('[data-skip]'); if(sk){ const tr=sk.closest('tr'), k=opsKey(tr.dataset.ops,+tr.dataset.seq); tr._skip=!(OPS.stops[k]&&OPS.stops[k].skip);
@@ -3276,8 +3278,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(e.target.closest('input,button,select,a,table,label,.ops-tf')) return;
     const o=!e.target.closest('button,a,input,select')&&e.target.closest('[data-opsopen]'); if(o){ const k=o.dataset.opsopen; if(OPS_OPEN.has(k)) OPS_OPEN.delete(k); else OPS_OPEN.add(k); drawOps(); } })(e)));
   $('bList').addEventListener('change',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return; const i=e.target.closest('[data-f]'); if(i) return opsSaveRow(i.closest('tr')); })(e)));
-  $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(e=>{ if(!OPS_MODE) return; const b=e.target.closest('[data-tsave]'); if(b) return opsTripSave(b.closest('[data-optrip]'),b); })(e)));
-  $('bList').addEventListener('click',e=>runCtx(ctxOf(e.target),()=>(async e=>{ if(!OPS_MODE) return;
+  $('bList').addEventListener('click',e=>runCtx(ctxOfClick(e.target),()=>(e=>{ if(!OPS_MODE) return; const b=e.target.closest('[data-tsave]'); if(b) return opsTripSave(b.closest('[data-optrip]'),b); })(e)));
+  $('bList').addEventListener('click',e=>runCtx(ctxOfClick(e.target),()=>(async e=>{ if(!OPS_MODE) return;
     const qa=e.target.closest('[data-qact]'); if(qa){ return opsQuickAct(qa); }
     const qs=e.target.closest('[data-qskips]'); if(qs){ opsSkipModal(qs); return; }
     const qc=e.target.closest('[data-qcap]'); if(qc){ const it=dayItems().find(v=>v.duty===qc.dataset.duty), t=it&&it.trips.find(v=>v.trip===qc.dataset.trip); if(!t) return; qc.disabled=true;
