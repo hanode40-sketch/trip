@@ -2804,7 +2804,6 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(X.src!=='ops') L.push('المصدر: الكابتن (من رابط الرحلة)');
       const sm=OPS_SRC.find(x=>det===x||det.startsWith(x+':')), det2=sm?det.slice(sm.length+1).trim():det;
       if(sm) L.push('المصدر: '+sm.replace(/^\S+\s/,''));
-      if(det2) L.push('التفاصيل: '+det2);
       L.push('وقت البلاغ: '+c.at,'الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
       const TT=it&&it.trips&&it.trips.find(x=>x.trip===c.trip); if(TT&&(TT.fr||TT.to)) L.push('المسار: من '+(TT.fr||'—')+' إلى '+(TT.to||'—')+(TT.t0?' · '+TT.t0+(TT.t1?' – '+TT.t1:''):''));
       if(bus) L.push('الحافلة: '+bus);
@@ -2819,17 +2818,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
           reason:rsn,reasonNote:TX0.slice(0,200),garage:g,pax:P,issueId:X.rid||X.id}}).then(async j=>{ if(j&&j.ok){ await loadSupports($('bDate').value); drawOps(); } else if(j&&j.error==='UNKNOWN_ACTION') alert('طلب حافلة الإسناد ما انحفظ في النظام — يحتاج نشر كود Apps Script الجديد. الرسالة انرسلت عادي.'); }).catch(()=>{}); }
       const REQ={f:[],w:['🔧 إرسال ورشة الصيانة'],ws:['🔧 إرسال ورشة الصيانة','🛠 إرسال حافلة إسناد'],s:['🛠 إرسال حافلة إسناد']}[nd]||[];
       const ANS={w:['اسم الفني ووقت وصوله المتوقع'],ws:['اسم الفني ووقت وصوله المتوقع','رقم حافلة الإسناد واسم الكابتن ووقت التحرك'],s:['رقم حافلة الإسناد واسم الكابتن ووقت التحرك']}[nd]||[];
-      L.push('','━━━━━━━━━━━━');
-      if(nd==='w'||nd==='ws') L.push('🔧 تم توجيه الصيانة بإرسال الفني');
-      if(nd==='s'||nd==='ws') L.push('🛠 تم توجيه كراج '+g+' بتجهيز حافلة إسناد وإرسالها');
-      if(REQ.length){}
-      else L.push('📌 إلى كراج '+g+': نرجو المتابعة والتصرف.');
-      L.push('━━━━━━━━━━━━','— مركز التحكم CDC');
+      if(det2) L.push('الملاحظة: '+det2);   // آخر الرسالة: الملاحظة بس (بدون سطور التوجيه والتوقيع)
       const how=waHowGet(), waUrl=t=>how==='app'?'whatsapp://send?text='+t:how==='web'?'https://web.whatsapp.com/send?text='+t:'https://wa.me/?text='+t;
       const wantPh=m.querySelector('#cgPh').dataset.v==='yes', PH=wantPh?(m._ph||[]):[];
       if(wantPh&&!PH.length) throw new Error('اختر الصور، أو اختر «لا» بدون صور');
       if(!PH.length){ const t=encodeURIComponent(L.join('\n')); if(how==='app') location.href=waUrl(t); else if(preW) preW.location.href=waUrl(t); else window.open(waUrl(t), how==='web'?'nwWaWeb':'_blank'); return; }
-      const cut=L.indexOf('');
+      const cut=L.length;
       const up=()=>Promise.all(PH.map(x=>auth.call('opsPhoto',{date:opsDate(),trip:c.trip,img:x.data}).catch(()=>null)));
       // الصور: ترتفع على Drive وروابطها تنحط في الرسالة (الواتساب يفتح على طول — بدون قائمة المشاركة)
       const w=how==='app'?null:(preW||window.open('about:blank', how==='web'?'nwWaWeb':'_blank'));
