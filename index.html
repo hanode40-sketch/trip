@@ -5136,7 +5136,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   $('supPage').addEventListener('change',async e=>{ if(PG!=='fleet') return; const f=e.target.closest('[data-flf]'); if(f&&f.dataset.flf!=='q'){ FL_F[f.dataset.flf]=f.value; return flDraw(); }
     const k=e.target.closest('[data-flk]'); if(!k) return; const tr=k.closest('[data-flb]'), b=tr.dataset.flb, g=v=>tr.querySelector('[data-flk="'+v+'"]').value;
     const rec={bus:b,gar:g('gar'),st:g('st'),note:g('note').trim()}; tr.style.opacity='.55';
-    try{ const j=await auth.call('fleetSave',{rec}); if(!j||!j.ok) throw new Error((j&&j.error)||''); FL.f.status[b]={gar:rec.gar,st:rec.st,note:rec.note,by:j.by,at:j.at}; tr.style.opacity=''; tr.style.outline='2px solid #16a34a'; setTimeout(()=>{ tr.style.outline=''; },900);
+    try{ const j=await auth.call('fleetSave',{rec}); if(!j||!j.ok) throw new Error((j&&j.error)||''); if(FL&&FL.f) FL.f.status[b]={gar:rec.gar,st:rec.st,note:rec.note,by:j.by,at:j.at}; tr.style.opacity=''; tr.style.outline='2px solid #16a34a'; setTimeout(()=>{ tr.style.outline=''; },900);
       const s=tr.querySelector('[data-flk="st"]'); s.style.color=FL_ST[rec.st||''][1]; }
     catch(err){ tr.style.opacity=''; alert('ما انحفظ: '+(err.message==='FORBIDDEN'?'ما عندك صلاحية تعديل الحافلات':err.message||'تأكد من النت')); } });
 
