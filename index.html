@@ -2131,7 +2131,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
 <div class="bwrap" id="bWrap" style="display:none">
   <div id="supPage"></div>
 <script>/* فتح «حافلات الإسناد» أو السجل مباشرة: نخفي لوحة الترحيل من أول لحظة بدل ما تظهر ثم تتحول */
-(function(){ var h=location.hash; if(!/^#(support|log|sup|supf)$/.test(h)) return;
+(function(){ var h=location.hash; if(!/^#(support|log|sup|supf|fleet)$/.test(h)) return;
   document.getElementById('bWrap').classList.add('rep');
   document.getElementById('supPage').innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري التحميل...</div>';
   if(h==='#support'){ document.title='إدارة حافلات الإسناد · منصة إدارة العمليات';
@@ -5047,14 +5047,107 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function progHead(on){ const h=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!h) return;
     if(on){ if(!h.dataset.t0){ h.dataset.t0=h.textContent; sm.dataset.t0=sm.textContent; } h.textContent=UI_LANG==='en'?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'حافلات الإسناد':'Replacement Bus Management'); document.title='إدارة حافلات الإسناد · منصة إدارة العمليات'; }
     else if(h.dataset.t0){ h.textContent=h.dataset.t0; sm.textContent=sm.dataset.t0; } }
-  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':location.hash==='#supf'?'supf':location.hash==='#support'?'support':'', w=$('bWrap');
+  /* =====================================================================
+     🚍 إدارة الحافلات (#fleet) — المرحلة الأولى
+     ١) الاحتياج اليومي: كل حافلة في جدول الرحلات (واجبات بنفس رقم الحافلة = حافلة وحدة) حسب الكراج والفئة
+     ٢) مواقع الحافلات: من التعيين اليومي + تسجيلات المحطات (مركز التحكم) + بلاغات الإسناد
+     ٣) قائمة الحافلات: الكراج والحالة لكل حافلة (تنحفظ في شيت «حالة الحافلات»)
+     ===================================================================== */
+  let FL=null, FL_TAB='need', FL_F={cat:'',gar:'',st:'',q:''};
+  const FL_CAT={VIP:['⭐ VIP','#7c3aed'],STD:['🚌 Standard','#2563eb'],WCR:['♿ Wheelchair','#0d9488']};
+  const flCat=b=>{ const x=BUS_DATA.find(r=>r[0]===b); return x?x[2]:/^40/.test(b)?'VIP':/^41/.test(b)?'STD':'WCR'; };
+  const flType=t=>/VIP/i.test(t||'')?'VIP':/STAND/i.test(t||'')?'STD':'WCR';
+  const FL_ST={'شغالة':['🟢','#16a34a'],'احتياط':['🔵','#2563eb'],'صيانة':['🟠','#ea580c'],'حادث':['🔴','#dc2626'],'خارج الخدمة':['⚫','#475569'],'':['⚪','#94a3b8']};
+  const flDays=(d,date)=>{ if(!d||/daily/i.test(d)) return true; const w=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(date+'T12:00:00').getDay()]; return new RegExp(w,'i').test(d); };
+  // واجبات تتشارك نفس الحافلة: رقم الحافلة في الواجب (NWxx-<حافلة>-<وردية>) + خطوط بنفس مجموعة الحافلات
+  const FL_POOL={NW10:'P30',NW11:'P30',NW30:'P30',NW27:'P27',NW29:'P27',NW07:'P07',NW08:'P07',NW18B:'NW18',NW16B:'NW16'};
+  const flGroup=duty=>{ const m=String(duty).match(/^(NW\d+[AB]?)(\+NW\d+)?-(\d+)-\d+$/); if(!m) return duty; const r=m[2]?m[1]+m[2]:(FL_POOL[m[1]]||m[1]); return r+'#'+m[3]; };
+  function flNeed(date){ const G={};
+    dayItems().forEach(it=>{ if(it.extra) return; if(!flDays(it.days,date)) return; const k=flGroup(it.duty);
+      const o=G[k]=G[k]||{duties:[],gar:it.garage||'',type:flType(it.bus||(it.trips[0]||{}).bus),bus:''}; o.duties.push(it); if(!o.gar) o.gar=it.garage||''; const b=busOf(it); if(b&&!o.bus) o.bus=b; });
+    return Object.values(G); }
+  async function fleetPage(){
+    const m=$('supPage'); $('bWrap').classList.add('rep'); window.scrollTo(0,0);
+    { const h1=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(h1){ if(!h1.dataset.t0){ h1.dataset.t0=h1.textContent; sm.dataset.t0=sm.textContent; } h1.textContent=UI_LANG==='en'?'Fleet Management':'إدارة الحافلات'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'إدارة الحافلات':'Fleet Management'); } document.title='إدارة الحافلات · منصة إدارة العمليات'; }
+    if(!FL){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري تحميل الحافلات...</div>'; }
+    const date=$('bDate').value, y=iso(new Date(new Date(date+'T12:00:00').getTime()-864e5));
+    try{ if(!DUTIES.length) await loadSched();
+      const [f,od,oy,ry]=await Promise.all([auth.call('fleetGet',{}),auth.call('opsDay',{date}).catch(()=>null),auth.call('opsDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y}).catch(()=>null)]);
+      if(!f||!f.ok){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">'+(f&&f.error==='FORBIDDEN'?'ما عندك صلاحية «إدارة الحافلات» — اطلبها من المدير.':f&&f.error==='UNKNOWN_ACTION'?'برنامج الحافلات يحتاج نشر كود Apps Script الجديد (Fleet.gs).':'تعذّر التحميل: '+esc((f&&f.error)||''))+'</div>'; return; }
+      if(!Object.keys(BUSES).length&&!ROSTER.__n) await loadDay();
+      FL={f,od:od||{},oy:oy||{},by:(ry&&ry.buses)||{},date,y}; }
+    catch(e){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
+    flDraw(); }
+  // وين الحافلة الحين
+  function flWhere(b){ const F=FL, sp=(SUP_OPEN||[]).find(s=>s.status!=='closed'&&String(s.brokenBus).replace(/\D/g,'')===b);
+    if(sp) return {k:'broken',c:'#dc2626',t:'🔴 متعطلة'+(sp.trip?' · رحلة '+esc(sp.trip):''),s:esc(sp.location||sp.reason||'')+(sp.breakAt?' · '+esc(String(sp.breakAt).slice(11,16)):'')};
+    const it=dayItems().find(x=>busOf(x)===b);
+    const last=(ops,trips)=>{ let best=null; (ops.stops||[]).forEach(r=>{ if(!trips.includes(r.trip)) return; [['arr','وصل'],['dep','غادر']].forEach(([f,l])=>{ if(r[f]){ const at=String(r.at||''); if(!best||String(r[f])>=best.t&&at>=best.at){ let st=r.station; if(!st&&it){ const tt=it.trips.find(x=>x.trip===r.trip); try{ st=tt?(legStops(tt)[+r.seq]||{}).st:''; }catch(_){} } best={t:r[f],l,st:st||'',trip:r.trip,at,seq:+r.seq}; } } }); }); return best; };
+    if(it){ const tr=it.trips.map(t=>t.trip), L=last(F.od,tr), lt=it.trips[it.trips.length-1];
+      if(L){ const done=L.trip===lt.trip&&L.l==='وصل'&&L.st&&lt.to&&String(L.st).slice(0,8)===String(lt.to).slice(0,8);
+        return done?{k:'done',c:'#16a34a',t:'✅ وصلت '+esc(L.st),s:'آخر رحلة '+esc(L.trip)+' · '+esc(L.t)}:{k:'run',c:'#2563eb',t:'🚌 في رحلة '+esc(L.trip),s:'آخر محطة: '+esc(L.st)+' · '+L.l+' '+esc(L.t)}; }
+      return {k:'wait',c:'#64748b',t:'🅿️ بانتظار رحلة '+esc(it.trips[0].trip),s:'من كراج '+esc(it.garage||'')+' · تطلع '+esc(it.disp.dt||it.disp.t0||'')}; }
+    const yd=Object.keys(F.by).find(d=>String((F.by[d]||[])[0]).replace(/\D/g,'')===b);
+    if(yd){ const du=DUTIES.find(x=>x.duty===yd), lt=du&&du.trips[du.trips.length-1]; return {k:'yest',c:'#7c3aed',t:'🌙 آخر مكان: '+esc(lt?lt.to:'—'),s:'أمس · واجب '+esc(yd)}; }
+    const u=F.f.usage[b]; if(u&&u.last) return {k:'idle',c:'#94a3b8',t:'🅿️ ما انعيّنت اليوم',s:'آخر تشغيل '+esc(u.last.split('-').reverse().slice(0,2).join('/'))+' · واجب '+esc(u.duty)};
+    return {k:'none',c:'#94a3b8',t:'⚪ ما اشتغلت آخر 30 يوم',s:''}; }
+  function flDraw(){ const m=$('supPage'), F=FL; if(!F) return; const S=F.f.status, U=F.f.usage, can=F.f.canEdit;
+    const GL=F.f.garages||[...new Set(GAR.map(x=>x[1]))], STS=F.f.states||Object.keys(FL_ST).filter(Boolean);
+    const tab=(k,l)=>`<button class="bchip${FL_TAB===k?' on':''}" data-flt="${k}" style="font-size:15px;padding:10px 16px">${l}</button>`;
+    let h=`<div class="rp" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h2 style="margin:0">🚍 إدارة الحافلات</h2><div class="bnote" style="margin:2px 0 0">${BUS_DATA.length} حافلة · بيانات يوم <b dir="ltr">${esc(F.date.split('-').reverse().join('/'))}</b></div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${tab('need','📊 الاحتياج اليومي')}${tab('where','📍 مواقع الحافلات')}${tab('list','📋 قائمة الحافلات')}<button class="bbtn sm" data-flr>🔄 تحديث</button><button class="bbtn sm" data-flx>← لوحة الترحيل</button></div></div></div>`;
+    const avail=b=>{ const st=(S[b]||{}).st||''; return st==='شغالة'||st==='احتياط'||st===''; };
+    if(FL_TAB==='need'){ const N=flNeed(F.date), cats=['VIP','STD','WCR'], gars=[...new Set(N.map(x=>x.gar||'—').concat(Object.values(S).map(x=>x.gar).filter(Boolean)))];
+      const need={}, have={}, out={}, asg={}; N.forEach(x=>{ const g=x.gar||'—'; need[g]=need[g]||{}; need[g][x.type]=(need[g][x.type]||0)+1; if(x.bus){ asg[g]=asg[g]||{}; const c=flCat(x.bus); asg[g][c]=(asg[g][c]||0)+1; } });
+      BUS_DATA.forEach(([b])=>{ const g=(S[b]||{}).gar||'غير محدد', c=flCat(b); if(avail(b)){ have[g]=have[g]||{}; have[g][c]=(have[g][c]||0)+1; } else { out[g]=out[g]||{}; out[g][c]=(out[g][c]||0)+1; } });
+      const T=(o,c)=>Object.values(o).reduce((a,x)=>a+(x[c]||0),0), tot=o=>cats.reduce((a,c)=>a+T(o,c),0), sum=(o,g)=>cats.reduce((a,c)=>a+((o[g]||{})[c]||0),0);
+      const setG=Object.values(S).some(x=>x.gar);
+      h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">📊 الاحتياج حسب الفئة</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">`+cats.map(c=>{ const n=T(need,c), a=BUS_DATA.filter(r=>flCat(r[0])===c&&avail(r[0])).length, all=BUS_DATA.filter(r=>flCat(r[0])===c).length, d=a-n;
+        return `<div style="border:2px solid ${FL_CAT[c][1]};border-radius:14px;padding:12px"><div style="font-weight:800;color:${FL_CAT[c][1]}">${FL_CAT[c][0]}</div><div style="display:flex;justify-content:space-between;margin-top:6px"><span>المطلوب اليوم</span><b style="font-size:20px">${n}</b></div><div style="display:flex;justify-content:space-between"><span>المتوفر</span><b>${a} <span class="bnote" style="margin:0">من ${all}</span></b></div><div style="margin-top:6px;font-weight:800;color:${d<0?'#dc2626':'#16a34a'}">${d<0?'🔴 ناقص '+(-d):'🟢 احتياط '+d}</div></div>`; }).join('')+
+        `<div style="border:2px solid #0f172a;border-radius:14px;padding:12px"><div style="font-weight:800">المجموع</div><div style="display:flex;justify-content:space-between;margin-top:6px"><span>المطلوب اليوم</span><b style="font-size:20px">${N.length}</b></div><div style="display:flex;justify-content:space-between"><span>المتوفر</span><b>${BUS_DATA.filter(r=>avail(r[0])).length} <span class="bnote" style="margin:0">من ${BUS_DATA.length}</span></b></div><div style="display:flex;justify-content:space-between"><span>متعيّنة اليوم</span><b>${N.filter(x=>x.bus).length}</b></div></div></div>
+        ${T(need,'WCR')>BUS_DATA.filter(r=>flCat(r[0])==='WCR'&&avail(r[0])).length?`<div class="bwarn" style="margin-top:10px">♿ الجدول يطلب ${T(need,'WCR')} رحلة Wheelchair والمتوفر ${BUS_DATA.filter(r=>flCat(r[0])==='WCR'&&avail(r[0])).length} — الفرق ينغطّى بحافلات Standard/VIP.</div>`:''}</div>`;
+      h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">🏢 حسب الكراج</h3>${setG?'':'<div class="bwarn" style="margin-bottom:8px">لسا ما انحدد كراج لكل حافلة — حدّده من «📋 قائمة الحافلات» عشان يطلع المتوفر لكل كراج.</div>'}<div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>الكراج</th>${cats.map(c=>`<th>${FL_CAT[c][0]}<br><span class="bnote" style="margin:0">مطلوب / متوفر</span></th>`).join('')}<th>المجموع<br><span class="bnote" style="margin:0">مطلوب / متوفر</span></th><th>متعيّنة اليوم</th><th>خارج الخدمة</th></tr></thead><tbody>`+
+        gars.concat(have['غير محدد']?['غير محدد']:[]).filter((g,i,a)=>a.indexOf(g)===i).map(g=>`<tr><td><b>${esc(g)}</b></td>${cats.map(c=>{ const n=(need[g]||{})[c]||0, a=(have[g]||{})[c]||0; return `<td class="n" style="color:${setG&&n>a?'#dc2626':''}">${n} / ${a}</td>`; }).join('')}<td class="n"><b style="color:${setG&&sum(need,g)>sum(have,g)?'#dc2626':''}">${sum(need,g)} / ${sum(have,g)}</b></td><td class="n">${sum(asg,g)}</td><td class="n">${sum(out,g)||'—'}</td></tr>`).join('')+
+        `<tr style="font-weight:800"><td>المجموع</td>${cats.map(c=>`<td class="n">${T(need,c)} / ${T(have,c)}</td>`).join('')}<td class="n">${tot(need)} / ${tot(have)}</td><td class="n">${tot(asg)}</td><td class="n">${tot(out)||'—'}</td></tr></tbody></table></div>
+        <div class="bnote" style="margin:6px 0 0">المطلوب = عدد الحافلات في جدول رحلات اليوم (الواجبات اللي بنفس رقم الحافلة = حافلة وحدة). المتوفر = الحافلات «شغالة / احتياط / بدون حالة». خطوط «الخميس والسبت فقط» تنحسب في أيامها بس.</div></div>`;
+      const D=Object.keys(F.f.days||{}).sort().slice(-14); if(D.length){ const mx=Math.max(...D.map(d=>F.f.days[d]));
+        h+=`<div class="rp"><h3 style="margin:0 0 8px">📅 الحافلات المتعيّنة يومياً (آخر 14 يوم)</h3><div style="display:flex;gap:6px;align-items:flex-end;height:140px">${D.map(d=>`<div style="flex:1;text-align:center;font-size:11px"><div style="font-weight:800">${F.f.days[d]}</div><div style="height:${Math.round(F.f.days[d]/mx*100)}px;background:#2c5cc5;border-radius:6px 6px 0 0"></div><div class="bnote" style="margin:2px 0 0" dir="ltr">${d.slice(8)}/${d.slice(5,7)}</div></div>`).join('')}</div></div>`; } }
+    else { const L=BUS_DATA.map(([b,pl,c])=>({b,pl,c,s:S[b]||{},u:U[b]||null,w:FL_TAB==='where'?flWhere(b):null})).filter(x=>(!FL_F.cat||x.c===FL_F.cat)&&(!FL_F.gar||(x.s.gar||'')===(FL_F.gar==='—'?'':FL_F.gar))&&(!FL_F.st||(x.s.st||'')===(FL_F.st==='—'?'':FL_F.st))&&(!FL_F.q||(x.b+' '+x.pl).indexOf(FL_F.q)>-1));
+      const sel=(k,opts,ph)=>`<select data-flf="${k}" style="font:inherit;padding:8px">${`<option value="">${ph}</option>`+opts.map(o=>`<option${FL_F[k]===o[0]?' selected':''} value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`;
+      h+=`<div class="rp" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${sel('cat',Object.keys(FL_CAT).map(k=>[k,FL_CAT[k][0]]),'كل الفئات')}${sel('gar',GL.map(g=>[g,g]).concat([['—','بدون كراج']]),'كل الكراجات')}${sel('st',STS.map(s=>[s,FL_ST[s][0]+' '+s]).concat([['—','⚪ بدون حالة']]),'كل الحالات')}
+        <input data-flf="q" value="${esc(FL_F.q)}" placeholder="🔍 رقم الحافلة أو اللوحة" inputmode="numeric" style="font:inherit;padding:8px;width:180px"><span class="bnote" style="margin:0">${L.length} حافلة</span></div>`;
+      if(FL_TAB==='where'){ const ord={broken:0,run:1,wait:2,done:3,yest:4,idle:5,none:6}; L.sort((a,b)=>ord[a.w.k]-ord[b.w.k]||a.b.localeCompare(b.b));
+        const cnt={}; L.forEach(x=>cnt[x.w.k]=(cnt[x.w.k]||0)+1);
+        h+=`<div class="rp" style="margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap;font-weight:700">${[['broken','🔴 متعطلة'],['run','🚌 في رحلة'],['wait','🅿️ بانتظار رحلة'],['done','✅ وصلت'],['yest','🌙 آخر مكان أمس'],['idle','🅿️ ما انعيّنت اليوم'],['none','⚪ ما اشتغلت 30 يوم']].map(([k,l])=>`<span>${l}: ${cnt[k]||0}</span>`).join('')}</div>`;
+        h+=`<div class="rp" style="overflow-x:auto"><table class="ops-t"><thead><tr><th>الحافلة</th><th>الفئة</th><th>الكراج</th><th>الحالة</th><th>وين الحين</th></tr></thead><tbody>`+L.map(x=>{ const st=FL_ST[x.s.st||'']; return `<tr><td><b>${esc(x.b)}</b><div class="bnote" style="margin:0">${esc(x.pl)}</div></td><td style="color:${FL_CAT[x.c][1]};font-weight:700">${FL_CAT[x.c][0]}</td><td>${esc(x.s.gar||'—')}</td><td style="color:${st[1]};font-weight:700">${st[0]} ${esc(x.s.st||'بدون حالة')}</td><td><b style="color:${x.w.c}">${x.w.t}</b><div class="bnote" style="margin:0">${x.w.s}</div></td></tr>`; }).join('')+`</tbody></table></div>`; }
+      else { L.sort((a,b)=>a.b.localeCompare(b.b));
+        h+=`<div class="rp" style="overflow-x:auto">${can?'<div class="bnote" style="margin:0 0 8px">غيّر الكراج أو الحالة أو الملاحظة وينحفظ على طول.</div>':''}<table class="ops-t"><thead><tr><th>الحافلة</th><th>اللوحة</th><th>الفئة</th><th>الكراج</th><th>الحالة</th><th>ملاحظة</th><th>أيام التشغيل (30 يوم)</th><th>آخر تشغيل</th><th>آخر تعديل</th></tr></thead><tbody>`+L.map(x=>{ const d=can?'':' disabled', sg=x.u&&x.u.duty?garOf((DUTIES.find(t=>t.duty===x.u.duty)||{disp:{}}).disp.disp||''):'';
+          return `<tr data-flb="${esc(x.b)}"><td><b>${esc(x.b)}</b></td><td dir="ltr">${esc(x.pl)}</td><td style="color:${FL_CAT[x.c][1]};font-weight:700">${FL_CAT[x.c][0]}</td>
+            <td><select data-flk="gar" style="font:inherit;padding:6px"${d}><option value="">${sg&&!x.s.gar?'— (اقتراح: '+esc(sg)+')':'—'}</option>${GL.map(g=>`<option${x.s.gar===g?' selected':''}>${esc(g)}</option>`).join('')}</select></td>
+            <td><select data-flk="st" style="font:inherit;padding:6px;color:${FL_ST[x.s.st||''][1]};font-weight:700"${d}><option value="">⚪ بدون حالة</option>${STS.map(s=>`<option value="${esc(s)}"${x.s.st===s?' selected':''}>${FL_ST[s][0]} ${esc(s)}</option>`).join('')}</select></td>
+            <td><input data-flk="note" value="${esc(x.s.note||'')}" maxlength="200" placeholder="مثلاً: في ورشة الوكالة" style="font:inherit;padding:6px;min-width:160px"${d}></td>
+            <td class="n">${x.u?x.u.n:'<b style="color:#dc2626">0</b>'}</td><td>${x.u&&x.u.last?esc(x.u.last.split('-').reverse().slice(0,2).join('/')):'—'}</td><td class="bnote" style="margin:0">${x.s.by?esc(x.s.by)+'<br>'+esc(String(x.s.at||'').slice(5,16)):''}</td></tr>`; }).join('')+`</tbody></table></div>`; } }
+    m.innerHTML=h; }
+  // الأحداث
+  $('supPage').addEventListener('click',e=>{ if(PG!=='fleet') return; const t=e.target.closest('[data-flt]'); if(t){ FL_TAB=t.dataset.flt; return flDraw(); }
+    if(e.target.closest('[data-flr]')){ FL=null; return fleetPage(); } if(e.target.closest('[data-flx]')){ history.replaceState(null,'',location.pathname+location.search); repHash(); } });
+  $('supPage').addEventListener('input',e=>{ if(PG!=='fleet') return; const f=e.target.closest('[data-flf="q"]'); if(f){ FL_F.q=f.value.trim(); clearTimeout(f._t); f._t=setTimeout(()=>{ flDraw(); const n=$('supPage').querySelector('[data-flf="q"]'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },350); } });
+  $('supPage').addEventListener('change',async e=>{ if(PG!=='fleet') return; const f=e.target.closest('[data-flf]'); if(f&&f.dataset.flf!=='q'){ FL_F[f.dataset.flf]=f.value; return flDraw(); }
+    const k=e.target.closest('[data-flk]'); if(!k) return; const tr=k.closest('[data-flb]'), b=tr.dataset.flb, g=v=>tr.querySelector('[data-flk="'+v+'"]').value;
+    const rec={bus:b,gar:g('gar'),st:g('st'),note:g('note').trim()}; tr.style.opacity='.55';
+    try{ const j=await auth.call('fleetSave',{rec}); if(!j||!j.ok) throw new Error((j&&j.error)||''); FL.f.status[b]={gar:rec.gar,st:rec.st,note:rec.note,by:j.by,at:j.at}; tr.style.opacity=''; tr.style.outline='2px solid #16a34a'; setTimeout(()=>{ tr.style.outline=''; },900);
+      const s=tr.querySelector('[data-flk="st"]'); s.style.color=FL_ST[rec.st||''][1]; }
+    catch(err){ tr.style.opacity=''; alert('ما انحفظ: '+(err.message==='FORBIDDEN'?'ما عندك صلاحية تعديل الحافلات':err.message||'تأكد من النت')); } });
+
+  function repHash(){ const h=location.hash==='#log'?'log':location.hash==='#sup'?'sup':location.hash==='#supf'?'supf':location.hash==='#support'?'support':location.hash==='#fleet'?'fleet':'', w=$('bWrap');
     if(h==='support') SUP_RET=1; else if(h==='log'||(!h&&PG!=='supf'&&PG!=='sup')) SUP_RET=0;
     progHead(h==='support'||(SUP_RET&&(h==='sup'||h==='supf')));
     if(h===PG&&(!h||w.classList.contains('rep'))) return;
     if(PG==='supf'&&h!=='supf') try{ localStorage.removeItem('nwSupForm'); }catch(_){}   // رجوع من البلاغ (زر الرجوع) = إلغاء المسودة
     PG=h; w.classList.remove('rep'); $('supPage').innerHTML=''; SUP_AFTER=null;
-    if(h==='log') supReport(); else if(h==='support') supReport(true); else if(h==='sup') supPicker(); else if(h==='supf') supfRestore(); }
-  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup|supf|support)$/.test(location.hash)) repHash(); });
+    if(h==='log') supReport(); else if(h==='support') supReport(true); else if(h==='sup') supPicker(); else if(h==='supf') supfRestore(); else if(h==='fleet') fleetPage(); }
+  window.addEventListener('hashchange',()=>{ if(REP_DONE||!/^#(log|sup|supf|support|fleet)$/.test(location.hash)) repHash(); });
   // حافلة إسناد من أعلى اللوحة: أي موظف يختار أي واجب في اليوم (حتى لو من كراج ثاني)
   $('bSupNew').onclick=()=>{ if(!SUP_OK) return openSupport(''); if(location.hash==='#sup') supPicker(); else location.hash='#sup'; };
   // واجبات يوم ثاني (لليوم اللي قبل تاريخ اللوحة) بدون ما نغيّر اللوحة: نجيب الروستر والحافلات ثم نحسبها ونرجّع الحالة
