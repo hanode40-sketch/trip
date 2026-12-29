@@ -2782,8 +2782,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <label class="bnote" style="display:block;margin:10px 0 0">🧭 عداد الكيلومتر<input id="cgKm" type="text" inputmode="numeric" maxlength="9" dir="ltr" value="${esc(X.km||'')}" placeholder="مثلاً 245310" style="width:100%;font:inherit;padding:8px;box-sizing:border-box"></label>
       <div class="bnote" style="margin:10px 0 4px">📷 تبي تضيف صور للبلاغ؟</div>
       <div class="ops-yn" id="cgPh" data-v="no"><button class="bchip on" data-v="no">لا</button><button class="bchip" data-v="yes">نعم — أضيف صور</button></div>
-      <div id="cgPhBox" style="display:none;margin-top:6px"><input type="file" id="cgF" accept="image/*" multiple style="width:100%;font:inherit">
-        <div id="cgTh" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div><div class="bnote" id="cgPhN" style="margin:2px 0 0">لحد 5 صور</div></div>
+      <div id="cgPhBox" style="display:none;margin-top:6px">
+        <div id="cgDrop" tabindex="0" style="border:2px dashed #2c5cc5;border-radius:12px;padding:14px;text-align:center;cursor:pointer;line-height:1.7">
+          <div style="font-weight:800">📋 الصق الصورة هنا <span dir="ltr" style="font-size:12px;opacity:.8">(Ctrl+V)</span></div>
+          <div class="bnote" style="margin:0">انسخ الصورة من الواتساب أو أي مكان والصقها · أو اسحبها هنا · أو <u>اضغط واختر من الجهاز</u></div></div>
+        <input type="file" id="cgF" accept="image/*" multiple style="display:none">
+        <div id="cgTh" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div><div class="bnote" id="cgPhN" style="margin:2px 0 0">لحد 5 صور</div></div>
       <div class="bnote" style="margin:10px 0 4px">📋 المطلوب من الكراج:</div>
       <div class="ops-yn" id="cgSup" data-v="${dv}" style="flex-wrap:wrap">${NEEDS.map(([k,l])=>`<button class="bchip${k===dv?' on':''}" data-v="${k}">${l}</button>`).join('')}</div>`; }
   function cgCheck(m){ if(!m.querySelector('#cgG').dataset.v) throw new Error('اختر الكراج'); if(m.querySelector('#cgPh').dataset.v==='yes'&&!(m._ph||[]).length) throw new Error('اختر الصور، أو اختر «لا» بدون صور'); }
@@ -2840,10 +2844,22 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const shrink=f=>new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,1280/Math.max(im.width,im.height)), cv=document.createElement('canvas');
         cv.width=Math.round(im.width*k); cv.height=Math.round(im.height*k); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); URL.revokeObjectURL(im.src);
         cv.toBlob(b=>{ const r=new FileReader(); r.onload=()=>ok({blob:b,data:r.result}); r.readAsDataURL(b); },'image/jpeg',.75); }; im.onerror=no; im.src=URL.createObjectURL(f); });
-      M.querySelector('#cgF').addEventListener('change',async e=>{ const F=[...e.target.files].slice(0,5); M.querySelector('#cgPhN').textContent='⏳ تجهيز الصور...';
-        M._ph=(await Promise.all(F.map(f=>shrink(f).catch(()=>null)))).filter(Boolean);
-        M.querySelector('#cgTh').innerHTML=M._ph.map(x=>`<img src="${x.data}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">`).join('');
-        M.querySelector('#cgPhN').textContent=M._ph.length?('✓ '+M._ph.length+' صورة جاهزة'+(e.target.files.length>5?' (أول 5 بس)':'')):'ما انقرت الصور — جرّب صور ثانية'; }); }
+      // الصور: لصق (Ctrl+V) أو سحب أو اختيار — تنضاف لبعض لحد 5، وكل صورة لها ✕ تشيلها
+      M._ph=M._ph||[]; const ph=M.querySelector('#cgPh'), drop=M.querySelector('#cgDrop'), fin=M.querySelector('#cgF');
+      const draw=()=>{ M.querySelector('#cgTh').innerHTML=M._ph.map((x,i)=>`<span style="position:relative;display:inline-block"><img src="${x.data}" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1"><button type="button" data-phx="${i}" title="شيل الصورة" style="position:absolute;top:-6px;inset-inline-start:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#dc2626;color:#fff;font-weight:900;cursor:pointer;line-height:1">✕</button></span>`).join('');
+        M.querySelector('#cgPhN').textContent=M._ph.length?('✓ '+M._ph.length+' من 5 صور جاهزة'):'لحد 5 صور'; };
+      const add=async files=>{ const F=[...files].filter(f=>/^image\//.test(f.type)); if(!F.length) return;
+        if(ph.dataset.v!=='yes'){ ph.dataset.v='yes'; ph.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==='yes')); box.style.display=''; }
+        const room=5-M._ph.length; if(room<=0) return alert('الحد 5 صور'); M.querySelector('#cgPhN').textContent='⏳ تجهيز الصور...';
+        const R=(await Promise.all(F.slice(0,room).map(f=>shrink(f).catch(()=>null)))).filter(Boolean); M._ph.push(...R); draw(); if(F.length>room) alert('انضافت '+R.length+' بس — الحد 5 صور'); };
+      drop.addEventListener('click',()=>fin.click()); fin.addEventListener('change',e=>{ add(e.target.files); fin.value=''; });
+      drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.style.background='rgba(44,92,197,.12)'; }); drop.addEventListener('dragleave',()=>{ drop.style.background=''; });
+      drop.addEventListener('drop',e=>{ e.preventDefault(); drop.style.background=''; add(e.dataTransfer.files); });
+      M.querySelector('#cgTh').addEventListener('click',e=>{ const x=e.target.closest('[data-phx]'); if(x){ M._ph.splice(+x.dataset.phx,1); draw(); } });
+      // اللصق يشتغل في أي مكان في النافذة (إلا وأنت تكتب في خانة نص)
+      const onPaste=e=>{ if(!document.body.contains(M)) return document.removeEventListener('paste',onPaste); const it=[...((e.clipboardData||{}).items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)); if(!it.length) return;
+        e.preventDefault(); add(it.map(i=>i.getAsFile()).filter(Boolean)); };
+      document.addEventListener('paste',onPaste); }
   }
   $('bList').addEventListener('click',e=>{ const g=e.target.closest('[data-capgar]'); if(g) capGarage(g.dataset.capgar); });
   $('bList').addEventListener('click',async e=>{ const b=e.target.closest('[data-sptk]'); if(!b) return; const sp=[...(SUP_OPEN||[]),...(SUPS||[])].find(s=>s.id===b.dataset.sid); if(!sp) return; const k=b.dataset.sptk; let patch;
