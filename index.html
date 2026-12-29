@@ -2848,12 +2848,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const capTrips=new Set((OPS.capt||[]).filter(c=>c.kind==='issue'&&!OPS.issues.some(i=>i.id===capId(c)&&i.status==='تم الحل')).map(c=>c.trip));
     const isCap=x=>x.y?!!x.cap:capTrips.has(x.t.trip), nOI=x=>x.y?(x.oi||0):openI(x.t);
     /* 📲 حالة كل كابتن مع رابطه: فتح الرابط (سطر «open» من الخادم) · سجّل كم محطة في هالرحلة — تشتغل بعد ما يبدأ الخادم يسجّل الفتح (OPEN_LIVE) */
+    // كم باقي على مغادرة الرحلة بالدقايق (سالب = فات) — بالأيام الحقيقية: رحلة بعد منتصف الليل في واجب اليوم = بكرة · رحلة أمس = أمس
+    const leftMin=x=>{ const t0=mins(x.t.t0); if(t0==null) return null; if(!today) return null; return t0+((x.y?-1:0)+(legNext(x.it,x.t)?1:0))*1440-nm; };
     const OPEN_LIVE=(OPS.capt||[]).some(c=>c.kind==='open')||((Y.ops&&Y.ops.capt)||[]).some(c=>c.kind==='open');
     const capOf=x=>x.y&&Y.ops?Y.ops.capt||[]:OPS.capt||[];
     const drvSt=(x,iq)=>{ const C=capOf(x), taps=new Set(C.filter(c=>c.iq===iq&&c.trip===x.t.trip&&(c.kind==='arr'||c.kind==='dep')).map(c=>c.seq)).size;
       const op=C.filter(c=>c.iq===iq&&c.kind==='open'&&(c.duty===x.it.duty||c.trip===x.t.trip))[0], any=C.some(c=>c.iq===iq&&(c.kind==='arr'||c.kind==='dep'||c.kind==='map'));
       const mate=x.it.drivers.some(o=>o!==iq&&C.some(c=>c.iq===o&&c.trip===x.t.trip&&(c.kind==='arr'||c.kind==='dep')));
-      const started=x.s.k!=='wait', N=x.s.S.length, t0=mins(x.t.t0), left=t0!=null?(((t0-nm)%1440)+1440+720)%1440-720:null;
+      const started=x.s.k!=='wait', N=x.s.S.length, t0=mins(x.t.t0), left=leftMin(x);
       if(taps) return {k:'g',t:'🟢 سجّل '+taps+'/'+N};
       if(mate) return {k:'n',t:'⚪ ما سجّل (مو دوره غالباً)'};
       if(op||any) return started?{k:'o',t:'🟠 فتح الرابط وما سجّل'}:{k:'g',t:'🟢 فتح الرابط'+(op?' '+op.at:'')};
@@ -2862,7 +2864,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(!started&&left!=null&&left>15) return {k:'n',t:sent?'⚪ لسا ما فتح الرابط':'⚪ لسا ما انرسل له الرابط'};
       return {k:'r',t:sent?'🔴 ما فتح الرابط':'🔴 ما انرسل له الرابط',sent}; };
     // قبل المغادرة بـ 15 د (أو تأخرت) وولا كابتن فتح الرابط = تدخل فوري
-    const noOpen=x=>{ if(!OPEN_LIVE||x.y||!today||x.s.k!=='wait'&&!(x.s.k==='late'&&!started(x))) return false; const t0=mins(x.t.t0); if(t0==null) return false; const left=(((t0-nm)%1440)+1440+720)%1440-720;
+    const noOpen=x=>{ if(!OPEN_LIVE||x.y||!today||x.s.k!=='wait'&&!(x.s.k==='late'&&!started(x))) return false; const left=leftMin(x); if(left==null) return false;
       return left<=15&&left>=-120&&x.it.drivers.length>0&&x.it.drivers.every(iq=>{ const d=drvSt(x,iq); return d&&d.k==='r'; }); };
     // رحلات أمس (بس لما تكون على «اليوم»)
     const YX=[]; if(today){ const YL=yLegs(); if(YL.length){ const sv=ctxIn(); try{ YL.forEach(y=>{ const st=legState(y.it,y.t); if(st.k!=='done'&&(y.k==='late'||st.k!=='late')){ st.k=y.k; st.lbl=y.lbl; } YX.push({it:y.it,t:y.t,s:st,y:1,cap:y.cap,oi:y.open}); }); } finally{ ctxOut(sv); } } }
@@ -2877,7 +2879,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const urg=ALL.filter(isUrg), urgS=new Set(urg), rev=ALL.filter(x=>!urgS.has(x)&&isRev(x)), revS=new Set(rev);
     const need=urg.concat(rev), needS=new Set(need), capL=ALL.filter(x=>isCap(x)||nOI(x)>0);
     const run=ALL.filter(x=>x.s.k==='run'&&!needS.has(x));
-    const soon=x=>{ const t0=mins(x.t.t0); return t0!=null&&t0-nm<=60&&t0-nm>=-10; };
+    const soon=x=>{ const l=leftMin(x); return l!=null&&l<=60&&l>=-10; };
     const upc=ALL.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(x.y||!today||OPS_OPEN.has(x.t.trip)||(!x.s.next&&soon(x))));
     const done=ALL.filter(x=>x.s.k==='done'&&!needS.has(x));
     urg.sort((a,b)=>(isCap(b)?1:0)-(isCap(a)?1:0)||(b.y?1:0)-(a.y?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
@@ -2909,7 +2911,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       let dly=0; if(lastR){ const act=mins(lastR.dep||lastR.arr), sch=lastR.dep?dt(li):at(li); if(act!=null&&sch!=null) dly=dm(act,sch); }
       if(doneAll){ col='g'; short='اكتملت'+(lastR&&lastR.arr?' '+lastR.arr:''); line='✅ اكتملت الرحلة'+(lastR&&lastR.arr?' · وصل <b dir="ltr">'+esc(lastR.arr)+'</b>':''); pos=1;
         last=`<span style="color:${C.g}">🟢</span> ${esc(S[n-1].st)}`; }
-      else if(li<0){ const t0=dt(0), late=t0!=null?dm(now,t0):0; col=late>20?'r':late>5?'y':'m';
+      else if(li<0){ const t0=dt(0), lf=leftMin(x), late=lf!=null?-lf:t0!=null?dm(now,t0):0; col=late>20?'r':late>5?'y':'m';
         short=late>0?'تأخر عن المغادرة '+late+' د':'لم يبدأ'; line=late>0?`لم يبدأ · تأخر عن المغادرة ${late} د`:`لم يبدأ · المغادرة <b dir="ltr">${esc(S[0].dep||x.t.t0)}</b>`; pos=0;
         next=`<span style="color:${C.b}">🔵</span> ${esc(S[0].st)} · المغادرة <b dir="ltr">${esc(S[0].dep||x.t.t0)}</b>`; }
       else { const atStop=lastR.arr&&!lastR.dep&&!lastR.skip, ni=li+1, nAt=at(ni);
