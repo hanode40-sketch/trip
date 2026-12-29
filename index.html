@@ -5129,7 +5129,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       <div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${top+H+72}" style="width:100%;max-width:${Math.round(W*1.35)}px;min-width:${Math.min(W,560)}px;height:auto;display:block;margin:0 auto;direction:ltr">${g}${bars}${rows}</svg></div>
       <div class="bnote" style="margin:6px 0 0">العمود = عدد الحافلات (بدون تكرار) اللي انعيّنت ذاك اليوم · الخط البرتقالي = المطلوب حسب جدول ذاك اليوم · الرقم تحت = الفرق (أكثر من المطلوب غالباً تبديل حافلة في نص اليوم)${P.some(x=>x.cur)?' · اليوم لسا قيد التعيين وما يدخل في المتوسط':''}.</div></div>`; }
   // 📈 تحليل فترة: كم شغّلنا يومياً، كل كراج (احتياج / تشغيل / إحلال Wheelchair / أعطال)، تنقّل الحافلات بين الخطوط
-  async function flAnalyze(){ const A=FL_AN; if(A.busy) return; const to=A.to||FL.date, from=A.from||iso(new Date(new Date(to+'T12:00:00').getTime()-6*864e5));
+  async function flAnalyze(){ const A=FL_AN; if(A.busy) return; const to=A.to||(flNeed(FL.date).filter(x=>x.bus).length>=flNeed(FL.date).length*0.9?FL.date:FL.y), from=A.from||iso(new Date(new Date(to+'T12:00:00').getTime()-6*864e5));
     const D=[]; for(let t=new Date(from+'T12:00:00');iso(t)<=to&&D.length<31;t=new Date(t.getTime()+864e5)) D.push(iso(t));
     if(!D.length){ A.err='الفترة غلط'; return flDraw(); }
     A.busy=1; A.err=''; A.from=from; A.to=to; flDraw();
