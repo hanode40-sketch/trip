@@ -5142,8 +5142,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
         const B=(RD[i]&&RD[i].buses)||{}, used={}, sub={}, all=new Set();
         Object.entries(B).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(!b) return; const it=DM[du]; const k=flGroup(du), o=grp[k]||{}; const g=o.gar||(it&&it.garage)||'غير محدد';
           all.add(b); (used[g]=used[g]||new Set()).add(b); if(o.type==='WCR'&&flCatG(b)!=='WCR') (sub[g]=sub[g]||new Set()).add(k); (hist[b]=hist[b]||new Set()).add(String(du).split('-')[0]); });
+        const gb={}, bd={}; Object.entries(B).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(!b) return; const k=flGroup(du); if(grp[k]&&grp[k].du.includes(du)){ (gb[k]=gb[k]||{}); (gb[k][b]=gb[k][b]||[]).push(du); } (bd[b]=bd[b]||[]).push(du); });
+        const splits=Object.entries(gb).filter(([k,o])=>Object.keys(o).length>1).map(([k,o])=>({k,parts:Object.entries(o).map(([b,l])=>[b,l])}));
+        const shared=Object.entries(bd).filter(([b,l])=>new Set(l.map(flGroup)).size>1).map(([b,l])=>({b,l}));
         const miss={}; Object.entries(grp).forEach(([k,o])=>{ if(!o.du.some(du=>B[du]&&String(B[du][0]||'').replace(/\D/g,''))){ const g=o.gar||'غير محدد'; (miss[g]=miss[g]||[]).push(o.du[0]); } });
-        const nT=Object.values(need).reduce((a,x)=>a+x,0); days.push({d,need:nT,used:all.size,has:!!(RD[i]&&RD[i].ok),miss:Object.values(miss).reduce((a,x)=>a+x.length,0)});
+        const nT=Object.values(need).reduce((a,x)=>a+x,0); days.push({d,need:nT,used:all.size,has:!!(RD[i]&&RD[i].ok),miss:Object.values(miss).reduce((a,x)=>a+x.length,0),missL:Object.values(miss).flat(),splits,shared,sp:splits.reduce((a,x)=>a+x.parts.length-1,0),sh:shared.reduce((a,x)=>a+new Set(x.l.map(flGroup)).size-1,0)});
         Object.keys({...need,...used}).forEach(g=>{ g0(g); G[g].need[i]=need[g]||0; G[g].used[i]=used[g]?used[g].size:0; G[g].sub[i]=sub[g]?sub[g].size:0; G[g].wNeed[i]=wN[g]||0; G[g].miss[i]=miss[g]||[]; }); });
       const items=(sp&&sp.items)||[]; items.forEach(x=>{ g0(x.garage||'غير محدد').brk.push(x); });
       const multi=Object.entries(hist).filter(([b,s])=>s.size>1);
@@ -5176,6 +5179,20 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const rep={}; R.items.forEach(x=>{ if(x.brokenBus) rep[x.brokenBus]=(rep[x.brokenBus]||0)+1; }); const rp=Object.entries(rep).filter(([b,c])=>c>1); if(rp.length) N.push(`🔁 حافلات تكرر عطلها: ${rp.map(([b,c])=>b+' ('+c+' مرات)').join('، ')}.`);
     if(R.busN) N.push(`🔀 ${R.multi} من ${R.busN} حافلة اشتغلت على أكثر من خط خلال الفترة — الحافلات تتنقل بين الكراجات مع الخطوط الطويلة، فالكراج الثابت ما يعكس مكانها الفعلي.`);
     h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">💡 أهم الملاحظات</h3><div style="display:flex;flex-direction:column;gap:6px;font-size:14px">${N.map(x=>`<div>${x}</div>`).join('')||'<div class="bnote">ما فيه ملاحظات.</div>'}</div></div>`;
+    // 🔍 أسباب الفرق
+    { const dd2=R.days.filter(x=>x.has), lines={}; dd2.forEach(x=>{ x.splits.forEach(z=>{ const l=z.k.split('#')[0]; lines[l]=(lines[l]||0)+1; }); });
+      const topL=Object.entries(lines).sort((a,b)=>b[1]-a[1]).slice(0,6);
+      const sgn=v=>v>0?`<b dir="ltr" style="color:#2563eb">+${v}</b>`:v<0?`<b dir="ltr" style="color:#dc2626">−${-v}</b>`:'<b style="opacity:.6">0</b>';
+      h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 4px">🔍 أسباب الفرق بين المطلوب والفعلي</h3>
+        <div class="bnote" style="margin:0 0 10px;line-height:1.9"><b>اللي اشتغل = المطلوب − واجبات بدون حافلة + واجبات انقسمت على حافلتين − حافلات كمّلت على واجب ثاني</b><br>
+          <b>بدون حافلة</b> = واجب في الجدول ما انسجل له رقم حافلة (ما طلع أو ما انسجل) · <b>انقسم على حافلتين</b> = جزئين من نفس الواجب (مثل -1 و -2) طلعت كل وحدة بحافلة (+1) · <b>كمّلت على واجب ثاني</b> = حافلة وحدة غطّت واجبين من خطوط/أرقام مختلفة (−1).</div>
+        <div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>اليوم</th><th>المطلوب</th><th>اشتغل</th><th>الفرق</th><th>بدون حافلة (−)</th><th>انقسم على حافلتين (+)</th><th>كمّلت على واجب ثاني (−)</th><th></th></tr></thead><tbody>`+
+        R.days.map((x,i)=>!x.has?'':`<tr><td><b>${dn(x.d)}</b></td><td class="n">${x.need}</td><td class="n"><b>${x.used}</b></td><td class="n" style="font-size:15px">${sgn(x.used-x.need)}</td><td class="n">${x.miss?`<b style="color:#dc2626">${x.miss}</b>`:'0'}</td><td class="n">${x.sp}</td><td class="n">${x.sh}</td><td><button class="ghost" data-fanr="${i}" style="font-size:12px">التفاصيل</button></td></tr>
+          <tr data-fanrr="${i}" style="display:none"><td colspan="8" style="font-size:12px;line-height:1.9">
+            ${x.missL.length?`<div><b style="color:#dc2626">بدون حافلة:</b> <span dir="ltr">${esc(x.missL.join(' · '))}</span></div>`:''}
+            ${x.splits.length?`<div><b style="color:#2563eb">انقسم على حافلتين:</b> <span dir="ltr">${x.splits.map(z=>esc(z.parts.map(([b,l])=>l.join('/')+' = '+b).join(' | '))).join(' &nbsp;·&nbsp; ')}</span></div>`:''}
+            ${x.shared.length?`<div><b style="color:#7c3aed">كمّلت على واجب ثاني:</b> <span dir="ltr">${x.shared.map(z=>esc(z.b+': '+z.l.join(' + '))).join(' &nbsp;·&nbsp; ')}</span></div>`:''}</td></tr>`).join('')+`</tbody></table></div>
+        ${topL.length?`<div class="bnote" style="margin:8px 0 0">أكثر الخطوط اللي تنقسم فيها الواجبات على حافلتين: ${topL.map(([l,c])=>`<b dir="ltr">${esc(l)}</b> (${c})`).join(' · ')}</div>`:''}</div>`; }
     // الأعطال
     if(R.items.length) h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">🔧 الأعطال خلال الفترة</h3><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>التاريخ</th><th>الكراج</th><th>الحافلة</th><th>العطل</th><th>الواجب</th><th>حافلة الإسناد</th></tr></thead><tbody>${R.items.slice().sort((a,b)=>String(a.date).localeCompare(b.date)).map(x=>`<tr><td dir="ltr">${esc(String(x.date).slice(8)+'/'+String(x.date).slice(5,7))}</td><td>${esc(x.garage||'—')}</td><td><b>${esc(x.brokenBus||'—')}</b></td><td>${esc([x.reason,x.reasonNote].filter(Boolean).join(' — '))}</td><td dir="ltr">${esc(x.duty||'')}</td><td>${esc(x.supBus||'—')}</td></tr>`).join('')}</tbody></table></div></div>`;
     if(R.top.length) h+=`<div class="rp"><h3 style="margin:0 0 8px">🔀 أكثر الحافلات تنقلاً بين الخطوط</h3><div style="display:flex;flex-direction:column;gap:4px;font-size:13px">${R.top.map(([b,L])=>`<div><b>${esc(b)}</b> · ${L.length} خطوط: <span dir="ltr">${esc(L.join(' · '))}</span></div>`).join('')}</div></div>`;
@@ -5298,7 +5315,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     m.innerHTML=h; }
   // الأحداث
   $('supPage').addEventListener('click',e=>{ if(PG!=='fleet') return; const t=e.target.closest('[data-flt]'); if(t){ FL_TAB=t.dataset.flt; return flDraw(); }
-    if(e.target.closest('[data-flr]')){ return fleetPage(); } const fm=e.target.closest('[data-flnm]'); if(fm){ FL_NM=fm.dataset.flnm; return flDraw(); } const fn=e.target.closest('[data-fln]'); if(fn){ const r=$('supPage').querySelector('[data-flnr="'+fn.dataset.fln+'"]'); if(r) r.style.display=r.style.display==='none'?'':'none'; return; } if(e.target.closest('[data-fang]')){ FL_AN.res=null; return flAnalyze(); } if(e.target.closest('[data-flclr]')){ Object.keys(FL_F).forEach(k=>{ if(k!=='_t') FL_F[k]=''; }); return flDraw(); }
+    if(e.target.closest('[data-flr]')){ return fleetPage(); } const fr2=e.target.closest('[data-fanr]'); if(fr2){ const r=$('supPage').querySelector('[data-fanrr="'+fr2.dataset.fanr+'"]'); if(r) r.style.display=r.style.display==='none'?'':'none'; return; } const fm=e.target.closest('[data-flnm]'); if(fm){ FL_NM=fm.dataset.flnm; return flDraw(); } const fn=e.target.closest('[data-fln]'); if(fn){ const r=$('supPage').querySelector('[data-flnr="'+fn.dataset.fln+'"]'); if(r) r.style.display=r.style.display==='none'?'':'none'; return; } if(e.target.closest('[data-fang]')){ FL_AN.res=null; return flAnalyze(); } if(e.target.closest('[data-flclr]')){ Object.keys(FL_F).forEach(k=>{ if(k!=='_t') FL_F[k]=''; }); return flDraw(); }
     if(e.target.closest('[data-flap]')){ const S=FL.f.status, U=FL.f.usage||{};
       const list=BUS_DATA.map(([b])=>b).filter(b=>!(S[b]||{}).gar&&flSug(U[b])).map(b=>({bus:b,gar:flSug(U[b]),st:(S[b]||{}).st||'',note:(S[b]||{}).note||''}));
       if(!list.length) return; const cnt={}; list.forEach(x=>cnt[x.gar]=(cnt[x.gar]||0)+1);
