@@ -1922,7 +1922,7 @@ function captInit(groups,D){
   .fk-lg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--nw-muted,#64748b)}.fk-lg i,.fk-lg .fk-mk2{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}.fk-lg .fk-mk2{width:3px;background:currentColor}
   .fk-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fk-g div{background:color-mix(in srgb,var(--c) 7%,transparent);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column}.fk-g span{font-size:11px;color:var(--nw-muted,#64748b)}.fk-g b{font-size:18px}
   .fk-oc{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:700}.fk-note{font-size:12px;font-weight:700;padding:6px 8px;border-radius:8px;background:#dc262614;color:#dc2626}
-  .bsug{flex-basis:100%;margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#2563eb 10%,transparent);border:1px dashed #2563eb;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bsug.none{background:color-mix(in srgb,#ea580c 8%,transparent);border-color:#ea580c}.bsug.s{opacity:.7}
+  .bsugx{flex-basis:100%;margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#2563eb 10%,transparent);border:1px dashed #2563eb;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:static}.bsugx.none{background:color-mix(in srgb,#ea580c 8%,transparent);border-color:#ea580c}.bsugx.s{opacity:.7}
   .fl-ex{display:grid;gap:4px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#2563eb 7%,transparent);font-size:13.5px;line-height:1.7}.fl-ex b{color:#2563eb;margin-inline-end:4px}
   .fl-nt{font-size:14.5px}.fl-nt th{font-size:13px;font-weight:800;padding:10px 8px;text-align:center}.fl-nt th:first-child,.fl-nt td:first-child{text-align:start}.fl-nt td{padding:11px 8px;vertical-align:middle;text-align:center}
   .fl-nt td.n,.fl-nt td.n b{font-size:17px;font-weight:800}.fl-nt td:first-child b{font-size:15.5px}.fl-nt tbody tr:not([data-flnr]):hover{background:color-mix(in srgb,#2563eb 6%,transparent)}
@@ -3601,10 +3601,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       else R[it.duty]={b:'',city}; });
     BSUG.memo=R; return R; }
   function hmS(m){ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
-  function sugHtml(it){ if((it.garage||'')===SUG_SKIP||it.extra) return ''; if(BSUG.st!==2) return BSUG.st===1?'<div class="bsug s">💡 جاري تجهيز الحافلة المقترحة…</div>':''; const x=sugAll()[it.duty]; if(!x) return '';
-    if(!x.b) return `<div class="bsug none">⚠️ ما فيه حافلة جاهزة في <b>${esc(x.city||'المدينة')}</b> وصلت قبل الخروج بـ 4 ساعات</div>`;
+  function sugHtml(it){ if((it.garage||'')===SUG_SKIP||it.extra) return ''; if(BSUG.st!==2) return BSUG.st===1?'<div class="bsugx s">💡 جاري تجهيز الحافلة المقترحة…</div>':''; const x=sugAll()[it.duty]; if(!x) return '';
+    if(!x.b) return `<div class="bsugx none">⚠️ ما فيه حافلة جاهزة في <b>${esc(x.city||'المدينة')}</b> وصلت قبل الخروج بـ 4 ساعات</div>`;
     const info=BUSL.find(r=>r[0]===x.b);
-    return `<div class="bsug">💡 المقترح: <b dir="ltr" style="font-size:16px">${esc(x.b)}</b>${info?` <span class="s">(${esc(info[2])})</span>`:''} · <span class="s">${esc(x.why)}</span> <button class="bbtn sm p" data-bussave="${esc(it.duty)}" data-sugbus="${esc(x.b)}">✅ اعتماد</button></div>`; }
+    return `<div class="bsugx">💡 المقترح: <b dir="ltr" style="font-size:16px">${esc(x.b)}</b>${info?` <span class="s">(${esc(info[2])})</span>`:''} · <span class="s">${esc(x.why)}</span> <button class="bbtn sm p" data-bussave="${esc(it.duty)}" data-sugbus="${esc(x.b)}">✅ اعتماد</button></div>`; }
   function busRow(it){
     const b=BUSES[it.duty], no=b&&b[0], info=no&&BUSL.find(x=>x[0]===no);
     const mism=info&&TYPEMAP[info[2]]&&TYPEMAP[info[2]]!==busKey(it.bus);
