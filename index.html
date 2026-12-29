@@ -2603,7 +2603,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   function ctxIn(){ const sv={OPS,BUSES,ROSTER}; CTX={date:Y.date}; OPS=Y.ops; BUSES=Y.buses||{}; ROSTER=Y.roster; return sv; }
   function ctxOut(sv){ Y.ops=OPS; OPS=sv.OPS; BUSES=sv.BUSES; ROSTER=sv.ROSTER; CTX=null; }
   const okey=t=>(CTX?'Y:':'')+t.trip;   // مفتاح فتح الكارت: رحلة أمس غير رحلة اليوم بنفس الرقم
-  async function runCtx(cx,fn){ if(!cx||CTX) return fn(); const sv=ctxIn(); try{ return await fn(); } finally{ ctxOut(sv); drawOps(); } }
+  async function runCtx(cx,fn){ if(!cx||CTX) return fn(); const sv=ctxIn(); try{ return await fn(); } finally{ ctxOut(sv); opsDrawSoon(); } }
   /* رحلة بعد منتصف الليل لواجب يطلع بالمساء (مثل واجب 22:30 ورحلته 03:00) = تمشي اليوم اللي بعده — ما تنحسب متأخرة ولا قادمة اليوم */
   // «الكابتن (تلقائي)» → اسم الكابتن اللي ضغط فعلاً (من تسجيلات رابط الكابتن: آخر وصل/غادر لنفس المحطة)
   // عمود «الكابتن اللي سجّل»: من تسجيلات رابط الكابتن نفسها (ما يتغيّر لو عدّلت غرفة العمليات السطر)
@@ -3217,6 +3217,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية مركز التحكم CDC':e.message||'تأكد من النت')); }
     drawOps(); }
   async function opsSaveRow(tr){ const g=f=>{ const e=tr.querySelector('[data-f="'+f+'"]'); return e?e.value:''; }, k=opsKey(tr.dataset.ops,+tr.dataset.seq), old=OPS.stops[k]||{};
+    for(const f of ['arr','dep']){ const e=tr.querySelector('[data-f="'+f+'"]'); if(!e||!window.t24fix) continue; const v=window.t24fix(e.value); if(v===null){ e.style.outline='2px solid #dc2626'; e.title='اكتب الوقت مثل 14:30'; return; } e.value=v; e.style.outline=''; }
+    if(tr._busy){ tr._again=1; return; } tr._busy=1;   // حفظ واحد في كل مرة للسطر — لو تغيّر شي أثناءه ينحفظ بعده
     const rec={date:opsDate(),trip:tr.dataset.ops,duty:tr.dataset.duty,seq:+tr.dataset.seq,station:tr.dataset.st,arr:g('arr'),dep:g('dep'),on:g('on'),off:g('off'),skip:tr._skip!=null?tr._skip:!!old.skip,note:tr._note!=null?tr._note:(old.note||'')};
     if(!rec.dep&&isEst(old)){ rec.dep=old.dep; rec.keepEst=1; }   // الخانة فاضية لأن المغادرة تقديرية — نخليها تقديرية (ما تتحول فعلية)
     if(!rec.keepEst) rec.note=noEst(rec.note);   // كتب وقت المغادرة بيده = صارت فعلية (نفس اللي يسويه الخادم) — وإلا تبقى الخانة فاضية بعد الحفظ
@@ -3226,7 +3228,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
     tr.style.opacity='.6';
     try{ const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
     catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية تسجيل في مسار الرحلة':e.message||'تأكد من النت')); }
-    drawOps(); }
+    tr._busy=0; tr.style.opacity=''; if(tr._again){ tr._again=0; return opsSaveRow(tr); }
+    opsDrawSoon(); }
+  /* إعادة رسم القائمة بعد الحفظ: لو الموظف لسا يكتب في خانة ثانية، ننتظر لين يطلع منها — عشان ما ينمسح اللي يكتبه ولا يطير المؤشر */
+  let OPS_DRAW_WAIT=false; const opsTyping=()=>{ const a=document.activeElement; return !!(a&&a.closest&&a.closest('#bList input,#bList select,#bList textarea')); };
+  function opsDrawSoon(){ if(opsTyping()){ OPS_DRAW_WAIT=true; return; } OPS_DRAW_WAIT=false; drawOps(); }
+  document.addEventListener('focusout',()=>setTimeout(()=>{ if(OPS_DRAW_WAIT&&!opsTyping()){ OPS_DRAW_WAIT=false; drawOps(); } },60));
   function opsIssueModal(trip,duty){ const it=dayItems().find(x=>x.duty===duty), t=it&&it.trips.find(x=>x.trip===trip); if(!t) return; const cx=CTX?{date:CTX.date}:null;
     const m=document.createElement('div'); m.className='bmodal'; m.innerHTML=`<div class="bmbox"><h3 style="margin:0 0 8px">🚨 بلاغ جديد — ${esc(trip)}</h3><div class="bnote" style="margin:0 0 8px">واجب ${esc(duty)}${typeof busOf==='function'&&busOf(it)?' · 🚌 حافلة '+esc(busOf(it)):''}</div>
       <div class="bnote" style="margin:0 0 4px">المصدر</div><div class="ops-yn" id="oiR" data-v="${esc(OPS_SRC[0])}" style="flex-wrap:wrap;margin-bottom:8px">${OPS_SRC.map((x,k)=>`<button class="bchip${k?'':' on'}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
@@ -5111,10 +5118,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!m) return v===''?'':null; const h=+m[1], mi=+m[2]; if(h>23||mi>59) return null; return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0'); };
   document.addEventListener('input',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('t24')) return;
     let v=en(el.value).replace(/[^\d:]/g,'');
-    if(/^\d{3,4}$/.test(v)&&e.inputType!=='deleteContentBackward') v=v.slice(0,2)+':'+v.slice(2);
+    // النقطتين تنضاف عند 4 أرقام (0415 ← 04:15) · 3 أرقام تنضاف بس لو الساعة ما تنفع (415 ← 04:15) — وإلا ننتظر الرقم الرابع
+    if(e.inputType!=='deleteContentBackward'&&e.inputType!=='deleteContentForward'){ if(/^\d{4}$/.test(v)) v=v.slice(0,2)+':'+v.slice(2); else if(/^\d{3}$/.test(v)&&+v.slice(0,2)>23) v='0'+v[0]+':'+v.slice(1); }
     if(v!==el.value) el.value=v.slice(0,5); el.style.outline=''; },true);
   document.addEventListener('blur',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('t24')) return;
-    const f=fix(el.value); if(f===null){ el.style.outline='2px solid #dc2626'; el.value=''; el.title='اكتب الوقت بنظام 24 ساعة مثل 14:30'; } else el.value=f; },true);
+    const f=fix(el.value); if(f===null){ el.style.outline='2px solid #dc2626'; el.title='اكتب الوقت بنظام 24 ساعة مثل 14:30'; } else { el.value=f; el.style.outline=''; } },true);   // الغلط يبقى (بإطار أحمر) عشان تصلّحه بدل ما ينمسح
+  window.t24fix=fix;
+  // Enter = اعتماد الوقت (ينحفظ) · Esc = يرجع القيمة اللي كانت
+  document.addEventListener('keydown',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('t24')) return;
+    if(e.key==='Enter'){ e.preventDefault(); el.blur(); } else if(e.key==='Escape'){ el.value=el.defaultValue; el.style.outline=''; el.blur(); } },true);
 })();</script>
 </body>
 </html>
