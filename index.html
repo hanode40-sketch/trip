@@ -5057,9 +5057,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const FL_CAT={VIP:['⭐ VIP','#7c3aed'],STD:['🚌 Standard','#2563eb'],WCR:['♿ Wheelchair','#0d9488']};
   const flCat=b=>{ const x=BUS_DATA.find(r=>r[0]===b); return x?x[2]:/^40/.test(b)?'VIP':/^41/.test(b)?'STD':'WCR'; };
   const flType=t=>/VIP/i.test(t||'')?'VIP':/STAND/i.test(t||'')?'STD':'WCR';
-  // اقتراح الكراج: الكراج اللي اشتغلت منه الحافلة أكثر أيام في آخر 30 يوم (مو آخر رحلة بس)
+  // اقتراح الكراج: كراج آخر رحلة نفّذتها الحافلة (البدائل وقت الأعطال تنسجل في نظام الإسناد)
   const flDutyGar=d=>garOf((DUTIES.find(t=>t.duty===d)||{disp:{}}).disp.disp||'');
-  const flSugD=u=>{ if(!u) return null; const c={}; let all=0; Object.entries(u.gd||(u.duty?{[u.duty]:1}:{})).forEach(([d,n])=>{ const g=flDutyGar(d); if(g){ c[g]=(c[g]||0)+n; all+=n; } }); const L=Object.entries(c).sort((a,b)=>b[1]-a[1]); return L.length?{g:L[0][0],n:L[0][1],all}:null; };
+  const flSugD=u=>{ if(!u||!u.duty) return null; const g=flDutyGar(u.duty); return g?{g,d:String(u.last||'').split('-').reverse().slice(0,2).join('/')}:null; };
   const flSug=u=>(flSugD(u)||{}).g||'';
   const FL_ST={'شغالة':['🟢','#16a34a'],'احتياط':['🔵','#2563eb'],'صيانة':['🟠','#ea580c'],'حادث':['🔴','#dc2626'],'خارج الخدمة':['⚫','#475569'],'تخزين':['🟤','#92400e'],'عرض ومناسبات':['🟣','#9333ea'],'':['⚪','#94a3b8']};
   const flDays=(d,date)=>{ if(!d||/daily/i.test(d)) return true; const w=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(date+'T12:00:00').getDay()]; return new RegExp(w,'i').test(d); };
@@ -5128,7 +5128,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       else { L.sort((a,b)=>a.b.localeCompare(b.b)); const nSug=L.filter(x=>!x.s.gar&&flSug(x.u)).length;
         h+=`<div class="rp" style="overflow-x:auto">${can?'<div class="bnote" style="margin:0 0 8px">غيّر الكراج أو الحالة أو الملاحظة وينحفظ على طول.'+(nSug?` <button class="ghost" data-flap style="margin-inline-start:8px">✅ اعتماد الكراجات المقترحة (${nSug} حافلة)</button>`:'')+'</div>':''}<table class="ops-t"><thead><tr><th>الحافلة</th><th>اللوحة</th><th>الفئة</th><th>الكراج</th><th>الحالة</th><th>ملاحظة</th><th>أيام التشغيل (30 يوم)</th><th>آخر تشغيل</th><th>آخر تعديل</th></tr></thead><tbody>`+L.map(x=>{ const d=can?'':' disabled', sg=flSug(x.u);
           return `<tr data-flb="${esc(x.b)}"><td><b>${esc(x.b)}</b></td><td dir="ltr">${esc(x.pl)}</td><td style="color:${FL_CAT[x.c][1]};font-weight:700">${FL_CAT[x.c][0]}</td>
-            <td><select data-flk="gar" style="font:inherit;padding:6px"${d}><option value="">${sg&&!x.s.gar?'— (اقتراح: '+esc(sg)+' · '+flSugD(x.u).n+'/'+flSugD(x.u).all+' يوم)':'—'}</option>${GL.map(g=>`<option${x.s.gar===g?' selected':''}>${esc(g)}</option>`).join('')}</select></td>
+            <td><select data-flk="gar" style="font:inherit;padding:6px"${d}><option value="">${sg&&!x.s.gar?'— (اقتراح: '+esc(sg)+' · آخر رحلة '+esc(flSugD(x.u).d)+')':'—'}</option>${GL.map(g=>`<option${x.s.gar===g?' selected':''}>${esc(g)}</option>`).join('')}</select></td>
             <td><select data-flk="st" style="font:inherit;padding:6px;color:${FL_ST[x.s.st||''][1]};font-weight:700"${d}><option value="">⚪ بدون حالة</option>${STS.map(s=>`<option value="${esc(s)}"${x.s.st===s?' selected':''}>${FL_ST[s][0]} ${esc(s)}</option>`).join('')}</select></td>
             <td><input data-flk="note" value="${esc(x.s.note||'')}" maxlength="200" placeholder="مثلاً: في ورشة الوكالة" style="font:inherit;padding:6px;min-width:160px"${d}></td>
             <td class="n">${x.u?x.u.n:'<b style="color:#dc2626">0</b>'}</td><td>${x.u&&x.u.last?esc(x.u.last.split('-').reverse().slice(0,2).join('/')):'—'}</td><td class="bnote" style="margin:0">${x.s.by?esc(x.s.by)+'<br>'+esc(String(x.s.at||'').slice(5,16)):''}</td></tr>`; }).join('')+`</tbody></table></div>`; } }
@@ -5139,7 +5139,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(e.target.closest('[data-flap]')){ const S=FL.f.status, U=FL.f.usage||{};
       const list=BUS_DATA.map(([b])=>b).filter(b=>!(S[b]||{}).gar&&flSug(U[b])).map(b=>({bus:b,gar:flSug(U[b]),st:(S[b]||{}).st||'',note:(S[b]||{}).note||''}));
       if(!list.length) return; const cnt={}; list.forEach(x=>cnt[x.gar]=(cnt[x.gar]||0)+1);
-      if(!confirm('اعتماد الكراج المقترح لـ '+list.length+' حافلة (الكراج اللي اشتغلت منه أكثر أيام آخر 30 يوم):\n\n'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([g,n])=>g+': '+n).join('\n')+'\n\nالحالة والملاحظة تبقى زي ما هي. متأكد؟')) return;
+      if(!confirm('اعتماد الكراج المقترح لـ '+list.length+' حافلة (كراج آخر رحلة نفّذتها):\n\n'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([g,n])=>g+': '+n).join('\n')+'\n\nالحالة والملاحظة تبقى زي ما هي. متأكد؟')) return;
       const bt=e.target.closest('[data-flap]'); bt.disabled=true; bt.textContent='⏳ جاري الحفظ...';
       (async()=>{ try{ for(let i=0;i<list.length;i+=100){ const j=await auth.call('fleetSave',{rec:{list:list.slice(i,i+100)}}); if(!j||!j.ok) throw new Error((j&&j.error)||''); list.slice(i,i+100).forEach(x=>{ S[x.bus]={gar:x.gar,st:x.st,note:x.note,by:j.by,at:j.at}; }); } flDraw(); }
         catch(err){ alert('ما انحفظ: '+(err.message==='FORBIDDEN'?'ما عندك صلاحية تعديل الحافلات':err.message||'تأكد من النت')); FL=null; fleetPage(); } })(); return; } if(e.target.closest('[data-flx]')){ history.replaceState(null,'',location.pathname+location.search); repHash(); } });
