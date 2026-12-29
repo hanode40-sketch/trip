@@ -5076,15 +5076,18 @@ html.nw-ro [data-fnok]{pointer-events:none}
   async function fleetPage(){
     const m=$('supPage'); $('bWrap').classList.add('rep'); window.scrollTo(0,0);
     { const h1=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(h1){ if(!h1.dataset.t0){ h1.dataset.t0=h1.textContent; sm.dataset.t0=sm.textContent; } h1.textContent=UI_LANG==='en'?'Fleet Management':'إدارة الحافلات'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'إدارة الحافلات':'Fleet Management'); } document.title='إدارة الحافلات · منصة إدارة العمليات'; }
-    if(!FL){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري تحميل الحافلات...</div>'; }
     const date=$('bDate').value, y=iso(new Date(new Date(date+'T12:00:00').getTime()-864e5));
-    try{ if(!DUTIES.length) await loadSched();
-      const [f,od,oy,ry]=await Promise.all([auth.call('fleetGet',{}),auth.call('opsDay',{date}).catch(()=>null),auth.call('opsDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y}).catch(()=>null)]);
+    // يطلع آخر نسخة محفوظة على طول، وتتحدث بالخلفية
+    if(!FL){ let c=null; try{ c=JSON.parse(localStorage.getItem('nwFleet1')||'null'); }catch(_){}
+      if(c&&c.f&&c.date===date&&DUTIES.length){ FL={f:c.f,od:{},oy:{},by:c.by||{},date,y,stale:1}; flDraw(); }
+      else m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري تحميل الحافلات...</div>'; }
+    else { FL.stale=1; flDraw(); }
+    try{ const [f,od,oy,ry]=await Promise.all([auth.call('fleetGet',{}),auth.call('opsDay',{date}).catch(()=>null),auth.call('opsDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y}).catch(()=>null),DUTIES.length?null:loadSched().catch(()=>null)]);
       if(!f||!f.ok){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">'+(f&&f.error==='FORBIDDEN'?'ما عندك صلاحية «إدارة الحافلات» — اطلبها من المدير.':f&&f.error==='UNKNOWN_ACTION'?'برنامج الحافلات يحتاج نشر كود Apps Script الجديد (Fleet.gs).':'تعذّر التحميل: '+esc((f&&f.error)||''))+'</div>'; return; }
       if(!Object.keys(BUSES).length&&!ROSTER.__n) await loadDay();
-      FL={f,od:od||{},oy:oy||{},by:(ry&&ry.buses)||{},date,y}; }
-    catch(e){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
-    flDraw(); }
+      FL={f,od:od||{},oy:oy||{},by:(ry&&ry.buses)||{},date,y}; try{ localStorage.setItem('nwFleet1',JSON.stringify({date,f,by:FL.by})); }catch(_){} }
+    catch(e){ if(FL&&FL.stale){ FL.stale=0; FL.err=1; flDraw(); return; } m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
+    if(PG==='fleet') flDraw(); }
   // وين الحافلة الحين
   function flWhere(b){ const F=FL, sp=(SUP_OPEN||[]).find(s=>s.status!=='closed'&&String(s.brokenBus).replace(/\D/g,'')===b);
     if(sp) return {k:'broken',c:'#dc2626',t:'🔴 متعطلة'+(sp.trip?' · رحلة '+esc(sp.trip):''),s:esc(sp.location||sp.reason||'')+(sp.breakAt?' · '+esc(String(sp.breakAt).slice(11,16)):'')};
@@ -5102,7 +5105,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const GL=F.f.garages||[...new Set(GAR.map(x=>x[1]))], STS=F.f.states||Object.keys(FL_ST).filter(Boolean);
     const tab=(k,l)=>`<button class="bchip${FL_TAB===k?' on':''}" data-flt="${k}" style="font-size:15px;padding:10px 16px">${l}</button>`;
     let h=`<div class="rp" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-      <div><h2 style="margin:0">🚍 إدارة الحافلات</h2><div class="bnote" style="margin:2px 0 0">${BUS_DATA.length} حافلة · بيانات يوم <b dir="ltr">${esc(F.date.split('-').reverse().join('/'))}</b></div></div>
+      <div><h2 style="margin:0">🚍 إدارة الحافلات</h2><div class="bnote" style="margin:2px 0 0">${BUS_DATA.length} حافلة · بيانات يوم <b dir="ltr">${esc(F.date.split('-').reverse().join('/'))}</b>${F.stale?' · <span style="color:#2563eb">⏳ جاري التحديث...</span>':F.err?' · <span style="color:#dc2626">⚠️ تعذّر التحديث — هذي آخر نسخة</span>':''}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${tab('need','📊 الاحتياج اليومي')}${tab('where','📍 مواقع الحافلات')}${tab('list','📋 قائمة الحافلات')}<button class="bbtn sm" data-flr>🔄 تحديث</button><button class="bbtn sm" data-flx>← لوحة الترحيل</button></div></div></div>`;
     const avail=b=>{ const st=(S[b]||{}).st||''; return st==='شغالة'||st==='احتياط'||st===''; };
     if(FL_TAB==='need'){ const N=flNeed(F.date), cats=['VIP','STD','WCR'], gars=[...new Set(N.map(x=>x.gar||'—').concat(Object.values(S).map(x=>x.gar).filter(Boolean)))];
@@ -5144,7 +5147,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     m.innerHTML=h; }
   // الأحداث
   $('supPage').addEventListener('click',e=>{ if(PG!=='fleet') return; const t=e.target.closest('[data-flt]'); if(t){ FL_TAB=t.dataset.flt; return flDraw(); }
-    if(e.target.closest('[data-flr]')){ FL=null; return fleetPage(); } if(e.target.closest('[data-flclr]')){ Object.keys(FL_F).forEach(k=>{ if(k!=='_t') FL_F[k]=''; }); return flDraw(); }
+    if(e.target.closest('[data-flr]')){ return fleetPage(); } if(e.target.closest('[data-flclr]')){ Object.keys(FL_F).forEach(k=>{ if(k!=='_t') FL_F[k]=''; }); return flDraw(); }
     if(e.target.closest('[data-flap]')){ const S=FL.f.status, U=FL.f.usage||{};
       const list=BUS_DATA.map(([b])=>b).filter(b=>!(S[b]||{}).gar&&flSug(U[b])).map(b=>({bus:b,gar:flSug(U[b]),st:(S[b]||{}).st||'',note:(S[b]||{}).note||''}));
       if(!list.length) return; const cnt={}; list.forEach(x=>cnt[x.gar]=(cnt[x.gar]||0)+1);
