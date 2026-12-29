@@ -4837,7 +4837,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(wa){ const L=[x.d1,x.d2].filter(Boolean); if(L.length<2) return supSendWa(x,L[0]); const pick=confirm('إرسال للسائق الأول '+(x.d1Name||x.d1)+'؟\n(إلغاء = للسائق الثاني '+(x.d2Name||x.d2)+')'); return supSendWa(x,pick?x.d1:x.d2); }
     if(ar){ ar.disabled=true; auth.call('supportUpdate',{id:x.id,patch:{arriveAt:nowLocal()}}).then(async j=>{ if(!j||!j.ok) throw new Error((j&&j.error)||''); await supRefresh(); }).catch(err=>{ ar.disabled=false; alert('تعذّر الحفظ: '+(err.message||'')); }); }
   };
-  $('bList').addEventListener('click',supAct); document.addEventListener('click',e=>{ if(e.target.closest('[data-sreq]')&&!e.target.closest('#bList')&&!e.target.closest('#supPage')) supAct(e); });   // بانر طلبات غرفة التحكم فوق اللوحة $('supPage').addEventListener('click',e=>{ if(PG==='support') supAct(e); });
+  $('bList').addEventListener('click',supAct); document.addEventListener('click',e=>{ if(e.target.closest('[data-sreq]')&&!e.target.closest('#bList')&&!e.target.closest('#supPage')) supAct(e); });   // بانر طلبات غرفة التحكم فوق اللوحة
+  $('supPage').addEventListener('click',e=>{ if(PG==='support') supAct(e); });   // صفحة حافلات الإسناد (البلاغات المفتوحة والسجل)
   // الضغط على تنبيه «بلاغ مفتوح» يفتح سجل الإسناد على البلاغات المفتوحة عشان الموظف يحدّثها
   let REP_OPTS=null;
   document.addEventListener('click',e=>{ const g=e.target.closest('[data-sgo]'); if(!g) return; e.preventDefault(); REP_OPTS={open:1};
