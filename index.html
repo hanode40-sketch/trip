@@ -3597,7 +3597,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         .filter(x=>!Object.values(R).some(r=>r&&r.b===x.b));
       const cat=x=>{ const k=(BUSL.find(r=>r[0]===x.b)||[])[2]; return k==='VIP'; };
       c.sort((a,b)=>((cat(a)===vip?0:1)-(cat(b)===vip?0:1))||a.at-b.at);
-      const pick=c[0]; if(pick){ used.add(pick.b); const w=pick.src==='gar'?'مسجّلة على كراج '+city:pick.src==='today'?'تخلص '+pick.du+' الساعة '+pick.t:'وصلت '+city+' '+(pick.src==='y1'?'أمس':'قبل أمس')+' '+pick.t+' ('+pick.du+')'; R[it.duty]={b:pick.b,why:w,city}; }
+      const pick=c[0]; if(pick){ used.add(pick.b); const w=pick.src==='gar'?'مسجّلة على كراج '+city:pick.src==='today'?'تخلص '+pick.du+' الساعة '+pick.t:'وصلت '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t+' ('+pick.du+')'; R[it.duty]={b:pick.b,why:w,city}; }
       else R[it.duty]={b:'',city}; });
     BSUG.memo=R; return R; }
   function hmS(m){ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
