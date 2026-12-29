@@ -5094,14 +5094,15 @@ html.nw-ro [data-fnok]{pointer-events:none}
     try{ const RD=[]; for(let i=0;i<D.length;i+=6){ const part=await Promise.all(D.slice(i,i+6).map(d=>auth.call('routeDay',{date:d}).catch(()=>null))); RD.push(...part); }
       const sp=await auth.call('supportRange',{from,to}).catch(()=>null);
       const DM={}; DUTIES.forEach(it=>{ if(!it.extra) DM[it.duty]=it; });
-      const days=[], G={}, hist={}; const g0=g=>G[g]=G[g]||{need:[],used:[],sub:[],wNeed:[],brk:[]};
-      D.forEach((d,i)=>{ const grp={}; DUTIES.forEach(it=>{ if(it.extra||!flDays(it.days,d)) return; const k=flGroup(it.duty); const x=grp[k]=grp[k]||{gar:'',type:flType(it.bus||(it.trips[0]||{}).bus)}; if(!x.gar) x.gar=it.garage||''; });
+      const days=[], G={}, hist={}; const g0=g=>G[g]=G[g]||{need:[],used:[],sub:[],wNeed:[],brk:[],miss:[]};
+      D.forEach((d,i)=>{ const grp={}; DUTIES.forEach(it=>{ if(it.extra||!flDays(it.days,d)) return; const k=flGroup(it.duty); const x=grp[k]=grp[k]||{gar:'',type:flType(it.bus||(it.trips[0]||{}).bus),du:[]}; x.du.push(it.duty); if(!x.gar) x.gar=it.garage||''; });
         const need={}, wN={}; Object.values(grp).forEach(o=>{ const g=o.gar||'غير محدد'; need[g]=(need[g]||0)+1; if(o.type==='WCR') wN[g]=(wN[g]||0)+1; });
         const B=(RD[i]&&RD[i].buses)||{}, used={}, sub={}, all=new Set();
         Object.entries(B).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(!b) return; const it=DM[du]; const k=flGroup(du), o=grp[k]||{}; const g=o.gar||(it&&it.garage)||'غير محدد';
           all.add(b); (used[g]=used[g]||new Set()).add(b); if(o.type==='WCR'&&flCat(b)!=='WCR') (sub[g]=sub[g]||new Set()).add(k); (hist[b]=hist[b]||new Set()).add(String(du).split('-')[0]); });
-        const nT=Object.values(need).reduce((a,x)=>a+x,0); days.push({d,need:nT,used:all.size,has:!!(RD[i]&&RD[i].ok)});
-        Object.keys({...need,...used}).forEach(g=>{ g0(g); G[g].need[i]=need[g]||0; G[g].used[i]=used[g]?used[g].size:0; G[g].sub[i]=sub[g]?sub[g].size:0; G[g].wNeed[i]=wN[g]||0; }); });
+        const miss={}; Object.entries(grp).forEach(([k,o])=>{ if(!o.du.some(du=>B[du]&&String(B[du][0]||'').replace(/\D/g,''))){ const g=o.gar||'غير محدد'; (miss[g]=miss[g]||[]).push(o.du[0]); } });
+        const nT=Object.values(need).reduce((a,x)=>a+x,0); days.push({d,need:nT,used:all.size,has:!!(RD[i]&&RD[i].ok),miss:Object.values(miss).reduce((a,x)=>a+x.length,0)});
+        Object.keys({...need,...used}).forEach(g=>{ g0(g); G[g].need[i]=need[g]||0; G[g].used[i]=used[g]?used[g].size:0; G[g].sub[i]=sub[g]?sub[g].size:0; G[g].wNeed[i]=wN[g]||0; G[g].miss[i]=miss[g]||[]; }); });
       const items=(sp&&sp.items)||[]; items.forEach(x=>{ g0(x.garage||'غير محدد').brk.push(x); });
       const multi=Object.entries(hist).filter(([b,s])=>s.size>1);
       A.res={D,days,G,items,multi:multi.length,busN:Object.keys(hist).length,top:multi.sort((a,b)=>b[1].size-a[1].size).slice(0,8).map(([b,s])=>[b,[...s]])}; }
@@ -5121,16 +5122,16 @@ html.nw-ro [data-fnok]{pointer-events:none}
     h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">📅 كم شغّلنا يومياً</h3><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>اليوم</th>${R.days.map(x=>`<th>${dn(x.d)}</th>`).join('')}</tr></thead><tbody>
       <tr><td><b>الاحتياج</b></td>${R.days.map(x=>`<td class="n">${x.need}</td>`).join('')}</tr><tr><td><b>شغّلنا</b></td>${R.days.map(x=>`<td class="n"><b>${x.has?x.used:'—'}</b></td>`).join('')}</tr>
       <tr><td><b>الفرق</b></td>${R.days.map(x=>{ const v=x.used-x.need; return `<td class="n">${!x.has?'—':v>0?`<b dir="ltr" style="color:#2563eb">+${v}</b>`:v<0?`<b dir="ltr" style="color:#dc2626">−${-v}</b>`:'0'}</td>`; }).join('')}</tr></tbody></table></div>
-      <div class="bnote" style="margin:6px 0 0">شغّلنا = عدد الحافلات بدون تكرار اللي انعيّنت ذاك اليوم · الزيادة عن الاحتياج غالباً تبديل حافلة في نص اليوم.</div></div>`;
+      <div class="bnote" style="margin:6px 0 0">شغّلنا = عدد الحافلات بدون تكرار اللي انعيّنت ذاك اليوم · الفرق ممكن يكون تبديل حافلة في نص اليوم، أو حافلة وحدة غطّت واجبين.</div></div>`;
     // الكراجات
-    h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">🏢 كل كراج</h3><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>الكراج</th><th>الاحتياج يومياً</th><th>شغّل فعلياً</th><th>أيام فيها نقص</th><th>♿ رحلات Wheelchair بغير Wheelchair<br><span class="bnote" style="margin:0">يومياً من احتياجه</span></th><th>نسبة الإحلال</th><th>🔧 أعطال</th></tr></thead><tbody>`+
-      GS.map(g=>{ const x=R.G[g], short=x.need.filter((v,i)=>R.days[i].has&&(x.used[i]||0)<v).length, w=av(x.wNeed), sb=av(x.sub), pct=w?Math.round(sb/w*100):0;
+    h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">🏢 كل كراج</h3><div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>الكراج</th><th>الاحتياج يومياً</th><th>شغّل فعلياً</th><th>أيام فيها واجب بدون حافلة</th><th>♿ رحلات Wheelchair بغير Wheelchair<br><span class="bnote" style="margin:0">يومياً من احتياجه</span></th><th>نسبة الإحلال</th><th>🔧 أعطال</th></tr></thead><tbody>`+
+      GS.map(g=>{ const x=R.G[g], short=x.miss.filter((v,i)=>R.days[i].has&&v&&v.length).length, w=av(x.wNeed), sb=av(x.sub), pct=w?Math.round(sb/w*100):0;
         return `<tr><td><b>${esc(g)}</b></td><td class="n">${rg(x.need)}</td><td class="n"><b>${rg(x.used.filter((v,i)=>R.days[i].has))}</b></td><td class="n">${short?`<b style="color:#dc2626">${short}</b>`:'0'}</td><td class="n">${w?rg(x.sub)+' من '+Math.round(w):'—'}</td><td class="n">${w?`<b style="color:${pct>=50?'#dc2626':pct>=25?'#ea580c':'#16a34a'}">${pct}%</b>`:'—'}</td><td class="n">${x.brk.length?`<b style="color:#ea580c">${x.brk.length}</b>`:'0'}</td></tr>`; }).join('')+`</tbody></table></div></div>`;
     // ملاحظات تلقائية
     const N=[]; const wr=GS.filter(g=>av(R.G[g].wNeed)>=3).map(g=>[g,av(R.G[g].sub)/av(R.G[g].wNeed)]).sort((a,b)=>b[1]-a[1]);
     if(wr.length&&wr[0][1]>=0.3) N.push(`♿ <b>${esc(wr[0][0])}</b> أعلى إحلال Wheelchair — ${Math.round(wr[0][1]*100)}% من رحلاته تطلع بحافلة Standard/VIP. أولى بحافلات Wheelchair لما تتوفر.`);
     const bk=GS.filter(g=>R.G[g].brk.length).sort((a,b)=>R.G[b].brk.length-R.G[a].brk.length); if(bk.length) N.push(`🔧 <b>${esc(bk[0])}</b> عنده أكثر أعطال (${R.G[bk[0]].brk.length} من ${R.items.length}).`);
-    GS.forEach(g=>{ const x=R.G[g], sd=x.need.map((v,i)=>R.days[i].has&&(x.used[i]||0)<v?R.days[i].d:null).filter(Boolean); if(sd.length) N.push(`⚠️ <b>${esc(g)}</b> شغّل أقل من احتياجه ${sd.length} يوم (${sd.map(dn).join('، ')}).`); });
+    GS.forEach(g=>{ const x=R.G[g], sd=x.miss.map((v,i)=>R.days[i].has&&v&&v.length?dn(R.days[i].d)+': '+v.join(', '):null).filter(Boolean); if(sd.length) N.push(`⚠️ <b>${esc(g)}</b> فيه واجبات ما انعيّنت لها حافلة ${sd.length} يوم — <span dir="ltr">${esc(sd.join(' · '))}</span>`); });
     const rep={}; R.items.forEach(x=>{ if(x.brokenBus) rep[x.brokenBus]=(rep[x.brokenBus]||0)+1; }); const rp=Object.entries(rep).filter(([b,c])=>c>1); if(rp.length) N.push(`🔁 حافلات تكرر عطلها: ${rp.map(([b,c])=>b+' ('+c+' مرات)').join('، ')}.`);
     if(R.busN) N.push(`🔀 ${R.multi} من ${R.busN} حافلة اشتغلت على أكثر من خط خلال الفترة — الحافلات تتنقل بين الكراجات مع الخطوط الطويلة، فالكراج الثابت ما يعكس مكانها الفعلي.`);
     h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">💡 أهم الملاحظات</h3><div style="display:flex;flex-direction:column;gap:6px;font-size:14px">${N.map(x=>`<div>${x}</div>`).join('')||'<div class="bnote">ما فيه ملاحظات.</div>'}</div></div>`;
