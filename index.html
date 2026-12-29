@@ -1893,6 +1893,14 @@ function captInit(groups,D){
   #bBoard.ops-mode #bMon,#bBoard.ops-mode #bDayXls,#bBoard.ops-mode #bAdm,#bBoard.ops-mode #bXNew{display:none!important}
   .ops-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
   .ops-cap{width:100%;font-size:13px;background:#eff6ff;color:#1e3a8a;border-radius:8px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ops-q{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--nw-line,#e2e8f0)}.ops-go{font:inherit;font-size:17px;font-weight:700;padding:12px 20px;min-height:50px;border-radius:12px;border:0;background:#16a34a;color:#fff;cursor:pointer}.ops-go:disabled{opacity:.6}.ops-go-arr{background:#2563eb}.ops-go-depot{background:#475569}.ops-rq{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.ops-yn{display:flex;gap:8px}.ops-yn .bchip{flex:1;font-size:16px;padding:10px}
+  /* أزرار الاختيار داخل النوافذ: مربعات مرتبة (شبكة) بدل الدوائر */
+  .bmodal .ops-yn{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+  .bmodal .ops-yn .bchip{flex:none;border-radius:10px;font-size:14px;font-weight:700;padding:9px 8px;line-height:1.3;white-space:normal;text-align:center;min-height:42px;display:flex;align-items:center;justify-content:center;gap:4px;transition:background .15s,box-shadow .15s}
+  .bmodal .ops-yn .bchip:hover{border-color:#2c5cc5}
+  .bmodal .ops-yn .bchip.on{box-shadow:0 0 0 2px rgba(44,92,197,.35)}
+  .bmodal .ops-yn .bchip.on::before{content:'✓';font-weight:900}
+  .bmodal #cgPh,.bmodal #cgSup,.bmodal #oiR{grid-template-columns:repeat(2,1fr)}
+  @media (min-width:560px){ .bmodal #cgSup,.bmodal #oiR{grid-template-columns:repeat(4,1fr)} }
   .ops-tf{margin-top:12px;border-top:1px dashed var(--nw-line,#e2e8f0);padding-top:8px}.ops-tg{font-weight:700;font-size:13px;margin:8px 0 4px}.ops-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.ops-f{display:flex;flex-direction:column;gap:3px;font-size:12px}.ops-f span{color:var(--nw-muted,#64748b)}.ops-f input,.ops-f select{padding:7px 8px;border:1px solid var(--nw-line,#cbd5e1);border-radius:8px;font:inherit;font-size:14px;background:var(--nw-card,#fff);color:inherit;min-width:0}
   .ops-c{margin:10px 0;background:var(--nw-card,#fff);border:1px solid var(--nw-line,#e2e8f0);border-radius:12px;padding:0;overflow:hidden;border-inline-start:6px solid #94a3b8}.ops-c.ops-run{border-inline-start-color:#16a34a}.ops-c.ops-late{border-inline-start-color:#dc2626}.ops-c.ops-done{border-inline-start-color:#2563eb;opacity:.85}
   .ops-h{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer}
@@ -2743,7 +2751,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const X=capList().find(v=>v.id===id); if(!X) return;
     qModal('📤 إرسال البلاغ للكراج',cgHtml(X),'💬 فتح الواتساب',m=>cgSend(m,X));
     const M=[...document.querySelectorAll('.bmodal')].pop(); if(M) cgBind(M); }
-  const CG_NEEDS=[['f','📌 متابعة فقط'],['w','🔧 ورشة صيانة'],['ws','🔧 ورشة + 🛠 حافلة إسناد'],['s','🛠 حافلة إسناد']];
+  const CG_NEEDS=[['f','📌 متابعة فقط'],['w','🔧 ورشة صيانة'],['ws','🔧 ورشة + 🛠 إسناد'],['s','🛠 حافلة إسناد']];
   const cgDef=TX=>/حادث طفيف/.test(TX)?'w':/حادث/.test(TX)?'ws':/عطل|خراب|بنشر|كفر|تكييف|مكيف|حرارة|بطارية/.test(TX)?'w':'f';
   function cgHtml(X,embed){ const c=X.c, it=X.it, TX=X.txt;
     const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
