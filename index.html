@@ -1922,6 +1922,7 @@ function captInit(groups,D){
   .fk-lg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--nw-muted,#64748b)}.fk-lg i,.fk-lg .fk-mk2{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}.fk-lg .fk-mk2{width:3px;background:currentColor}
   .fk-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fk-g div{background:color-mix(in srgb,var(--c) 7%,transparent);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column}.fk-g span{font-size:11px;color:var(--nw-muted,#64748b)}.fk-g b{font-size:18px}
   .fk-oc{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:700}.fk-note{font-size:12px;font-weight:700;padding:6px 8px;border-radius:8px;background:#dc262614;color:#dc2626}
+  .bsug{flex-basis:100%;margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#2563eb 10%,transparent);border:1px dashed #2563eb;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bsug.none{background:color-mix(in srgb,#ea580c 8%,transparent);border-color:#ea580c}.bsug.s{opacity:.7}
   .fl-ex{display:grid;gap:4px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#2563eb 7%,transparent);font-size:13.5px;line-height:1.7}.fl-ex b{color:#2563eb;margin-inline-end:4px}
   .fl-nt{font-size:14.5px}.fl-nt th{font-size:13px;font-weight:800;padding:10px 8px;text-align:center}.fl-nt th:first-child,.fl-nt td:first-child{text-align:start}.fl-nt td{padding:11px 8px;vertical-align:middle;text-align:center}
   .fl-nt td.n,.fl-nt td.n b{font-size:17px;font-weight:800}.fl-nt td:first-child b{font-size:15.5px}.fl-nt tbody tr:not([data-flnr]):hover{background:color-mix(in srgb,#2563eb 6%,transparent)}
@@ -3390,6 +3391,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       $('bList').innerHTML='<div class="bmsg">ما فيه جدول رحلات مرفوع بعد.'+(canUp?' اضغط «📤 رفع الجدول» وارفع ملف TRIP_SCHEDULES.':' اطلب من المشرف رفعه.')+'</div>';
       $('bInfo').innerHTML=''; $('bChips').innerHTML=''; $('bPct').textContent='—'; $('bBar').style.width='0'; $('bCnt').textContent=''; return;
     }
+    BSUG.memo=null; try{ sugLoad($('bDate').value); }catch(_){}
     const g=$('bGar').value, q=$('bQ').value.trim().toLowerCase();
     // المرحّل: شاشة مبسّطة — «المطلوب منك الحين» بدون أزرار الورديات (القاعدة يحسبها النظام من وراه)
     const SIMPLE=isDisp&&!canUp; if(SIMPLE&&SHF!=='mine') SHF='mine';
@@ -3427,6 +3429,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       :(ROLES&&(ROLES.me==='bus'||ROLES.me==='both')?[['bus','🚌 باص/جدول ناقص']]:[]).concat([['miss','لم يُرسل'],['over','🔴 فات موعده'],['done','تم الإرسال'],['all','الكل'],['off','لا يعمل اليوم']])).map(([k,t])=>`<button class="bchip${FILTER===k?' on':''}" data-f="${k}">${t} (${n[k]})</button>`).join('');
     const info=[];
     info.push(`<div class="bnote">📅 الجدول${META.__prev?' <b style="color:#b7791f">(السابق — هذا اليوم قبل بداية الجدول الجديد)</b>':''}: ${esc(META.valid||'—')}${META.by?' · رفعه '+esc(META.by)+' ('+esc(META.at)+')':''} · 📋 روستر ${esc($('bDate').value)}: ${ROSTER&&ROSTER.__n?ROSTER.__n+' رحلة'+(ROSTER.__by?' · رفعه '+esc(ROSTER.__by)+' ('+esc(ROSTER.__at)+')':''):'<b style="color:#dc2626">غير مرفوع</b>'}</div>`);
+    { const SG=BSUG.st===2?Object.entries(sugAll()).filter(([du,x])=>x&&x.b&&dayItems().some(it=>it.duty===du&&gOk(it,g))):[]; if(SG.length) info.push(`<div class="bwarn" style="border-color:#2563eb;background:color-mix(in srgb,#2563eb 8%,transparent)">💡 <b>${SG.length} واجب له حافلة مقترحة</b> (كل الكراجات ما عدا ${SUG_SKIP}) — حافلة جاهزة باتت في نفس المدينة ووصلت قبل الخروج بـ 4 ساعات. <button class="bbtn sm p" data-sugall>مراجعة واعتماد الكل</button></div>`); }
     const SQ=SUP_OPEN.filter(x=>x.status==='req'&&gOk({garage:String(x.garage||'').replace(/كراج/g,'').trim()},g));   // طلبات إسناد من غرفة التحكم لكراجي
     if(SQ.length) info.push(`<div class="bwarn" style="border-color:#dc2626;border-width:2px"><b style="color:#dc2626">🚨 ${SQ.length} طلب حافلة إسناد من غرفة التحكم — عيّن حافلة وسائق (المهلة 30 د)</b>`+SQ.map(x=>{ const w=minsBetween(x.createdAt,nowLocal());
       return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid rgba(220,38,38,.25)"><span>🚌 <b>${esc(x.duty)}</b> · ${esc(x.trip||'')} · المتعطلة <b>${esc(x.brokenBus||'?')}</b>${x.pax!==''&&x.pax!=null?' · 👥 '+esc(x.pax):''} · كراج ${esc(x.garage)} · <b style="color:${w>30?'#dc2626':'#b45309'}">منذ ${durTxt(w)}</b></span><button class="bbtn sm p" data-sreq="${esc(x.id)}">🚌 تعيين حافلة إسناد</button></div>`; }).join('')+`</div>`);
@@ -3567,6 +3570,41 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const busHit=(it,q)=>{ const b=busOf(it); if(!b||!q) return false; const P=(BUS_DATA.find(x=>x[0]===b)||[])[1]||''; return b.toLowerCase().includes(q)||(!!P&&P.toLowerCase().includes(q)); };
   const busFull=it=>{ const no=busOf(it), x=no&&BUSL.find(r=>r[0]===no); return x&&x[1]?no+' / '+x[1]:no; };   // "4012 / 3893" = رقم الحافلة / رقم اللوحة
   const TYPEMAP={VIP:'VIP',WCR:'WHEELCHAIR',STD:'STANDARD'};
+  // 💡 الحافلة المقترحة للتسكين (كل الكراجات ما عدا الشميسي): حافلة جاهزة باتت في نفس المدينة ووصلت قبل الخروج بـ 4 ساعات على الأقل
+  const SUG_MIN=240, SUG_SKIP='الشميسي'; let BSUG={date:'',st:0,by1:{},by2:{},f:null,memo:null};
+  function sugLoad(date){ if(!date||(BSUG.date===date&&BSUG.st)) return; const D=n=>iso(new Date(new Date(date+'T12:00:00').getTime()-n*864e5));
+    BSUG={date,st:1,by1:{},by2:{},f:null,memo:null};
+    Promise.all([auth.call('routeDay',{date:D(1)}).catch(()=>null),auth.call('routeDay',{date:D(2)}).catch(()=>null),auth.call('fleetGet',{}).catch(()=>null)]).then(([a,b,f])=>{
+      if(BSUG.date!==date) return; BSUG.by1=(a&&a.buses)||{}; BSUG.by2=(b&&b.buses)||{}; BSUG.f=f&&f.ok?f:null; BSUG.st=2; BSUG.memo=null; try{ draw(); }catch(_){} }); }
+  function sugSpan(it){ const hm=x=>{ const m=String(x||'').match(/(\d+):(\d+)/); return m?+m[1]*60+ +m[2]:null; }; let base=0, prev=null, s=null, e=null, fr='', to='';
+    (it.trips||[]).forEach((t,i)=>{ let a=hm(t.t0), b=hm(t.t1); if(a==null) return; a+=base; if(prev!=null&&a<prev-180){ base+=1440; a+=1440; } if(b!=null){ b+=base; if(b<a){ b+=1440; base+=1440; } } else b=a; if(s==null){ s=a; fr=t.fr; } e=b; to=t.to; prev=b; });
+    return s==null?null:{s,e,fr,to}; }
+  function sugAll(){ if(BSUG.memo) return BSUG.memo; const R={}; if(BSUG.st!==2) return R;
+    const items=dayItems().filter(it=>!it.extra), DM={}; DUTIES.forEach(it=>{ if(!it.extra) DM[it.duty]=it; });
+    const S=(BSUG.f&&BSUG.f.status)||{}, ready=b=>{ const st=(S[b]||{}).st||''; return !st||st==='شغالة'||st==='احتياط'; };
+    const asg={}; Object.entries(BUSES).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(b) (asg[b]=asg[b]||[]).push(du); });
+    const pool=[], seen=new Set(), endOf=(L,off)=>{ let best=null; L.forEach(du=>{ const it=DM[du]; const sp=it&&sugSpan(it); if(sp&&(!best||sp.e>best.e)) best={...sp,du}; }); return best&&{...best,e:best.e-off}; };
+    const mapA=o=>{ const r={}; Object.entries(o||{}).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(b) (r[b]=r[b]||[]).push(du); }); return r; }, A1=mapA(BSUG.by1), A2=mapA(BSUG.by2);
+    BUSL.forEach(([b])=>{ if(!ready(b)) return; let e=null, src='';
+      if(asg[b]){ e=endOf(asg[b],0); src='today'; } else if(A1[b]){ e=endOf(A1[b],1440); src='y1'; } else if(A2[b]){ e=endOf(A2[b],2880); src='y2'; }
+      if(e) pool.push({b,city:garOf(e.to)||'',at:e.e,src,du:e.du,t:hmS(e.e)}); else if((S[b]||{}).gar) pool.push({b,city:S[b].gar,at:-9999,src:'gar'});
+      seen.add(b); });
+    const used=new Set(Object.keys(asg));
+    const todo=items.filter(it=>!it.off&&!busOf(it)&&(it.garage||'')!==SUG_SKIP).map(it=>({it,sp:sugSpan(it)})).filter(x=>x.sp).sort((a,b)=>a.sp.s-b.sp.s);
+    todo.forEach(({it,sp})=>{ const city=garOf(sp.fr)||it.garage||'', vip=busKey(it.bus)==='VIP';
+      const m=String(it.duty).match(/^(.*)-(\d+)-(\d+)$/); if(m&&+m[3]>1){ const pd=m[1]+'-'+m[2]+'-'+(+m[3]-1), pb=String(((BUSES[pd]||[])[0])||'').replace(/\D/g,''); if(pb&&ready(pb)){ R[it.duty]={b:pb,why:'نفس حافلة الجزء الأول ('+pd+')',city}; return; } }
+      const c=pool.filter(x=>x.city===city&&!used.has(x.b)&&x.src!=='today'&&x.at<=sp.s-SUG_MIN).concat(pool.filter(x=>x.city===city&&x.src==='today'&&!R.__u?.has(x.b)&&x.at<=sp.s-SUG_MIN&&!Object.values(R).some(r=>r.b===x.b)))
+        .filter(x=>!Object.values(R).some(r=>r&&r.b===x.b));
+      const cat=x=>{ const k=(BUSL.find(r=>r[0]===x.b)||[])[2]; return k==='VIP'; };
+      c.sort((a,b)=>((cat(a)===vip?0:1)-(cat(b)===vip?0:1))||a.at-b.at);
+      const pick=c[0]; if(pick){ used.add(pick.b); const w=pick.src==='gar'?'مسجّلة على كراج '+city:pick.src==='today'?'تخلص '+pick.du+' الساعة '+pick.t:'وصلت '+city+' '+(pick.src==='y1'?'أمس':'قبل أمس')+' '+pick.t+' ('+pick.du+')'; R[it.duty]={b:pick.b,why:w,city}; }
+      else R[it.duty]={b:'',city}; });
+    BSUG.memo=R; return R; }
+  function hmS(m){ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+  function sugHtml(it){ if((it.garage||'')===SUG_SKIP||it.extra) return ''; if(BSUG.st!==2) return BSUG.st===1?'<div class="bsug s">💡 جاري تجهيز الحافلة المقترحة…</div>':''; const x=sugAll()[it.duty]; if(!x) return '';
+    if(!x.b) return `<div class="bsug none">⚠️ ما فيه حافلة جاهزة في <b>${esc(x.city||'المدينة')}</b> وصلت قبل الخروج بـ 4 ساعات</div>`;
+    const info=BUSL.find(r=>r[0]===x.b);
+    return `<div class="bsug">💡 المقترح: <b dir="ltr" style="font-size:16px">${esc(x.b)}</b>${info?` <span class="s">(${esc(info[2])})</span>`:''} · <span class="s">${esc(x.why)}</span> <button class="bbtn sm p" data-bussave="${esc(it.duty)}" data-sugbus="${esc(x.b)}">✅ اعتماد</button></div>`; }
   function busRow(it){
     const b=BUSES[it.duty], no=b&&b[0], info=no&&BUSL.find(x=>x[0]===no);
     const mism=info&&TYPEMAP[info[2]]&&TYPEMAP[info[2]]!==busKey(it.bus);
@@ -3577,7 +3615,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       ${no?`<b style="direction:ltr;font-size:18px">${esc(no)}</b>${info?` <span class="s">(لوحة ${esc(info[1])} · ${esc(info[2])})</span>`:''}${mism?` <span class="btag" style="background:#fee2e2;color:#b91c1c">نوعها مختلف عن الجدول</span>`:''} <span class="s">— ${esc(b[1])} ${esc(b[2])}</span>
         <button class="bbtn sm" data-busedit="${esc(it.duty)}">تغيير</button>`
       :`<input class="bbus" list="bBusList" inputmode="numeric" placeholder="رقم الحافلة" data-busin="${esc(it.duty)}" style="width:190px;font:inherit;font-size:16px;font-weight:700;padding:8px 10px;border-radius:10px;border:2px solid #f59e0b;background:var(--nw-card);color:var(--nw-ink)">
-        <button class="bbtn p" data-bussave="${esc(it.duty)}" style="font-weight:800">💾 حفظ</button><span class="s" style="font-weight:700">⚠️ ما تسكّنت — مطلوب قبل إرسال جدول الرحلة</span>`}</div>`;
+        <button class="bbtn p" data-bussave="${esc(it.duty)}" style="font-weight:800">💾 حفظ</button><span class="s" style="font-weight:700">⚠️ ما تسكّنت — مطلوب قبل إرسال جدول الرحلة</span>${sugHtml(it)}`}</div>`;
   }
   async function saveBus(duty,val){
     const it=dayItems().find(x=>x.duty===duty); if(!it) return;
@@ -4186,6 +4224,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(askOk('هذي مهمة '+nm+' اليوم ('+RL[R.me==='route'?'bus':'route']+').\nتبي تكمّلها أنت؟')) ROLE_OK=Date.now(); else { e.stopImmediatePropagation(); e.preventDefault(); }
   },true);
   $('bInfo').addEventListener('click',e=>{ if(e.target.closest('[data-roles]')) rolesModal(); });
+  $('bInfo').addEventListener('click',async e=>{ if(!e.target.closest('[data-sugall]')) return; const g=$('bGar').value;
+    const L0=Object.entries(sugAll()).filter(([du,x])=>x&&x.b&&dayItems().some(it=>it.duty===du&&gOk(it,g)&&!busOf(it)));
+    if(!L0.length) return; if(!confirm('اعتماد الحافلات المقترحة لـ '+L0.length+' واجب:\n\n'+L0.map(([du,x])=>du+' ← '+x.b+'  ('+x.why+')').join('\n')+'\n\nتأكد منها قبل الاعتماد. متأكد؟')) return;
+    for(const [du,x] of L0){ await saveBus(du,x.b); } });
   setInterval(()=>{ if(document.visibilityState==='visible') loadRoles(); },5*60e3);
   function setTask(t){ TASK=t; try{ localStorage.setItem('nwTripTask',t); }catch(_){}
     const c=curShift(), w=c&&tgtWin(c); if(SHF==='mine'&&w){ const d=iso(new Date(w.w[0])); if($('bDate').value!==d){ $('bDate').value=d; loadDay(); return; } } draw(); }
@@ -4201,7 +4243,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const vw=e.target.closest('[data-view]'); if(vw){ viewCard(vw.dataset.view); return; }
     if(sw){ openSwap(sw.dataset.swap,sw.dataset.iq); return; } if(us){ e.preventDefault(); unSub(us.dataset.unsub,us.dataset.iq); return; } });
   $('bList').addEventListener('click',e=>{ const sv=e.target.closest('[data-bussave]'), ed=e.target.closest('[data-busedit]');
-    if(sv){ const inp=document.querySelector('[data-busin="'+CSS.escape(sv.dataset.bussave)+'"]'); if(inp&&inp.value.trim()) saveBus(sv.dataset.bussave,inp.value); else if(inp) inp.focus(); }
+    if(sv&&sv.dataset.sugbus){ saveBus(sv.dataset.bussave,sv.dataset.sugbus); return; } if(sv){ const inp=document.querySelector('[data-busin="'+CSS.escape(sv.dataset.bussave)+'"]'); if(inp&&inp.value.trim()) saveBus(sv.dataset.bussave,inp.value); else if(inp) inp.focus(); }
     else if(ed){ const it=dayItems().find(x=>x.duty===ed.dataset.busedit); const v=prompt(L('رقم الحافلة الجديد لـ '+ed.dataset.busedit+' (اتركه فاضي للإلغاء):','New bus number for '+ed.dataset.busedit+' (leave empty to clear):'),busOf(it)||''); if(v!==null) saveBus(ed.dataset.busedit,v); } });
   $('bList').addEventListener('keydown',e=>{ const inp=e.target.closest('[data-busin]'); if(inp&&e.key==='Enter'&&inp.value.trim()) saveBus(inp.dataset.busin,inp.value); });
   { const dl=document.createElement('datalist'); dl.id='bBusList'; dl.innerHTML=BUSL.map(b=>`<option value="${esc(b[0])}">${esc(b[1])} · ${esc(b[2])}</option>`).join(''); document.body.appendChild(dl); }
