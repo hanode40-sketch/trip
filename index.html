@@ -5097,7 +5097,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const mapA=o=>{ const r={}; Object.entries(o||{}).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(b) (r[b]=r[b]||[]).push(du); }); return r; };
     const aT=mapA(BUSES), aY=mapA(F.by), city=st=>garOf(st)||'غير محدد';
     const night={}, src={}; BUS_DATA.forEach(([b])=>{ let e=null, w=''; if(aT[b]){ e=endOf(aT[b]); w='today'; } else if(aY[b]){ e=endOf(aY[b]); w='yest'; } else if(U[b]&&U[b].duty){ e=endOf([U[b].duty]); w='old'; }
-      const st=(S[b]||{}).st||'', ok=!st||st==='شغالة'||st==='احتياط', c=e?city(e.to):((S[b]||{}).gar||'غير محدد');
+      const st=(S[b]||{}).st||'', ok=!st||st==='شغالة'||st==='احتياط', c=!ok?((S[b]||{}).gar||'غير محدد'):e?city(e.to):((S[b]||{}).gar||'غير محدد');   // الواقفة: مكانها = الكراج المسجّل
       const o=night[c]=night[c]||{ok:{VIP:[],STD:[],WCR:[]},out:[]}; ok?o.ok[flCatG(b)].push(b):o.out.push(b+' ('+st+')'); src[b]=w; });
     const tmw=iso(new Date(new Date(F.date+'T12:00:00').getTime()+864e5)), grp={};
     DUTIES.forEach(it=>{ if(it.extra||!flDays(it.days,tmw)) return; const k=flGroup(it.duty); it.trips.forEach(t=>{ const a=tm(t.t0); if(a==null) return; const g=grp[k]; if(!g||a<g.a) grp[k]={a,fr:t.fr,type:flTypeG(it.bus||t.bus)}; }); });
