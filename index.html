@@ -5076,7 +5076,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const flSugD=u=>{ if(!u||!u.duty) return null; const g=flDutyGar(u.duty); return g?{g,d:String(u.last||'').split('-').reverse().slice(0,2).join('/')}:null; };
   const flSug=u=>(flSugD(u)||{}).g||'';
   // الاحتياط المطلوب لكل كراج (عدد مو حافلات ثابتة) — الشميسي الكراج الرئيسي: الباقي حسب الجاهزية
-  const FL_RES={'الرياض':2,'تبوك':2,'حائل':1,'المدينة':2,'جازان':1,'خميس مشيط':1}, FL_MAIN='الشميسي';
+  const FL_RES={'الرياض':2,'تبوك':2,'حائل':1,'المدينة':2,'جازان':1,'خميس مشيط':1,'بريدة':1}, FL_MAIN='الشميسي';
   const FL_ST={'شغالة':['🟢','#16a34a'],'احتياط':['🔵','#2563eb'],'صيانة':['🟠','#ea580c'],'حادث':['🔴','#dc2626'],'خارج الخدمة':['⚫','#475569'],'تخزين':['🟤','#92400e'],'عرض ومناسبات':['🟣','#9333ea'],'':['⚪','#94a3b8']};
   const flDays=(d,date)=>{ if(!d||/daily/i.test(d)) return true; const w=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(date+'T12:00:00').getDay()]; return new RegExp(w,'i').test(d); };
   // واجبات تتشارك نفس الحافلة: رقم الحافلة في الواجب (NWxx-<حافلة>-<وردية>) + خطوط بنفس مجموعة الحافلات
