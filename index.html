@@ -3245,8 +3245,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(v==='__o'){ v=(prompt('وش سبب التأخير في «'+tr.dataset.st+'»؟')||'').replace(/·/g,'-').trim().slice(0,60); if(!v){ rs.value=stRs(old.note); return; } }
       rec.note=String(rec.note||'').split(' · ').filter(x=>x&&!/^سبب التأخير:/.test(x)).concat(v?['سبب التأخير: '+v]:[]).join(' · '); }
     tr.style.opacity='.6';
-    try{ const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); }
-    catch(e){ alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية تسجيل في مسار الرحلة':e.message||'تأكد من النت')); }
+    // انقطاع لحظي في النت/الخادم («Failed to fetch»): نعيد المحاولة تلقائياً مرتين قبل ما نزعج الموظف
+    const net=e=>/fetch|network|Load failed|timeout|NetworkError/i.test(String(e&&e.message||e));
+    let ok=false, err=null;
+    for(let a=0;a<3&&!ok;a++){ try{ if(a) await new Promise(r=>setTimeout(r,a*1500)); const j=await auth.call('opsSave',rec); if(!j||!j.ok) throw new Error((j&&j.error)||''); OPS.stops[k]=Object.assign(rec,{by:j.by,at:j.at}); ok=true; }
+      catch(e){ err=e; if(!net(e)) break; } }
+    if(!ok){ const e=err||{}; tr.style.outline='2px solid #dc2626'; tr.title='ما انحفظ';
+      if(net(e)){ tr._busy=0; tr.style.opacity=''; if(confirm('ما انحفظ تسجيل «'+tr.dataset.st+'» — النت أو الخادم ما رد.\nتعيد المحاولة الحين؟')) return opsSaveRow(tr); return; }
+      alert('ما انحفظ: '+(e.message==='FORBIDDEN'?'ما عندك صلاحية تسجيل في مسار الرحلة':e.message||'تأكد من النت')); } else { tr.style.outline=''; tr.title=''; }
     tr._busy=0; tr.style.opacity=''; if(tr._again){ tr._again=0; return opsSaveRow(tr); }
     opsDrawSoon(); }
   /* إعادة رسم القائمة بعد الحفظ: لو الموظف لسا يكتب في خانة ثانية، ننتظر لين يطلع منها — عشان ما ينمسح اللي يكتبه ولا يطير المؤشر */
