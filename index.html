@@ -2737,7 +2737,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* 📤 إرسال البلاغ للكراج: رسالة واتساب جاهزة (الموظف يختار قروب/رقم الكراج) — النوع، الوقت، الرحلة، الواجب، الحافلة، الكباتن وجوالاتهم، والموقع */
   function capGarage(id){
     const X=capList().find(v=>v.id===id); if(!X) return; const c=X.c, it=X.it, TX=X.txt;
-    const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `👤 الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
+    const drv=it?it.drivers.map((iq,k)=>{ let ph=''; try{ ph=String(waNum(iq)||'').replace(/\D/g,'').replace(/^966/,'0').replace(/^5(\d{8})$/,'05$1'); }catch(_){} return `الكابتن ${k+1}: ${(DRV[iq]||[])[1]||iq}${ph?' — '+ph:''}`; }).join('\n'):'';
     const bus=X.y?X.bus:(it&&typeof busOf==='function'?busOf(it):''), g0=(it&&it.garage)||'';
     // مركز التحكم CDC تختار الكراج (افتراضياً كراج الواجب) وهل تطلب حافلة إسناد
     const GL=[...new Set(GAR.map(x=>x[1]))];
@@ -2768,18 +2768,18 @@ html.nw-ro [data-fnok]{pointer-events:none}
         auth.call('opsIssue',rec).then(j=>{ if(j&&j.ok){ if(X.y) yLoad(); else opsLoad(true); } }).catch(()=>{}); }
       const kind=X.src==='ops'?(X.iss.kind||'مشكلة'):TX, det=X.src==='ops'?X.txt.replace(kind,'').replace(/^\s*—\s*/,''):'';
       const L=['🚨 بلاغ '+kind];   // العنوان = نوع البلاغ (مثل «🚨 بلاغ عطل فني في الحافلة»)
-      if(X.src!=='ops') L.push('📡 المصدر: الكابتن (من رابط الرحلة)');
+      if(X.src!=='ops') L.push('المصدر: الكابتن (من رابط الرحلة)');
       const sm=OPS_SRC.find(x=>det===x||det.startsWith(x+':')), det2=sm?det.slice(sm.length+1).trim():det;
-      if(sm) L.push('📡 المصدر: '+sm.replace(/^\S+\s/,''));
-      if(det2) L.push('📝 التفاصيل: '+det2);
-      L.push('🕒 وقت البلاغ: '+c.at,'🚌 الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
-      const TT=it&&it.trips&&it.trips.find(x=>x.trip===c.trip); if(TT&&(TT.fr||TT.to)) L.push('🛣️ المسار: من '+(TT.fr||'—')+' إلى '+(TT.to||'—')+(TT.t0?' · '+TT.t0+(TT.t1?' – '+TT.t1:''):''));
-      if(bus) L.push('🔢 الحافلة: '+bus);
-      if(KM) L.push('🧭 عداد الكيلومتر: '+Number(KM).toLocaleString('en-US')+' كم');
-      if(P!=='') L.push('👥 عدد الركاب: '+P);
-      if(g0) L.push('🏢 كراج الرحلة: '+g0);
+      if(sm) L.push('المصدر: '+sm.replace(/^\S+\s/,''));
+      if(det2) L.push('التفاصيل: '+det2);
+      L.push('وقت البلاغ: '+c.at,'الرحلة: '+c.trip+(c.duty?' · واجب '+c.duty:''));
+      const TT=it&&it.trips&&it.trips.find(x=>x.trip===c.trip); if(TT&&(TT.fr||TT.to)) L.push('المسار: من '+(TT.fr||'—')+' إلى '+(TT.to||'—')+(TT.t0?' · '+TT.t0+(TT.t1?' – '+TT.t1:''):''));
+      if(bus) L.push('الحافلة: '+bus);
+      if(KM) L.push('عداد الكيلومتر: '+Number(KM).toLocaleString('en-US')+' كم');
+      if(P!=='') L.push('عدد الركاب: '+P);
+      if(g0) L.push('كراج الرحلة: '+g0);
       if(drv) L.push(drv);
-      if(+c.lat) L.push('📍 موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng)); else if(c.loc) L.push('📍 الموقع: '+c.loc);
+      if(+c.lat) L.push('موقعه: https://maps.google.com/?q='+(+c.lat)+','+(+c.lng)); else if(c.loc) L.push('الموقع: '+c.loc);
       // حافلة إسناد مطلوبة: ينشأ «طلب إسناد» في النظام يطلع للمرحّل في الكراج (يعيّن حافلة وسائق) — بدون انتظار
       if(nd==='s'||nd==='ws'){ const TX0=String(TX||''), rsn=/حادث/.test(TX0)?'حادث':/كفر|بنشر|إطار/.test(TX0)?'كفر / إطارات':/مكيف|تكييف/.test(TX0)?'تكييف':/حرار|موية|ماء/.test(TX0)?'حرارة المحرك':/لمبة|كهرب|بطارية/.test(TX0)?'عطل كهربائي':/عطل|توقف|قير|مكينة|سير|زيت|ديزل|بالون|مريا/.test(TX0)?'عطل ميكانيكي':'أخرى';
         auth.call('supportRequest',{rec:{date:X.y?X.date:opsDate(),duty:c.duty||(it&&it.duty)||'',trip:c.trip,brokenBus:bus||'',mapUrl:+c.lat?'https://maps.google.com/?q='+(+c.lat)+','+(+c.lng):(/^https:\/\//.test(c.loc||'')?c.loc:''),location:+c.lat||/^https:/.test(c.loc||'')?'':(c.loc||''),
@@ -2802,7 +2802,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const w=how==='app'?null:window.open('about:blank', how==='web'?'nwWaWeb':'_blank');
       const R=await up(), urls=R.filter(j=>j&&j.ok).map(j=>j.url);
       if(!urls.length){ if(w) w.close(); throw new Error('ما قدرنا نرفع الصور — جرّب مرة ثانية أو أرسل بدون صور'); }
-      L.splice(cut,0,'📷 الصور ('+urls.length+'):',...urls.map((u,i)=>(i+1)+') '+u));
+      L.splice(cut,0,'الصور ('+urls.length+'):',...urls.map((u,i)=>(i+1)+') '+u));
       const t=encodeURIComponent(L.join('\n'));
       if(how==='app') location.href=waUrl(t); else if(w) w.location.href=waUrl(t); else window.open(waUrl(t),'_blank');
     });
