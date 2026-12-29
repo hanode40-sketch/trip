@@ -5096,8 +5096,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const DM={}; DUTIES.forEach(it=>{ if(!it.extra) DM[it.duty]=it; });
     const endOf=L=>{ let best=null; L.forEach(du=>{ const it=DM[du]; if(!it) return; it.trips.forEach(t=>{ const a=tm(t.t0), b=tm(t.t1); if(b==null) return; const e=b+(a!=null&&b<a?1440:0); if(!best||e>best.e) best={e,to:t.to,du,t1:t.t1}; }); }); return best; };
     const mapA=o=>{ const r={}; Object.entries(o||{}).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(b) (r[b]=r[b]||[]).push(du); }); return r; };
-    const prev=mode==='today', aT=prev?mapA(F.by):mapA(BUSES), aY=prev?{}:mapA(F.by), city=st=>garOf(st)||'غير محدد';
-    const night={}, src={}; BUS_DATA.forEach(([b])=>{ let e=null, w=''; if(aT[b]){ e=endOf(aT[b]); w='today'; } else if(aY[b]){ e=endOf(aY[b]); w='yest'; } else if(U[b]&&U[b].duty){ e=endOf([U[b].duty]); w='old'; }
+    const prev=mode==='today', aT=prev?mapA(F.by):mapA(BUSES), aY=prev?mapA(F.by2):mapA(F.by), city=st=>garOf(st)||'غير محدد';
+    const night={}, src={}; BUS_DATA.forEach(([b])=>{ let e=null, w=''; if(aT[b]){ e=endOf(aT[b]); w='today'; } else if(aY[b]){ e=endOf(aY[b]); w='yest'; } else if(U[b]&&U[b].duty&&U[b].last<(prev?iso(new Date(new Date(F.date+'T12:00:00').getTime()-2*864e5)):F.y)){ e=endOf([U[b].duty]); w='old'; }
       const st=(S[b]||{}).st||'', ok=!st||st==='شغالة'||st==='احتياط', c=!ok?((S[b]||{}).gar||'غير محدد'):e?city(e.to):((S[b]||{}).gar||'غير محدد');   // الواقفة: مكانها = الكراج المسجّل
       const o=night[c]=night[c]||{ok:{VIP:[],STD:[],WCR:[]},out:[]}; ok?o.ok[flCatG(b)].push(b):o.out.push(b+' ('+st+')'); src[b]=w; });
     const tmw=prev?F.date:iso(new Date(new Date(F.date+'T12:00:00').getTime()+864e5)), grp={};
@@ -5168,10 +5168,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(c&&c.f&&c.date===date&&DUTIES.length){ FL={f:c.f,od:{},oy:{},by:c.by||{},date,y,stale:1}; flDraw(); }
       else m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري تحميل الحافلات...</div>'; }
     else { FL.stale=1; flDraw(); }
-    try{ const [f,od,oy,ry]=await Promise.all([auth.call('fleetGet',{}),auth.call('opsDay',{date}).catch(()=>null),auth.call('opsDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y}).catch(()=>null),DUTIES.length?null:loadSched().catch(()=>null)]);
+    try{ const [f,od,oy,ry,,ry2]=await Promise.all([auth.call('fleetGet',{}),auth.call('opsDay',{date}).catch(()=>null),auth.call('opsDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y}).catch(()=>null),DUTIES.length?null:loadSched().catch(()=>null),auth.call('routeDay',{date:iso(new Date(new Date(date+'T12:00:00').getTime()-2*864e5))}).catch(()=>null)]);
       if(!f||!f.ok){ m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">'+(f&&f.error==='FORBIDDEN'?'ما عندك صلاحية «إدارة الحافلات» — اطلبها من المدير.':f&&f.error==='UNKNOWN_ACTION'?'برنامج الحافلات يحتاج نشر كود Apps Script الجديد (Fleet.gs).':'تعذّر التحميل: '+esc((f&&f.error)||''))+'</div>'; return; }
       if(!Object.keys(BUSES).length&&!ROSTER.__n) await loadDay();
-      FL={f,od:od||{},oy:oy||{},by:(ry&&ry.buses)||{},date,y}; try{ localStorage.setItem('nwFleet1',JSON.stringify({date,f,by:FL.by})); }catch(_){} }
+      FL={f,od:od||{},oy:oy||{},by:(ry&&ry.buses)||{},by2:(ry2&&ry2.buses)||{},date,y}; try{ localStorage.setItem('nwFleet1',JSON.stringify({date,f,by:FL.by})); }catch(_){} }
     catch(e){ if(FL&&FL.stale){ FL.stale=0; FL.err=1; flDraw(); return; } m.innerHTML='<div class="bmsg" style="padding:30px;text-align:center">تعذّر التحميل: '+esc(e.message||e)+'</div>'; return; }
     if(PG==='fleet') flDraw(); }
   // وين الحافلة الحين
