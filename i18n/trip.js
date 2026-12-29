@@ -110,3 +110,7 @@ NWI18N.add({ '📤 إرسال البلاغ للكراج': '📤 Send report to d
   [/^🔒 مغلق —(.*)$/, '🔒 Closed —$1']
 ]);
 NWI18N.add({ '💬 فتح الواتساب': '💬 Open WhatsApp', '🏢 أرسل البلاغ لكراج:': '🏢 Send the report to depot:', '🛠 طلب حافلة إسناد من هذا الكراج': '🛠 Request a support bus from this depot' }, []);
+/* الحافلة المقترحة في لوحة الترحيل */
+NWI18N.add({ '💡 المقترح:': '💡 Suggested:', '✅ اعتماد': '✅ Approve', 'مراجعة واعتماد الكل': 'Review & approve all', '💡 جاري تجهيز الحافلة المقترحة…': '💡 Preparing the suggested bus…',
+  'واجب له حافلة مقترحة': 'duties have a suggested bus', 'حافلة بتكمل أكثر من يوم واقفة': 'bus(es) will be idle over a day', 'لو ما اشتغلت اليوم (تدوير):': 'if not used today (rotation):' },
+ [[/^ما فيه حافلة جاهزة في (.+) وصلت قبل الخروج بـ 5 ساعات$/, 'No ready bus in $1 that arrived 5 hours before departure']]);
