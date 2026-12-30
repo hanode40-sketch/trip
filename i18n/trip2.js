@@ -2095,3 +2095,4 @@ NWI18N.add({"📦 تخزين مؤقت":"📦 Temp from storage","حافلة تخ
 NWI18N.add({"مهمة تشغيلية":"operational tasks","مهمة بدون حافلة":"tasks without a bus","واجب في لوحة الترحيل — الواجبات اللي تمشي بنفس الحافلة تنحسب مهمة وحدة":"duties on the dispatch board — duties run by the same bus count as one task"});
 NWI18N.add({},[[/^باقي (\d+) مهمة بدون حافلة$/,'$1 tasks still without a bus']]);
 NWI18N.add({"المتواجد في الكراج":"At the depot"});
+NWI18N.add({"▲ عرض أقل":"▲ Show less"},[[/^▼ عرض الكل \((\d+)\)$/,'▼ Show all ($1)']]);
