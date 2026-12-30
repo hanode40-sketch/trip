@@ -2096,3 +2096,4 @@ NWI18N.add({"مهمة تشغيلية":"operational tasks","مهمة بدون ح�
 NWI18N.add({},[[/^باقي (\d+) مهمة بدون حافلة$/,'$1 tasks still without a bus']]);
 NWI18N.add({"المتواجد في الكراج":"At the depot"});
 NWI18N.add({"▲ عرض أقل":"▲ Show less"},[[/^▼ عرض الكل \((\d+)\)$/,'▼ Show all ($1)']]);
+NWI18N.add({},[[/^(\d+) واجب — مرّر داخل الجدول لفوق وتحت$/,'$1 duties — scroll inside the table']]);
