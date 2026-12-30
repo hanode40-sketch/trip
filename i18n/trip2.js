@@ -2065,3 +2065,5 @@ NWI18N.add({
   [/(\d+)\s*د(?![\u0621-\u064A])/g,'$1 min',1],
   [/(\d+)\s*س(?![\u0621-\u064A])/g,'$1 h',1]
 ]);
+
+NWI18N.add({"الحافلة المقترحة لـ": "Suggested bus for", "ليش ما اعتمدتها؟ اختر السبب": "Why didn't you adopt it? Choose the reason", "عطل في الحافلة": "Bus breakdown", "حادث": "Accident", "في الصيانة أو الفحص": "In maintenance or inspection", "مو موجودة في الكراج": "Not at the depot", "ما وصلت أو تأخر وصولها": "Hasn't arrived or arriving late", "طلب غرفة العمليات أو توزيع خاص": "Operations room request or special allocation", "سبب آخر": "Other reason", "ملاحظة (اختياري)": "Note (optional)", "اكتب السبب (مطلوب)": "Type the reason (required)", "مثلاً: عطل في المكيف / موجودة في الرياض": "e.g. AC fault / it is in Riyadh", "حفظ": "Save", "الحافلة": "Bus", "بتتحول حالتها إلى": "will change its status to", "في إدارة الحافلات، وتطلع من الاقتراحات لين ترجع": "in Fleet Management, and drops out of suggestions until it returns to", "شغالة": "Operating", "صيانة": "Maintenance"});

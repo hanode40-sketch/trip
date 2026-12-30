@@ -3645,16 +3645,38 @@ html.nw-ro [data-fnok]{pointer-events:none}
       :`<input class="bbus" list="bBusList" inputmode="numeric" placeholder="رقم الحافلة" data-busin="${esc(it.duty)}" style="width:190px;font:inherit;font-size:16px;font-weight:700;padding:8px 10px;border-radius:10px;border:2px solid #f59e0b;background:var(--nw-card);color:var(--nw-ink)">
         <button class="bbtn p" data-bussave="${esc(it.duty)}" style="font-weight:800">💾 حفظ</button><span class="s" style="font-weight:700">⚠️ ما تسكّنت — مطلوب قبل إرسال جدول الرحلة</span>${sugHtml(it)}`}</div>`;
   }
+  /* ليش ما اعتمد الحافلة المقترحة: أسباب ثابتة + ملاحظة · «عطل» و«حادث» يحوّلون حالة الحافلة المقترحة تلقائياً */
+  const SUG_WHY=[['fault','🔧 عطل في الحافلة','صيانة'],['acc','🚨 حادث','حادث'],['mnt','🛠️ في الصيانة أو الفحص','صيانة'],['away','📍 مو موجودة في الكراج',''],
+    ['late','⏰ ما وصلت أو تأخر وصولها',''],['ops','📋 طلب غرفة العمليات أو توزيع خاص',''],['other','✏️ سبب آخر','']];
+  function sugReason(sg,duty){ return new Promise(res=>{ const m=document.createElement('div'); m.className='bmodal';
+    m.innerHTML=`<div class="bmbox"><h3 style="margin:0 0 4px">💡 الحافلة المقترحة لـ ${esc(duty)}: <span dir="ltr">${esc(sg)}</span></h3>
+      <div class="bnote" style="margin:0 0 8px">ليش ما اعتمدتها؟ اختر السبب</div>
+      <div class="ops-yn" id="swy" data-v="">${SUG_WHY.map(x=>`<button class="bchip" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+      <div id="swSt" class="bnote" style="display:none;margin:8px 0 0;color:#b45309;font-weight:700"></div>
+      <label class="ops-f" style="margin-top:8px"><span id="swNl">ملاحظة (اختياري)</span><input id="swN" maxlength="200" placeholder="مثلاً: عطل في المكيف / موجودة في الرياض"></label>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="ops-go" id="swOk" style="flex:1" disabled>✓ حفظ</button><button class="bbtn" id="swX">إلغاء</button></div></div>`;
+    document.body.appendChild(m); const $m=q=>m.querySelector(q), done=v=>{ m.remove(); res(v); };
+    const upd=()=>{ const w=SUG_WHY.find(x=>x[0]===$m('#swy').dataset.v), oth=w&&w[0]==='other';
+      $m('#swNl').textContent=oth?'اكتب السبب (مطلوب)':'ملاحظة (اختياري)';
+      $m('#swSt').style.display=w&&w[2]?'':'none'; if(w&&w[2]) $m('#swSt').textContent='⚠️ الحافلة '+sg+' بتتحول حالتها إلى «'+w[2]+'» في إدارة الحافلات، وتطلع من الاقتراحات لين ترجع «شغالة».';
+      $m('#swOk').disabled=!w||(oth&&!$m('#swN').value.trim()); };
+    $m('#swy').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; m.querySelectorAll('#swy button').forEach(x=>x.classList.toggle('on',x===b)); $m('#swy').dataset.v=b.dataset.v; upd(); if(b.dataset.v==='other') $m('#swN').focus(); };
+    $m('#swN').oninput=upd; $m('#swX').onclick=()=>done(null); m.onclick=e=>{ if(e.target===m) done(null); };
+    $m('#swOk').onclick=()=>{ const w=SUG_WHY.find(x=>x[0]===$m('#swy').dataset.v), n=$m('#swN').value.trim(); if(!w) return;
+      done({note:(w[0]==='other'?n:w[1].replace(/^\S+\s/,'')+(n?' — '+n:'')),st:w[2]}); }; }); }
   async function saveBus(duty,val,opt){
     const it=dayItems().find(x=>x.duty===duty); if(!it) return;
     val=String(val||'').trim(); opt=opt||{};
     const sg=(it.garage||'')!==SUG_SKIP&&BSUG.st===2?(sugAll()[duty]||{}).b||'':'';
     let note='';
-    if(sg&&val&&val!==sg&&!opt.sug){ note=(prompt('الحافلة المقترحة لهذا الواجب: '+sg+'\nليش ما اعتمدتها؟ (مطلوب)\nمثال: الحافلة '+sg+' تحت الصيانة / مو موجودة في الكراج / تأخر وصولها','')||'').trim(); if(!note){ alert('لازم تكتب سبب عدم اعتماد الحافلة المقترحة '+sg); return; } }
+    let sugSt='';
+    if(sg&&val&&val!==sg&&!opt.sug){ const r=await sugReason(sg,duty); if(!r) return; note=r.note; sugSt=r.st; }
     if(val&&BUSL.length&&!BUSL.some(x=>x[0]===val||x[1]===val)&&!confirm(L('رقم الحافلة '+val+' مو موجود في قائمة الحافلات — تحفظه كذا؟','Bus '+val+' is not in the bus list — save anyway?'))) return;
     const hit=BUSL.find(x=>x[1]===val&&x[0]!==val); if(hit) val=hit[0];   // كتب رقم اللوحة بدل رقم الحافلة
     const old=BUSES[it.duty]; BUSES[it.duty]=[val,auth.name||'','الحين…']; draw();
-    try{ const j=await auth.call('routeBus',{date:it.date,duty:it.duty,bus:val,sug:sg,note}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR'); BUSES[it.duty]=j.bus; }
+    try{ const j=await auth.call('routeBus',{date:it.date,duty:it.duty,bus:val,sug:sg,note,sugSt}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR'); BUSES[it.duty]=j.bus;
+      if(j.fleet&&BSUG.f&&BSUG.f.status){ BSUG.f.status[j.fleet.bus]=j.fleet.s; BSUG.memo=null; }   // الحافلة المقترحة تحولت صيانة/حادث ← تطلع من الاقتراحات
+      else if(sugSt&&!j.fleet) setTimeout(()=>alert(L('انحفظ السبب، بس حالة الحافلة '+sg+' ما تغيّرت — السيرفر يحتاج تحديث (Code.gs و Fleet.gs)','Reason saved, but bus '+sg+' status did not change — the server needs an update')),50); }
     catch(e){ BUSES[it.duty]=old; alert(L('ما انحفظ رقم الحافلة: ','Bus number not saved: ')+(e.message||e)); }
     draw();
   }
@@ -5318,7 +5340,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return `<div style="flex:1;min-width:260px"><table class="ops-t"><thead><tr><th>${lbl}</th><th>لها اقتراح</th><th>اعتمد</th><th>النسبة</th></tr></thead><tbody>${Object.entries(G).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>{ const p=pc(o.ok,o.n); return `<tr><td><b>${esc(k)}</b></td><td class="n">${o.n}</td><td class="n">${o.ok}</td><td class="n"><b style="color:${p>=80?'#16a34a':p>=50?'#ea580c':'#dc2626'}">${p}%</b></td></tr>`; }).join('')}</tbody></table></div>`; };
     h+=`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px">${grp(x=>x.g,'الكراج')}${grp(x=>x.by,'سكّنها')}</div>`;
     const NO=L.filter(x=>!x.ok);
-    if(NO.length){ const RS={}; NO.forEach(x=>{ const k=x.note||'بدون سبب'; RS[k]=(RS[k]||0)+1; });
+    if(NO.length){ const RS={}; NO.forEach(x=>{ const k=(x.note||'بدون سبب').split(' — ')[0]; RS[k]=(RS[k]||0)+1; });
       h+=`<div class="fk-oc" style="margin-bottom:8px;flex-wrap:wrap">${Object.entries(RS).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<span${k==='بدون سبب'?' style="color:#dc2626"':''}>${esc(k)} <b>${c}</b></span>`).join('')}</div>
         <div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>التاريخ</th><th>الواجب</th><th>الكراج</th><th>المقترحة</th><th>انسكنت</th><th>السبب</th><th>سكّنها</th><th>الوقت</th></tr></thead><tbody>${NO.map(x=>`<tr><td>${esc(dn(x.d))}</td><td><b>${esc(x.duty)}</b></td><td>${esc(x.g)}</td><td class="n">${esc(x.sug)}</td><td class="n"><b>${x.bus?esc(x.bus):'<span style="color:#dc2626">شالها</span>'}</b></td><td>${x.note?esc(x.note):'<b style="color:#dc2626">بدون سبب</b>'}</td><td>${esc(x.by||'')}</td><td dir="ltr">${esc(String(x.at||'').slice(5,16))}</td></tr>`).join('')}</tbody></table></div>`; }
     else h+='<div class="bnote">✅ كل الواجبات اعتمد فيها المرحّل الحافلة المقترحة.</div>';
