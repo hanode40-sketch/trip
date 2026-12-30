@@ -1369,7 +1369,7 @@ function captInit(groups,D){
             e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); if(GERR==='denied') alert('الموقع مرفوض للمتصفح — افتح إعدادات الجوال واسمح بالموقع للمتصفح (Chrome / Safari) ثم ارجع للرابط.\nLocation is blocked for the browser — allow it in phone settings, then reopen the link.'); },{enableHighAccuracy:true,timeout:10000,maximumAge:60000}); }catch(_){} };
         const un=b.querySelector('.cpt-undo'); if(un) un.onclick=()=>{ if(!confirm('تلغي تسجيل «'+g.stops[i][0]+'»؟ بعدها اضغط الزر وأنت في موقع المحطة الصحيح.\nCancel this check-in? Then tap again at the correct stop location.')) return;
           UND.add(g.code+'|'+i); sv(UK,[...UND]); EV=EV.filter(e=>!(e.trip===g.code&&e.seq===i)); sv(EK,EV); const ev=mk(g,i,'undo'); paint(); send(ev).then(ok=>{ if(!ok){ const q=ld(QK); q.push(ev); sv(QK,q); } }); };
-        if(a){ a.style.display=mine&&i===j+1&&!b.querySelector('.cpt-gps')&&!(j===0&&openAt(g)!=null&&Date.now()<openAt(g))?'none':'';
+        if(a){ a.style.display=mine&&i===j+1&&gps&&!(j===0&&openAt(g)!=null&&Date.now()<openAt(g))?'none':'';
           a.onclick=e=>{ const oa0=openAt(g); if(oa0!=null&&Date.now()<oa0&&!reg(g.code,0)) return;              // قبل وقت الرحلة: يشوف المواقع عادي بدون تسجيل
             if(!(i===0||reg(g.code,i-1))){ e.preventDefault(); recOpen(g,i,'map',a.href); } }; }   // فتح موقع بدون تسجيل اللي قبله: يتسجّل «map»
       }); });
