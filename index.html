@@ -8,6 +8,7 @@
 if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230a"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 /* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
+var NW_SNAP=/[?&]snap=1/.test(location.search)&&window.parent!==window; if(NW_SNAP){ window.alert=function(){}; window.confirm=function(){return false}; window.prompt=function(){return null}; }   // الصفحة الرئيسية تحمّلها مخفية عشان «وضع التشغيل الحين»
 if(!/[?&](card|c)=/.test(location.search)){try{if(location.hash==='#ops'||localStorage.getItem('nwTripTab')!=='manual'){document.documentElement.classList.add('tab-boot');document.write('<style>.tab-boot .wrap{display:none!important}</style>');setTimeout(function(){document.documentElement.classList.remove('tab-boot')},15000);}}catch(e){}}
 else{document.documentElement.classList.add('tc-mode');document.write('<style>.tc-mode .wrap>*:not(:first-child):not(#card-view){display:none!important}.tc-mode #card-view{display:block!important}</style>');}
 </script>
@@ -2284,7 +2285,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     $('bBoard').style.display=(t==='board'||t==='ops')?'':'none'; $('bLocs').style.display=t==='locs'?'':'none'; if(wrap) wrap.style.display=t==='manual'?'':'none';
     OPS_MODE=t==='ops'; $('bBoard').classList.toggle('ops-mode',OPS_MODE); if(typeof draw==='function'&&SCHED) draw();
     if(t==='locs') drawLocs();
-    try{ localStorage.setItem('nwTripTab',t); }catch(e){}
+    if(!NW_SNAP) try{ localStorage.setItem('nwTripTab',t); }catch(e){}
     document.documentElement.classList.remove('tab-boot');
   }
   document.querySelector('.btabs').onclick=e=>{ const b=e.target.closest('[data-bt]'); if(b&&b.style.display!=='none'&&(canUp||b.dataset.bt!=='manual')){ if(location.hash==='#ops'&&b.dataset.bt!=='ops') history.replaceState(null,'',location.pathname+location.search); tab(b.dataset.bt); } };
@@ -2297,8 +2298,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(q==='1') localStorage.removeItem('nwOpsPreview'); if(q==='0') localStorage.setItem('nwOpsPreview','0'); f=localStorage.getItem('nwOpsPreview'); }catch(_){}
     return (isM&&f!=='0')||auth.role==='غرفة العمليات'||(!isM&&auth.can&&auth.can('ops')); })();   // حساب مركز التحكم CDC (CDC): دايم ظاهرة   // تجريبي: يظهر لكل المدراء (المدير والمدير التنفيذي) — ?ops=0 يخفيه من هالجهاز، ?ops=1 يرجّعه
   if(OPS_PREVIEW){ const ob=document.querySelector('[data-bt="ops"]'); if(ob){ ob.style.display=''; ob.textContent='🛰️ مركز التحكم CDC (تجريبي)'; } }
-  else { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
-  tab((()=>{ if(location.hash==='#ops'&&OPS_PREVIEW) return 'ops'; if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; let v=localStorage.getItem('nwTripTab')||'board'; if(v==='ops'&&auth.role!=='غرفة العمليات') v='board';   // «إدارة الرحلات» تفتح لوحة الترحيل — مركز التحكم له رابطه (#ops)
+  else if(!NW_SNAP) { try{ if(localStorage.getItem('nwTripTab')==='ops') localStorage.setItem('nwTripTab','board'); }catch(_){} }
+  tab((()=>{ if(NW_SNAP) return OPS_PREVIEW?'ops':'board'; if(location.hash==='#ops'&&OPS_PREVIEW) return 'ops'; if(auth.role==='غرفة العمليات'&&!localStorage.getItem('nwTripTab')) return 'ops'; let v=localStorage.getItem('nwTripTab')||'board'; if(v==='ops'&&auth.role!=='غرفة العمليات') v='board';   // «إدارة الرحلات» تفتح لوحة الترحيل — مركز التحكم له رابطه (#ops)
     return (v==='manual'&&!canUp)?'board':v; })());   // CDC: تفتح على مركز التحكم CDC
 
   /* ---------- الجدول ---------- */
@@ -2753,7 +2754,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const open=L.filter(x=>!x.done), ok=L.filter(x=>x.done);
     // تنبيه صوتي لأي بلاغ جديد ما انشاف من فتح الصفحة
     if(CAP_SEEN===null){ CAP_SEEN=new Set(L.map(x=>x.id)); if(open.length) setTimeout(capBeep,300); }
-    else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)&&!x.y); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
+    else { const nw=open.filter(x=>!CAP_SEEN.has(x.id)&&!x.y); L.forEach(x=>CAP_SEEN.add(x.id)); if(nw.length&&!NW_SNAP){ capBeep(); try{ document.title='🚨 ('+open.length+') '+document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){} } }
     if(!open.length) try{ document.title=document.title.replace(/^🚨 \(\d+\) /,''); }catch(_){}
     // البلاغ من رابط الكابتن: الكابتن اللي رفعه يطلع أول بعلامة «📣 رافع البلاغ»
     const row=x=>{ const c=x.c, rp=x.src==='cap'&&c.iq?String(c.iq):'', L=x.it?x.it.drivers.slice():[]; if(rp){ const k=L.indexOf(rp); if(k>-1) L.splice(k,1); L.unshift(rp); }
@@ -2895,7 +2896,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       capOk(a.dataset.capok); } else if(d){ CAP_SHOW_DONE=!CAP_SHOW_DONE; drawOps(); } });
   /* ---- ▦ العرض المختصر لمركز التحكم CDC: عدادات + «يحتاج إجراء» فوق + الجارية سطر لكل رحلة + القادمة/المنتهية مطوية.
      الضغط على الرحلة يفتح نفس كارتها الكامل تحتها ---- */
-  let OPS_VIEW='compact'; try{ OPS_VIEW=localStorage.getItem('nwOpsView')||'compact'; }catch(_){}
+  let OPS_VIEW='compact'; try{ OPS_VIEW=localStorage.getItem('nwOpsView')||'compact'; }catch(_){} if(NW_SNAP) OPS_VIEW='compact';
   let OPS_SEC={upc:false,done:false,stale:false};
   /* ▦ العرض المختصر لمركز التحكم: العدادات (فلاتر) ← البلاغات ← يحتاج إجراء ← جارية ← قادمة ← وصلت.
      رحلات أمس اللي لسا ما خلصت تنضم لنفس القوائم بشارة «🌙 من أمس» (ترسم وتتسجّل على تاريخ أمس) */
@@ -3088,6 +3089,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(on('done')) h+=sec('✅ مكتملة','#475569',done,'done','done');
     if(F.size&&!h) h='<div class="bnote" style="margin:6px 0">ما فيه رحلات في هذا الاختيار.</div>';
     if(YX.length) h+=`<div class="bnote" style="margin:10px 0 0">🌙 <b>من أمس</b> = رحلة طلعت أمس (${esc(Y.date.split('-').reverse().join('/'))}) ولسا ماشية — أي تسجيل فيها ينحفظ على تاريخ أمس تلقائياً.</div>`;
+    if(NW_SNAP) SNAP_C={ALL,urg,sec2,rev,urgS,capOpen,hard,noOpen,depLate,finOver,isCap,nOI,ovdMid,late20,ear,started};
     return {tiles,body:h};
   }
   $('bList').addEventListener('click',e=>{ const b=e.target.closest('[data-cdsend]'); if(b){ e.stopPropagation(); openSend(b.dataset.cdsend,b.dataset.iq,'msg'); return; } if(e.target.closest('[data-opsopen] a[href]')) e.stopPropagation(); },true);   // واتساب داخل صف الرحلة ما يفتح/يقفل الكارت
@@ -4261,7 +4263,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* ---------- الأحداث ---------- */
   $('bDate').value=iso(new Date());   // اللوحة تفتح على رحلات اليوم
   /* المرحّل: تفتح على تاريخ رحلات ورديته — الوردية الليلية (C) رحلاتها بكرة — مع سطر يوضح السبب + «ارجع لليوم» */
-  let D_TOUCH=false, D_AUTO=false;
+  let D_TOUCH=!!NW_SNAP, D_AUTO=false;
   function autoShiftDate(){ if(D_TOUCH||D_AUTO||!isDisp) return; const c=curShift(); if(!c) return; D_AUTO=true;
     const d=iso(new Date(c.w[1]-60e3)), t=iso(new Date()); if(d<=t) return;
     $('bDate').value=d; loadDay(); const n=$('bDNote');
@@ -5668,6 +5670,54 @@ html.nw-ro [data-fnok]{pointer-events:none}
       alert('تم ✓ — '+Object.keys(map).length+' كابتن رقم الواتساب عندهم غير رقم الاتصال.\n'+(j.ok?'انحفظت في النظام وتظهر لكل الأجهزة والمرحّلين ('+j.changed+' جديد/متغيّر).'+(j.notFound&&j.notFound.length?'\n'+j.notFound.length+' رقم إقامة مو موجود في قائمة السائقين.':''):waErr(j))+(bad.length?'\n\nتم تجاهلها (الرقم يبدو غلط):\n'+bad.join('\n'):''));
     }catch(e){ alert(e.message||'تعذّر قراءة الملف'); } finally{ $('bWaFile').value=''; } };
   $('bUpRoster').onclick=()=>{ const b=$('roster-up-btn'); if(b){ if(typeof tripDateInput!=='undefined') tripDateInput.value=$('bDate').value; b.click(); const sv=$('rm-save'); if(sv&&!sv.dataset.bh){ sv.dataset.bh=1; sv.addEventListener('click',()=>setTimeout(loadDay,2500)); } } };
+
+  /* ---------- 📊 الصفحة الرئيسية: «وضع التشغيل الحين» — الصفحة تنفتح مخفية (?snap=1) وترسل الأرقام بنفس حسابات مركز التحكم والأسطول ---------- */
+  var SNAP_C=null;
+  if(NW_SNAP){ let SNAP_T=0, SNAP_FL=null, SNAP_FLAT=0;
+    const sendSnap=d=>{ try{ window.parent.postMessage({type:'nw-snap',d},location.origin); }catch(_){} };
+    async function snapFleet(){ if(Date.now()-SNAP_FLAT<5*60e3) return; SNAP_FLAT=Date.now();
+      try{ const date=iso(new Date()), y=iso(new Date(Date.now()-864e5)), y2=iso(new Date(Date.now()-2*864e5));
+        const [f,ry,ry2]=await Promise.all([auth.call('fleetGet',{}),auth.call('routeDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y2}).catch(()=>null)]);
+        if(!f||!f.ok){ SNAP_FL={no:1}; return; }
+        const F={f,od:{},oy:{},by:(ry&&ry.buses)||{},by2:(ry2&&ry2.buses)||{},date,y}, NT=flNight(F,'today');
+        const tO=NT.rows.reduce((x,r)=>x+r.ok,0), tD=NT.rows.reduce((x,r)=>x+r.dn,0), tR=NT.rows.reduce((x,r)=>x+(r.res||0),0), tot=BUS_DATA.length;
+        const cov=r=>{ const sp=r.ok-r.dn; if(sp<0) return 'def'; if(!r.res) return 'none'; if(sp<=0) return 'zero'; if(sp<r.res) return 'part'; return 'ok'; };
+        SNAP_FL={tot,ok:tO,stop:tot-tO,need:tD,res:tR,sur:tO-tD-tR,rows:NT.rows.filter(r=>r.c!=='غير محدد').map(r=>({g:gN(r.c)||r.c,ok:r.ok,dn:r.dn,res:r.res,diff:r.diff,cov:cov(r),sp:r.ok-r.dn}))};
+      }catch(_){ SNAP_FLAT=0; } }
+    function snapPost(){ try{
+      const today=$('bDate').value===iso(new Date()), g=$('bGar').value, all0=dayItems().filter(it=>gOk(it,g)), act=all0.filter(it=>!it.off);
+      const out={at:Date.now(),date:$('bDate').value,gar:g||'',lim:GLIM()||null,ops:!!OPS_MODE,ready:!!(SCHED&&SCHED.length)};
+      // الرحلات + مركز التحكم (بنفس تصنيف CDC)
+      const C=OPS_MODE&&today?SNAP_C:null;
+      if(C){ const T=C.ALL.filter(x=>!x.y), st=T.filter(C.started), lateS=st.filter(x=>x.s.k==='late'||C.urgS.has(x)||C.sec2.includes(x));
+        out.trips={n:T.length,done:T.filter(x=>x.s.k==='done').length,run:T.filter(x=>C.started(x)&&x.s.k!=='done').length,wait:T.filter(x=>!C.started(x)&&x.s.k!=='done').length,
+          ontime:st.length?Math.round((st.length-lateS.length)/st.length*100):null};
+        const why=x=>C.hard(x)?'hard':C.noOpen(x)?'open':C.depLate(x)?'dep':'arr';
+        out.cdc={urg:C.urg.length,sec:C.sec2.length,rev:C.rev.length,cap:C.capOpen,dep:C.urg.filter(x=>why(x)==='dep'||why(x)==='open').length,arr:C.urg.filter(x=>why(x)==='arr').length,hard:C.urg.filter(x=>why(x)==='hard').length};
+        const it2=(x,lv,k,v)=>({lv,k,v:v||0,duty:x.it.duty,trip:x.t.trip,g:gN(x.it.garage),y:x.y?1:0,bus:busOf(x.it)||''});
+        out.alerts=C.urg.map(x=>{ const w=why(x); return it2(x,'u',w,w==='dep'?C.depLate(x):w==='arr'?C.finOver(x):0); })
+          .concat(C.sec2.map(x=>C.isCap(x)?it2(x,'s','cap'):C.nOI(x)?it2(x,'s','iss'):C.ovdMid(x)?it2(x,'s','mid',C.ovdMid(x)):C.late20(x)?it2(x,'s','late',x.s.d):it2(x,'s','early'))).slice(0,12);
+        const G={}; T.forEach(x=>{ const k=gN(x.it.garage)||'—', o=G[k]||(G[k]={g:k,n:0,done:0,run:0,urg:0,sec:0}); o.n++; if(x.s.k==='done') o.done++; else if(C.started(x)) o.run++; if(C.urgS.has(x)) o.urg++; else if(C.sec2.includes(x)) o.sec++; });
+        out.gars=Object.values(G); }
+      else out.trips={n:act.reduce((a,it)=>a+it.trips.length,0),duties:act.length};
+      // المسارات + الكباتن
+      const drvN=act.reduce((a,it)=>a+it.drivers.length,0), sentN=act.reduce((a,it)=>a+it.drivers.filter(iq=>isSent(it,iq)).length,0);
+      out.drv={duties:act.length,caps:new Set(act.flatMap(it=>it.drivers)).size,nodrv:act.filter(it=>!it.drivers.length).length,subs:(SUBS||[]).length,canc:Object.keys(CANC||{}).length,sent:sentN,of:drvN};
+      // الوردية الحالية (نفس «المطلوب منك الحين» في لوحة الترحيل)
+      const CS=curShift(); if(CS){ out.shift={name:CS.s.name||CS.s.id||'',from:CS.w[0],to:CS.w[1],route:mineList(all0,'route').filter(it=>!it.off&&!dutyDone(it)).length,bus:mineList(all0,'bus').filter(busNeed).length}; }
+      // حافلات الإسناد
+      const SO=(SUP_OPEN||[]).filter(x=>x.status!=='closed'), TD=(SUPS||[]).filter(x=>x.arriveAt&&x.breakAt), rsp=TD.map(x=>minsBetween(x.breakAt,x.arriveAt)).filter(v=>v!=null&&v>=0&&v<600);
+      out.sup={ok:!!SUP_OK,open:SO.length,nosup:SO.filter(x=>!x.supBus).length,today:(SUPS||[]).length,resp:rsp.length?Math.round(rsp.reduce((a,b)=>a+b,0)/rsp.length):null,
+        items:SO.slice(0,4).map(x=>({bus:String(x.brokenBus||''),trip:x.trip||'',sup:String(x.supBus||''),at:x.breakAt||x.createdAt||'',g:gN(x.garage||'')}))};
+      out.fleet=SNAP_FL;
+      sendSnap(out); }catch(e){ sendSnap({err:String(e&&e.message||e),at:Date.now()}); } }
+    const later=()=>{ clearTimeout(SNAP_T); SNAP_T=setTimeout(snapPost,400); };
+    const d0=draw; draw=function(){ const r=d0.apply(this,arguments); later(); return r; };
+    const o0=drawOps; drawOps=function(){ const r=o0.apply(this,arguments); later(); return r; };
+    const fl=()=>{ if(DUTIES.length) snapFleet().then(later); };
+    setTimeout(fl,1500); setInterval(fl,60e3);
+    window.addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.type==='nw-snap-req'){ SNAP_FLAT=0; if(OPS_MODE) opsLoad(true); fl(); later(); } });
+  }
   loadDay();
 })();
 </script>
