@@ -5458,7 +5458,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(e.target.closest('[data-flap]')){ const S=FL.f.status, U=FL.f.usage||{};
       const list=BUS_DATA.map(([b])=>b).filter(b=>!(S[b]||{}).gar&&flSug(U[b])).map(b=>({bus:b,gar:flSug(U[b]),st:(S[b]||{}).st||'',note:(S[b]||{}).note||''}));
       if(!list.length) return; const cnt={}; list.forEach(x=>cnt[x.gar]=(cnt[x.gar]||0)+1);
-      if(!confirm('اعتماد الكراج المقترح لـ '+list.length+' حافلة (كراج آخر رحلة نفّذتها):\n\n'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([g,n])=>g+': '+n).join('\n')+'\n\nالحالة والملاحظة تبقى زي ما هي. متأكد؟')) return;
+      if(!confirm('اعتماد الكراج المقترح لـ '+list.length+' حافلة (المدينة اللي انتهت فيها آخر رحلة):\n\n'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([g,n])=>g+': '+n).join('\n')+'\n\nالحالة والملاحظة تبقى زي ما هي. متأكد؟')) return;
       const bt=e.target.closest('[data-flap]'); bt.disabled=true; bt.textContent='⏳ جاري الحفظ...';
       (async()=>{ try{ for(let i=0;i<list.length;i+=100){ const j=await auth.call('fleetSave',{rec:{list:list.slice(i,i+100)}}); if(!j||!j.ok) throw new Error((j&&j.error)||''); list.slice(i,i+100).forEach(x=>{ S[x.bus]={gar:x.gar,st:x.st,note:x.note,by:j.by,at:j.at}; }); } flDraw(); }
         catch(err){ alert('ما انحفظ: '+(err.message==='FORBIDDEN'?'ما عندك صلاحية تعديل الحافلات':err.message||'تأكد من النت')); FL=null; fleetPage(); } })(); return; } if(e.target.closest('[data-flx]')){ history.replaceState(null,'',location.pathname+location.search); repHash(); } });
