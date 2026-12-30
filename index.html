@@ -5194,8 +5194,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // Standard و Wheelchair نفس النوع في حسابات الاحتياج (غرفة العمليات تعدّل في نظام الإركاب) — VIP لحاله
   const flCatG=b=>flCat(b)==='VIP'?'VIP':'STD', flTypeG=t=>flType(t)==='VIP'?'VIP':'STD';
   const FL_CATG={VIP:['⭐ VIP','#7c3aed'],STD:['🚌 Standard / ♿ Wheelchair','#2563eb']};
-  // اقتراح الكراج: كراج آخر رحلة نفّذتها الحافلة (البدائل وقت الأعطال تنسجل في نظام الإسناد)
-  const flDutyGar=d=>garOf((DUTIES.find(t=>t.duty===d)||{disp:{}}).disp.disp||'');
+  // اقتراح الكراج: المدينة اللي انتهت فيها آخر رحلة نفّذتها الحافلة (البدائل وقت الأعطال تنسجل في نظام الإسناد)
+  // كراج الحافلة المقترح = المدينة اللي انتهت فيها آخر رحلة لها (مو كراج خروج الواجب)
+  const flDutyGar=d=>{ const it=DUTIES.find(t=>t.duty===d); if(!it) return ''; const sp=sugSpan(it); return (sp&&garOf(sp.to))||garOf((it.disp||{}).disp||'')||''; };
   const flSugD=u=>{ if(!u||!u.duty) return null; const g=flDutyGar(u.duty); return g?{g,d:String(u.last||'').split('-').reverse().slice(0,2).join('/')}:null; };
   const flSug=u=>(flSugD(u)||{}).g||'';
   // الاحتياط المطلوب لكل كراج (عدد مو حافلات ثابتة) — الشميسي الكراج الرئيسي: الباقي حسب الجاهزية
