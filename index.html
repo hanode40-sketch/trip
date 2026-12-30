@@ -5265,7 +5265,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!D.length){ A.err='الفترة غلط'; return flDraw(); }
     A.busy=1; A.err=''; A.from=from; A.to=to; flDraw();
     try{ const RD=[]; for(let i=0;i<D.length;i+=6){ const part=await Promise.all(D.slice(i,i+6).map(d=>auth.call('routeDay',{date:d}).catch(()=>null))); RD.push(...part); }
-      const sp=await auth.call('supportRange',{from,to}).catch(()=>null);
+      const sTo=to<FL.date?FL.date:to, [sp,sr]=await Promise.all([auth.call('supportRange',{from,to}).catch(()=>null),auth.call('fleetSugRep',{from,to:sTo}).catch(()=>null)]);
       const DM={}; DUTIES.forEach(it=>{ if(!it.extra) DM[it.duty]=it; });
       const days=[], G={}, hist={}; const g0=g=>G[g]=G[g]||{need:[],used:[],sub:[],wNeed:[],brk:[],miss:[]};
       D.forEach((d,i)=>{ const grp={}; DUTIES.forEach(it=>{ if(it.extra||!flDays(it.days,d)) return; const k=flGroup(it.duty); const x=grp[k]=grp[k]||{gar:'',type:flTypeG(it.bus||(it.trips[0]||{}).bus),du:[]}; x.du.push(it.duty); if(!x.gar) x.gar=it.garage||''; });
@@ -5281,9 +5281,28 @@ html.nw-ro [data-fnok]{pointer-events:none}
         Object.keys({...need,...used}).forEach(g=>{ g0(g); G[g].need[i]=need[g]||0; G[g].used[i]=used[g]?used[g].size:0; G[g].sub[i]=sub[g]?sub[g].size:0; G[g].wNeed[i]=wN[g]||0; G[g].miss[i]=miss[g]||[]; }); });
       const items=(sp&&sp.items)||[]; items.forEach(x=>{ g0(x.garage||'غير محدد').brk.push(x); });
       const multi=Object.entries(hist).filter(([b,s])=>s.size>1);
-      A.res={D,days,G,items,multi:multi.length,busN:Object.keys(hist).length,top:multi.sort((a,b)=>b[1].size-a[1].size).slice(0,8).map(([b,s])=>[b,[...s]])}; }
+      A.res={sug:{rows:sr&&sr.ok?sr.rows:null,err:sr&&!sr.ok?sr.error:(!sr?'no':''),to:sTo},D,days,G,items,multi:multi.length,busN:Object.keys(hist).length,top:multi.sort((a,b)=>b[1].size-a[1].size).slice(0,8).map(([b,s])=>[b,[...s]])}; }
     catch(e){ A.err=e.message||String(e); }
     A.busy=0; if(PG==='fleet') flDraw(); }
+  // 💡 اعتماد الحافلة المقترحة (من لوحة الترحيل)
+  function flSugHtml(R,dn){ const S=R.sug||{}, from=FL_AN.from;
+    let h=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 4px">💡 اعتماد الحافلة المقترحة</h3><div class="bnote" style="margin:0 0 10px">من ${esc(from.split('-').reverse().join('/'))} إلى ${esc(String(S.to||'').split('-').reverse().join('/'))}${S.to!==FL_AN.to?' (يشمل اليوم)':''} · الواجبات اللي طلع لها اقتراح في لوحة الترحيل، والحافلة اللي انسكنت في الأخير.</div>`;
+    if(!S.rows) return h+`<div class="fk-note">${S.err==='no'||!S.err?'ما قدرت أجيب التقرير — تأكد إن آخر نسخة من السيرفر منشورة.':esc(S.err)}</div></div>`;
+    if(!S.rows.length) return h+'<div class="bnote">ما فيه واجبات طلع لها اقتراح خلال الفترة (الاقتراح بدأ يوم 30/12، وما يشمل كراج الشميسي).</div></div>';
+    const DG={}; DUTIES.forEach(it=>{ if(!it.extra) DG[it.duty]=it.garage||''; });
+    const L=S.rows.map(r=>({...r,g:DG[r.duty]||'غير محدد',ok:r.bus===r.sug})).sort((a,b)=>(b.d+b.at).localeCompare(a.d+a.at));
+    const n=L.length, ok=L.filter(x=>x.ok).length, no=n-ok, noR=L.filter(x=>!x.ok&&!x.note).length, pc=(a,b)=>b?Math.round(a/b*100):0;
+    const kc=(t,v,s,c)=>`<div class="fk" style="--c:${c}"><div class="fk-h"><span class="fk-t">${t}</span></div><div class="fk-big" style="color:${c}">${v}</div><div class="fk-lb">${s}</div></div>`;
+    h+=`<div class="fk-w" style="margin-bottom:10px">${kc('📋 واجبات لها اقتراح',n,'خلال الفترة','#0f766e')}${kc('✅ اعتمد المقترحة',ok,pc(ok,n)+'% من الواجبات','#16a34a')}${kc('↩️ ما اعتمدها',no,pc(no,n)+'% · بسبب مكتوب '+(no-noR),'#ea580c')}${kc('⚠️ بدون سبب',noR,noR?'سكّن غيرها بدون ما يكتب السبب':'كل الحالات مكتوب سببها',noR?'#dc2626':'#64748b')}</div>`;
+    const grp=(f,lbl)=>{ const G={}; L.forEach(x=>{ const k=f(x)||'—', o=G[k]=G[k]||{n:0,ok:0}; o.n++; if(x.ok) o.ok++; });
+      return `<div style="flex:1;min-width:260px"><table class="ops-t"><thead><tr><th>${lbl}</th><th>لها اقتراح</th><th>اعتمد</th><th>النسبة</th></tr></thead><tbody>${Object.entries(G).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>{ const p=pc(o.ok,o.n); return `<tr><td><b>${esc(k)}</b></td><td class="n">${o.n}</td><td class="n">${o.ok}</td><td class="n"><b style="color:${p>=80?'#16a34a':p>=50?'#ea580c':'#dc2626'}">${p}%</b></td></tr>`; }).join('')}</tbody></table></div>`; };
+    h+=`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px">${grp(x=>x.g,'الكراج')}${grp(x=>x.by,'سكّنها')}</div>`;
+    const NO=L.filter(x=>!x.ok);
+    if(NO.length){ const RS={}; NO.forEach(x=>{ const k=x.note||'بدون سبب'; RS[k]=(RS[k]||0)+1; });
+      h+=`<div class="fk-oc" style="margin-bottom:8px;flex-wrap:wrap">${Object.entries(RS).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<span${k==='بدون سبب'?' style="color:#dc2626"':''}>${esc(k)} <b>${c}</b></span>`).join('')}</div>
+        <div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>التاريخ</th><th>الواجب</th><th>الكراج</th><th>المقترحة</th><th>انسكنت</th><th>السبب</th><th>سكّنها</th><th>الوقت</th></tr></thead><tbody>${NO.map(x=>`<tr><td>${esc(dn(x.d))}</td><td><b>${esc(x.duty)}</b></td><td>${esc(x.g)}</td><td class="n">${esc(x.sug)}</td><td class="n"><b>${x.bus?esc(x.bus):'<span style="color:#dc2626">شالها</span>'}</b></td><td>${x.note?esc(x.note):'<b style="color:#dc2626">بدون سبب</b>'}</td><td>${esc(x.by||'')}</td><td dir="ltr">${esc(String(x.at||'').slice(5,16))}</td></tr>`).join('')}</tbody></table></div>`; }
+    else h+='<div class="bnote">✅ كل الواجبات اعتمد فيها المرحّل الحافلة المقترحة.</div>';
+    return h+'</div>'; }
   function flAnHtml(){ const A=FL_AN, R=A.res;
     let h=`<div class="rp" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📈 تحليل الفترة</h3><label class="bnote" style="margin:0">من تاريخ <input type="date" data-fan="from" value="${esc(A.from)}" style="font:inherit;padding:6px"></label><label class="bnote" style="margin:0">إلى تاريخ <input type="date" data-fan="to" value="${esc(A.to)}" style="font:inherit;padding:6px"></label>
       <button class="bbtn sm" data-fang>${A.busy?'⏳ جاري التحليل...':'🔍 حلّل'}</button><span class="bnote" style="margin:0">أقصى فترة 31 يوم</span>${A.err?`<span class="fk-note">${esc(A.err)}</span>`:''}</div>`;
@@ -5310,6 +5329,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const rep={}; R.items.forEach(x=>{ if(x.brokenBus) rep[x.brokenBus]=(rep[x.brokenBus]||0)+1; }); const rp=Object.entries(rep).filter(([b,c])=>c>1); if(rp.length) N.push(`🔁 حافلات تكرر عطلها: ${rp.map(([b,c])=>b+' ('+c+' مرات)').join('، ')}.`);
     if(R.busN) N.push(`🔀 ${R.multi} من ${R.busN} حافلة اشتغلت على أكثر من خط خلال الفترة — الحافلات تتنقل بين الكراجات مع الخطوط الطويلة، فالكراج الثابت ما يعكس مكانها الفعلي.`);
     h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">💡 أهم الملاحظات</h3><div style="display:flex;flex-direction:column;gap:6px;font-size:14px">${N.map(x=>`<div>${x}</div>`).join('')||'<div class="bnote">ما فيه ملاحظات.</div>'}</div></div>`;
+    h+=flSugHtml(R,dn);
     // 🔍 أسباب الفرق
     { const dd2=R.days.filter(x=>x.has), lines={}; dd2.forEach(x=>{ x.splits.forEach(z=>{ const l=z.k.split('#')[0]; lines[l]=(lines[l]||0)+1; }); });
       const topL=Object.entries(lines).sort((a,b)=>b[1]-a[1]).slice(0,6);
