@@ -2225,9 +2225,11 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const GKNOWN=['الشميسي','الرياض','المدينة','تبوك','جازان','خميس مشيط','حائل','البشائر','بريدة'];
   let MYG=null; const myG=()=>MYG||(MYG=(auth.garages||(auth.user&&auth.user.g)||[]).map(g=>{ const x=String(g).replace(/كراج/g,'').trim(); return GKNOWN.includes(x)?x:(garOf(x)||''); }).filter(Boolean));
   const isDisp=String(auth.role||'').replace(/\u0651/g,'').trim()==='مرحل';
-  const gOk=(it,g)=>{ if(g) return it.garage===g; const l=GLIM(); return !l||l.includes(it.garage); };
+  // كراج الشميسي يتابع مهام بريدة والبشائر (تظهر عنده مع رحلاته، وتبقى لها فلترتها الخاصة)
+  const GSUB={'الشميسي':['بريدة','البشائر']}, gIn=(g,x)=>x===g||(GSUB[g]||[]).includes(x);
+  const gOk=(it,g)=>{ if(g) return gIn(g,it.garage); const l=GLIM(); return !l||l.some(x=>gIn(x,it.garage)); };
   const GLIM=()=>{ const r=String(auth.role||'').replace(/\u0651/g,'').trim(); if(r==='مدير'||r==='مدير تنفيذي') return null; const g=myG(); return g.length?g:null; };   // الدور مكتوب «مرحّل» بالشدة
-  const canSwap=it=>canUp||(isDisp&&(!myG().length||myG().includes(it.garage)));   // المرحّل يبدّل في واجبات كراجه
+  const canSwap=it=>canUp||(isDisp&&(!myG().length||myG().some(x=>gIn(x,it.garage))));   // المرحّل يبدّل في واجبات كراجه
   const BUS={ 'VIP':['#d4a017','#fef3c7','#92400e','VIP'], 'WHEELCHAIR':['#0ea5e9','#e0f2fe','#075985','كراسي متحركة'], 'STANDARD':['#94a3b8','#f1f5f9','#334155','عادي'] };
   const GAR=[[/shumays|shumais|yanbu|jeddah|makkah|mecca|الشميسي|جدة|مكة|ينبع/i,'الشميسي'],[/riyadh/i,'الرياض'],[/madinah|medina|rafha/i,'المدينة'],[/tabuk|haql/i,'تبوك'],[/jazan|jizan/i,'جازان'],[/khamis/i,'خميس مشيط'],[/hail/i,'حائل'],[/bashayer/i,'البشائر'],[/buraydah|qassim/i,'بريدة']];
   const garOf=s=>{ for(const [re,g] of GAR) if(re.test(s||'')) return g; return ''; };
@@ -4359,7 +4361,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     catch(_){ SPECS=[]; }
   }
   const spBus=b=>{ const x=BUSL.find(r=>String(r[0])===String(b)); return x?x[1]:''; };
-  const specMine=()=>{ const g=$('bGar').value; return SPECS.filter(x=>!g||gN(x.garage)===g||x.garage===g); };
+  const specMine=()=>{ const g=$('bGar').value; return SPECS.filter(x=>!g||gIn(g,gN(x.garage))||x.garage===g); };
   const specItem=x=>`<div class="spi"><b>${x.type==='اختبار حافلة'?'🔧':'🚌'} ${esc(x.type)} · حافلة ${esc(x.bus)}${x.plate?' ('+esc(x.plate)+')':''} · ${esc(x.name)}</b>
         ${x.backAt?`<span class="sptag in">✅ عادت ${esc(x.backAt)}</span>`:`<span class="sptag out">🟡 خارج الكراج</span>`}
         <div class="m">🕐 خروج ${esc(x.out)}${x.back?' · العودة المتوقعة '+esc(x.back):''} · 📍 ${esc(x.dest)}${x.garage?' · كراج '+esc(x.garage):''}</div>
