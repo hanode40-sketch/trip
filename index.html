@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230a"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230b"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 /* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
 var NW_SNAP=/[?&]snap=1/.test(location.search)&&window.parent!==window; if(NW_SNAP){ window.alert=function(){}; window.confirm=function(){return false}; window.prompt=function(){return null}; }   // الصفحة الرئيسية تحمّلها مخفية عشان «وضع التشغيل الحين»
@@ -2925,8 +2925,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(op||any) return started?{k:'o',t:'🟠 فتح الرابط وما سجّل'}:{k:'g',t:'🟢 فتح الرابط'+(op?' '+op.at:'')};
       if(!OPEN_LIVE) return null;
       const sent=sentOf(x.it,iq).some(z=>z.kind==='مسار'||z.kind==='بطاقة');   // المسار وبطاقة الحافلة الثنتين فيها الرابط
-      if(!started&&left!=null&&left>15) return {k:'n',t:sent?'⚪ لسا ما فتح الرابط':'⚪ لسا ما انرسل له الرابط'};
-      return {k:'r',t:sent?'🔴 ما فتح الرابط':'🔴 ما انرسل له الرابط',sent}; };
+      if(!started&&left!=null&&left>15) return {k:'n',t:sent?'⚪ لم يفتح رابط الرحلة بعد':'⚪ لسا ما انرسل له الرابط'};
+      return {k:'r',t:sent?'🔴 لم يفتح رابط الرحلة':'🔴 ما انرسل له الرابط',sent}; };
     // قبل المغادرة بـ 15 د (أو تأخرت) وولا كابتن فتح الرابط = تدخل فوري
     const noOpen=x=>{ if(!OPEN_LIVE||x.y||!today||x.s.k!=='wait'&&!(x.s.k==='late'&&!started(x))) return false; const left=leftMin(x); if(left==null) return false;
       return left<=15&&left>=-120&&x.it.drivers.length>0&&x.it.drivers.every(iq=>{ const d=drvSt(x,iq); return d&&d.k==='r'; }); };
@@ -2964,8 +2964,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     // العدادات = فلاتر (اضغط يعرض هذي بس، واضغط مرة ثانية يرجع الكل)
     const tile=(k,n,lbl,bg,fg)=>{ const on=OPS_CF.has(k), z=!n; if(z){ bg='#f1f5f9'; fg='#475569'; } return `<button type="button" data-cf="${k}" style="text-align:start;font:inherit;cursor:pointer;background:${bg};border-radius:12px;padding:8px 12px;border:${on?'3px solid '+fg:'3px solid transparent'};box-shadow:${on?'0 2px 8px rgba(0,0,0,.15)':'none'}">
       <div style="font-size:14px;font-weight:800;color:${fg};white-space:nowrap">${lbl}</div><div style="display:flex;justify-content:space-between;align-items:end;gap:6px"><span style="font-size:28px;font-weight:900;color:${fg}">${n}</span><span style="font-size:11px;color:${fg};opacity:.8">${on?'✓ مختار':''}</span></div></button>`; };
-    const tiles=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 4px">
-      ${tile('urg',urg.length,'🔴 تدخل فوري','#fee2e2','#b91c1c')}${tile('sec',sec2.length,'🟡 تدخل ثانوي','#fef9c3','#854d0e')}${tile('rev',rev.length,'🟠 تحتاج مراجعة','#ffedd5','#c2410c')}${tile('cap',capOpen,'🚨 بلاغات مفتوحة','#fef3c7','#92400e')}
+    const tiles=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0 4px">
+      ${tile('urg',urg.length,'🔴 تدخل فوري','#fee2e2','#b91c1c')}${tile('sec',sec2.length,'🟡 حالات تتطلب المتابعة','#fef9c3','#854d0e')}${tile('rev',rev.length,'🟠 حالات قيد المراجعة','#ffedd5','#c2410c')}${tile('cap',capOpen,'🚨 بلاغات مفتوحة','#fef3c7','#92400e')}
       ${tile('run',run.length,'🟢 رحلات منتظمة','#dcfce7','#166534')}${tile('upc',upc.length,'🔵 مغادرة خلال ساعة','#dbeafe','#1d4ed8')}${tile('done',done.length,'✅ مكتملة','#f1f5f9','#334155')}</div>
       <div class="bnote" style="margin:0 0 10px">اضغط على مؤشر أو أكثر عشان تعرض رحلاته بس${OPS_CF.size?` · <button class="bbtn sm" data-cf="all">✕ عرض الكل</button>`:''}</div>`;
     const lastEv=x=>{ let li=-1; x.s.R.forEach((r,i)=>{ if(r&&(r.arr||r.dep)) li=i; }); if(li<0) return ''; const r=x.s.R[li], st=x.s.S[li].st;
@@ -3021,7 +3021,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const status=(x,mode)=>{ const S=x.s, tags=[], lat=S.d;
       let main;
       if(mode==='rev'){
-        if(S.rv) main=pill('🔎 تحتاج مراجعة · '+S.rv+' محطة','#c2410c','#ffedd5');
+        if(S.rv) main=pill('🔎 قيد المراجعة · '+S.rv+' محطة','#c2410c','#ffedd5');
         else if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('🟠 ما انسجل الوصول','#c2410c','#ffedd5');
         else if(oldNoDep(x)) main=pill('🟠 ما انسجلت المغادرة · موعدها '+esc(x.t.t0),'#c2410c','#ffedd5');
         else if(ear(x)) main=pill('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#92400e','#fef3c7');
@@ -3031,12 +3031,12 @@ html.nw-ro [data-fnok]{pointer-events:none}
       } else if(mode==='need'||mode==='stale'||mode==='sec'){
         const sl=isCap(x)?Math.max(0,...capList().filter(v=>v.c.trip===x.t.trip&&!v.done).map(supLateMin)):0;
         const ov=(v,t)=>tags.unshift(tag(v>ALLOW_MIN?'⛔ تجاوز المسموح ('+ALLOW_MIN+' د)':'⏳ باقي '+(ALLOW_MIN-v)+' د على المسموح ('+ALLOW_MIN+' د)',v>ALLOW_MIN?'#7f1d1d':'#b45309'));
-        if(mode==='need'){ const w=why(x); tags.push(tag(w==='hard'?'🔧 عطل / حادث':w==='dep'?'🚩 المغادرة من المحطة الأولى':'🏁 الوصول للمحطة الأخيرة','#7f1d1d')); }
-        if(mode==='need'&&!sl&&!hard(x)&&finOver(x)){ main=pill('🏁 ما وصل المحطة الأخيرة · فات موعدها بـ '+finOver(x)+' د','#b91c1c','#fee2e2'); ov(finOver(x)); }
-        else if(mode==='need'&&!sl&&!hard(x)&&depLate(x)){ main=pill('🚩 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2'); ov(depLate(x)); }
+        if(mode==='need'){ const w=why(x); tags.push(tag(w==='hard'?'🔧 عطل / حادث':w==='dep'?'🚩 مغادرة محطة الانطلاق':'🏁 الوصول للمحطة النهائية','#7f1d1d')); }
+        if(mode==='need'&&!sl&&!hard(x)&&finOver(x)){ main=pill('🏁 تجاوز موعد الوصول المجدول للمحطة النهائية · '+finOver(x)+' د','#b91c1c','#fee2e2'); ov(finOver(x)); }
+        else if(mode==='need'&&!sl&&!hard(x)&&depLate(x)){ main=pill('🚩 لم تُسجَّل مغادرة محطة الانطلاق · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2'); ov(depLate(x)); }
         else if(sl) main=pill('🔴 ما انعيّنت حافلة إسناد · '+sl+' د','#b91c1c','#fee2e2');
         else if(mode==='need'&&hard(x)&&isCap(x)) main=pill('🔧 بلاغ عطل / حادث من الكابتن','#b91c1c','#fee2e2');
-        else if(noOpen(x)) main=pill('🔴 ما فتح الرابط · تطلع '+esc(x.t.t0),'#b91c1c','#fee2e2');
+        else if(noOpen(x)) main=pill('🔴 لم يفتح السائق رابط الرحلة · تطلع '+esc(x.t.t0),'#b91c1c','#fee2e2');
         else if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
         else if(S.k==='late'&&!started(x)) main=pill('🔴 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2');
         else if(ovd(x)) main=pill('⚠️ ما وصل المحطة التالية · فات بـ '+ovd(x)+' د',mode==='sec'?'#854d0e':'#b91c1c',mode==='sec'?'#fef9c3':'#fee2e2');
@@ -3046,7 +3046,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         else if(nOI(x)) main=pill('⚠️ مشكلة مفتوحة','#b91c1c','#fee2e2');
         else if(ear(x)) main=pill('🟡 غادر قبل الموعد','#92400e','#fef3c7');
         else main=pill(esc(S.lbl),'#b91c1c','#fee2e2');
-        if(S.rv) tags.push(tag('🔎 '+S.rv+' محطة تحتاج مراجعة','#c2410c'));
+        if(S.rv) tags.push(tag('🔎 '+S.rv+' محطة قيد المراجعة','#c2410c'));
         if(isCap(x)&&!/بلاغ/.test(main)) tags.push(tag('🚨 بلاغ كابتن','#b45309'));
         if(nOI(x)&&!/مشكلة مفتوحة/.test(main)) tags.push(tag('⚠️ '+nOI(x)+' مشكلة مفتوحة','#dc2626'));
         if(ear(x)&&!/قبل الموعد/.test(main)) tags.push(tag('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#b45309'));
@@ -3081,8 +3081,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
     let h=''; const F=OPS_CF, on=k=>!F.size||F.has(k);
     if(on('urg')) h+=sec('🔴 تدخل فوري','#b91c1c',urg,'need',0,` <span style="font-size:12px;font-weight:700">· 🚩 مغادرة ${nW('dep')} · 🏁 وصول ${nW('arr')} · 🔧 عطل/حادث ${nW('hard')}</span>`)||(F.size?'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل فوري الحين</div>':'');
     if(!F.size&&!urg.length) h+='<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل فوري الحين</div>';
-    if(on('sec')) h+=sec('🟡 تدخل ثانوي — المحطات الوسطية','#854d0e',sec2,'sec')||(F.has('sec')?'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل ثانوي الحين</div>':'');
-    if(on('rev')) h+=sec('🟠 تحتاج مراجعة','#c2410c',rev,'rev');
+    if(on('sec')) h+=sec('🟡 حالات تتطلب المتابعة — المحطات الوسطية','#854d0e',sec2,'sec')||(F.has('sec')?'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ لا توجد حالات تتطلب المتابعة حاليًا</div>':'');
+    if(on('rev')) h+=sec('🟠 حالات قيد المراجعة','#c2410c',rev,'rev');
     if(F.has('cap')) h+=sec('🟡 رحلات فيها بلاغ مفتوح','#92400e',capL,'need')||'<div class="bnote" style="margin:6px 0">ما فيه رحلات فيها بلاغ مفتوح.</div>';
     if(on('run')) h+=sec('🟢 رحلات منتظمة','#166534',run,'run');
     if(on('upc')) h+=sec('🔵 مغادرة خلال ساعة','#1d4ed8',upc,'upc','upc');
@@ -3115,7 +3115,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const EAR=opsEarly(s.S,s.R), RV=s.RV||{};
       let inBus=0; const rows=s.S.map((st,i)=>{ const r=s.R[i]||{}, on=+r.on||0, off=+r.off||0; if(!r.skip) inBus+=on-off; const dis=opsCanW()?'':' disabled', first=i===0, last=i===s.S.length-1;
         return `<tr class="${r.skip?'ops-skip':''}" data-ops="${esc(t.trip)}" data-seq="${i}" data-st="${esc(st.st)}" data-duty="${esc(it.duty)}">
-          <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}${RV[i]?` <span class="ops-rv">🔎 تحتاج مراجعة</span>`:''}${RV[i]&&RV[i].c?`<div class="bnote" style="margin:0;color:#6d28d9">ضغط «${RV[i].c.kind==='dep'?'غادرت':'وصلت'}» <b dir="ltr">${esc(RV[i].c.at)}</b> ${+RV[i].c.lat&&RV[i].c.dist!==''&&RV[i].c.dist!=null?`وهو بعيد ${rvKm(RV[i].c.dist)} · <a href="https://www.google.com/maps/search/?api=1&query=${+RV[i].c.lat},${+RV[i].c.lng}" target="_blank" rel="noopener">📍 مكانه</a>`:'❔ بدون موقع (GPS مقفل)'}</div>`:''}${!RV[i]&&RV_OK.test(r.note)?`<div class="bnote" style="margin:0;color:#6d28d9">✔ تمت المراجعة: ${esc(hpv(r.note,'تمت المراجعة')||'')}</div>`:''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
+          <td class="n">${i+1}</td><td><b>${esc(st.st)}</b>${r.skip?' <span class="ops-bad">⏭ سكيب</span>':''}${RV[i]?` <span class="ops-rv">🔎 قيد المراجعة</span>`:''}${RV[i]&&RV[i].c?`<div class="bnote" style="margin:0;color:#6d28d9">ضغط «${RV[i].c.kind==='dep'?'غادرت':'وصلت'}» <b dir="ltr">${esc(RV[i].c.at)}</b> ${+RV[i].c.lat&&RV[i].c.dist!==''&&RV[i].c.dist!=null?`وهو بعيد ${rvKm(RV[i].c.dist)} · <a href="https://www.google.com/maps/search/?api=1&query=${+RV[i].c.lat},${+RV[i].c.lng}" target="_blank" rel="noopener">📍 مكانه</a>`:'❔ بدون موقع (GPS مقفل)'}</div>`:''}${!RV[i]&&RV_OK.test(r.note)?`<div class="bnote" style="margin:0;color:#6d28d9">✔ تمت المراجعة: ${esc(hpv(r.note,'تمت المراجعة')||'')}</div>`:''}<div class="bnote" style="margin:0">${st.arr?'وصول '+esc(st.arr):''}${st.arr&&st.dep?' · ':''}${st.dep?'مغادرة '+esc(st.dep):''}</div></td>
           <td>${first?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="arr" value="${esc(r.arr||'')}"${dis}><button class="bbtn sm" data-now="arr"${dis}>الآن</button></div>${r.arr&&st.arr?dTag(dMin(r.arr,st.arr)):''}`}</td>
           <td>${last?'—':`<div class="ops-tm"><input type="text" class="t24" inputmode="numeric" maxlength="5" placeholder="--:--" dir="ltr" autocomplete="off" data-f="dep" value="${esc(isEst(r)?'':(r.dep||''))}"${dis}><button class="bbtn sm" data-now="dep"${dis}>الآن</button></div>${isEst(r)&&!(EAR[i]&&!EAR[i].real&&EAR[i].min)?'<span class="bnote" style="margin:0;font-size:11px">⏳ ما ضغط «غادرت»</span>':''}${EAR[i]&&EAR[i].far&&!RV[i]?'<span class="ops-bad">⚠️ غادر قبل ما يضغط «غادرت» (ضغطه بعيد عن المحطة)</span>':''}${dvCell(i,r,st,EAR[i],dis)}`}</td>
           <td>${last?'—':`<input type="number" min="0" max="999" inputmode="numeric" data-f="on" value="${esc(r.on||'')}" class="ops-n"${dis}>`}</td>
@@ -3128,7 +3128,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
           <div><b style="font-size:16px">${esc(t.trip)}</b> <span class="bnote" style="margin:0">واجب ${esc(it.duty)}${busOf(it)?' · 🚌 '+esc(busOf(it)):''}</span>
             <div style="font-size:13px">${esc(t.fr)} → ${esc(t.to)} · <b dir="ltr">${esc(t.t0)}–${esc(t.t1)}</b></div>
             <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px">${it.drivers.map(iq=>drvCtc(iq)).join('')}</div></div>
-          <div style="text-align:end"><span class="ops-st">${s.lbl}</span>${dep0?`<div class="bnote" style="margin:0">غادرت <b dir="ltr">${esc(dep0)}</b> ${dTag(dd)}</div>`:''}${lastR&&lastR.arr?`<div class="bnote" style="margin:0">وصلت <b dir="ltr">${esc(lastR.arr)}</b> ${dTag(da)}</div>`:''}${openI?`<div class="ops-bad">⚠️ ${openI} مشكلة مفتوحة</div>`:''}${s.rv?`<div><span class="ops-rv">🔎 ${s.rv} محطة تحتاج مراجعة</span></div>`:''}<div class="bnote" style="margin:0">${op?'▲ إخفاء':'▼ التفاصيل'}</div></div></div>
+          <div style="text-align:end"><span class="ops-st">${s.lbl}</span>${dep0?`<div class="bnote" style="margin:0">غادرت <b dir="ltr">${esc(dep0)}</b> ${dTag(dd)}</div>`:''}${lastR&&lastR.arr?`<div class="bnote" style="margin:0">وصلت <b dir="ltr">${esc(lastR.arr)}</b> ${dTag(da)}</div>`:''}${openI?`<div class="ops-bad">⚠️ ${openI} مشكلة مفتوحة</div>`:''}${s.rv?`<div><span class="ops-rv">🔎 ${s.rv} محطة قيد المراجعة</span></div>`:''}<div class="bnote" style="margin:0">${op?'▲ إخفاء':'▼ التفاصيل'}</div></div></div>
         ${opsQuick(it,t,s,op)}${op?`<div class="ops-b">${(()=>{ const n=s.R.filter((r,i)=>i>0&&i<s.S.length-1&&isEst(r)).length, m=s.S.length-2; return n>=2?`<div class="bnote" style="margin:0 0 6px;color:#c2410c;font-weight:700">⏳ الكابتن ما ضغط «غادرت» في ${n} من ${m} محطة بالطريق — أوقات المغادرة فاضية (ما تنعرض التقديرية)</div>`:''; })()}<div style="overflow-x:auto"><table class="ops-t"><thead><tr><th>#</th><th>المحطة (المجدول)</th><th>الوصول الفعلي</th><th>المغادرة الفعلية</th><th>ركوب</th><th>نزول</th><th>داخل الباص</th><th>سبب التأخير</th><th>الكابتن اللي سجّل</th><th>المراجعة</th></tr></thead><tbody>${rows}</tbody></table></div>
           <div style="margin-top:8px">${iss.map(i=>`<div class="ops-i ${i.status==='مفتوح'?'open':''}">⚠️ <b>${esc(i.kind)}</b>${i.station?' — '+esc(i.station):''} · ${esc(i.note)} <span class="bnote" style="margin:0">(${esc(i.by)} · ${esc(String(i.at).slice(11,16))} · ${esc(i.status)})</span>
               ${opsCanW()&&i.status==='مفتوح'?`<button class="bbtn sm" data-isolve="${esc(i.id)}">✓ تم الحل</button>`:''}</div>`).join('')}
