@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230f"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230g"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 /* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
 var NW_SNAP=/[?&]snap=1/.test(location.search)&&window.parent!==window; if(NW_SNAP){ window.alert=function(){}; window.confirm=function(){return false}; window.prompt=function(){return null}; }   // الصفحة الرئيسية تحمّلها مخفية عشان «وضع التشغيل الحين»
@@ -5499,8 +5499,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
             const bar=segs=>`<div class="fk-bar" style="height:10px">${segs.map(([w,c,op,cls])=>`<i ${cls?`class="${cls}"`:''} style="width:${w}%;${c?'background:'+c+';':''}opacity:${op||1}"></i>`).join('')}</div>`;
             const lg=a=>`<div class="fk-lg">${a.map(([c,t,cls])=>`<span><i ${cls?`class="${cls}"`:`style="background:${c}"`}></i>${t}</span>`).join('')}</div>`;
             const cA=pa>=95?'#16a34a':pa>=60?'#f59e0b':'#dc2626';
-            const k1=`<div class="fk" style="--c:#0f766e"><div class="fk-h"><span class="fk-t">🚍 الحافلات المخصصة اليوم</span><span class="fk-b">${nN} واجب</span></div>
-              <div class="fk-m"><div><div class="fk-lb">متعيّنة من احتياج اليوم</div><div class="fk-big" dir="ltr" style="text-align:start">${nA}<span style="font-size:20px;opacity:.55"> / ${nN}</span></div><div class="fk-lb">${nA>=nN?'✅ التعيين مكتمل':'باقي '+(nN-nA)+' واجب بدون حافلة'}</div></div>${ring(pa,cA,'التعيين')}</div></div>`;
+            const k1=`<div class="fk" style="--c:#0f766e"><div class="fk-h"><span class="fk-t">🚍 الحافلات المخصصة اليوم</span><span class="fk-b">${nN} مهمة تشغيلية</span></div>
+              <div class="fk-m"><div><div class="fk-lb">متعيّنة من احتياج اليوم</div><div class="fk-big" dir="ltr" style="text-align:start">${nA}<span style="font-size:20px;opacity:.55"> / ${nN}</span></div><div class="fk-lb">${nA>=nN?'✅ التعيين مكتمل':'باقي '+(nN-nA)+' مهمة بدون حافلة'}</div></div>${ring(pa,cA,'التعيين')}</div>
+              <div class="fk-lb" style="margin-top:6px;opacity:.8">ℹ️ ${(()=>{ try{ return dayItems().filter(it=>!it.off).length; }catch(_){ return '—'; } })()} واجب في لوحة الترحيل — الواجبات اللي تمشي بنفس الحافلة تنحسب مهمة وحدة</div></div>`;
             const k2=`<div class="fk" style="--c:#2563eb"><div class="fk-h"><span class="fk-t">${NM==='today'?'🌙 رصيد الحافلات الجاهزة عند بداية اليوم':'🌙 رصيد الحافلات الجاهزة للغد'}</span><span class="fk-b">${BUS_DATA.length} حافلة</span></div>
               <div class="fk-m"><div><div class="fk-lb">حافلة جاهزة للتشغيل</div><div class="fk-big" dir="ltr" style="text-align:start">${tO}</div><div class="fk-lb">${stp} واقفة (صيانة / حادث / تخزين…)</div></div>${ring(rd,rd>=90?'#16a34a':rd>=80?'#f59e0b':'#dc2626','جاهزية')}</div>
               ${bar([[tO/BUS_DATA.length*100,'var(--c)'],[stp/BUS_DATA.length*100,'','','fk-out']])}${lg([['var(--c)','جاهزة '+tO],['','واقفة '+stp,'fk-out']])}</div>`;

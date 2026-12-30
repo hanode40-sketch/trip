@@ -2092,3 +2092,5 @@ NWI18N.add({"التغيّر في رصيد المبيت مقارنة بيوم س�
 "آخر تحديث لنسخة":"Last update of copy","الاحتياج":"Requirement","اضغط «عرض تفاصيل الحافلات» عشان تشوف حافلات كل كراج ومصدر مكانها.":"Press “Show bus details” to see each depot's buses and how their location was determined.","يحتاج نشر كود Apps Script الجديد (Fleet.gs + Code.gs).":"Needs the new Apps Script code deployed (Fleet.gs + Code.gs)."});
 NWI18N.add({"🛠 إسناد":"🛠 Backup","رجعت للكراج بعد عطل أو حادث (بلاغ إسناد)":"Returned to depot after a breakdown or accident (backup report)"});
 NWI18N.add({"📦 تخزين مؤقت":"📦 Temp from storage","حافلة تخزين مستخدمة مؤقتاً — ترجع تخزين لما توصل الشميسي":"Storage bus in temporary use — returns to storage once back at Al-Shumaisi"});
+NWI18N.add({"مهمة تشغيلية":"operational tasks","مهمة بدون حافلة":"tasks without a bus","واجب في لوحة الترحيل — الواجبات اللي تمشي بنفس الحافلة تنحسب مهمة وحدة":"duties on the dispatch board — duties run by the same bus count as one task"});
+NWI18N.add({},[[/^باقي (\d+) مهمة بدون حافلة$/,'$1 tasks still without a bus']]);
