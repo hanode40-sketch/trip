@@ -2683,9 +2683,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const t1=mins(t.t1), bd=opsDate(), td=iso(new Date());
       if(t0!=null&&t1!=null&&bd<=td){ const dur=((t1-t0)%1440+1440)%1440, days=Math.round((new Date(td)-new Date(bd))/864e5)-(legNext(it,t)?1:0);   // رحلة بعد منتصف الليل لواجب أمس = تمشي اليوم (مو أمس)
         const past=bd<td?(days>0?mins(nowHM())+1440*days:mins(nowHM())):nm, over=past-t0-dur;
-        if(over>60) return {k:'late',noarr:1,lbl:'⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')',R,S,d:over}; }
+        if(over>60) return {k:'late',noarr:1,lbl:'⚠️ لم يتم تسجيل الوصول — المجدول '+t.t1+' (فات '+(over>=120?Math.floor(over/60)+' س':over+' د')+')',R,S,d:over,fo:over};
+        var fo=over; }
       let d=null; S.forEach((st,i)=>{ const r=R[i]; if(!r||r.skip) return; if(r.arr&&st.arr) d=dMin(r.arr,st.arr); if(r.dep&&st.dep) d=dMin(r.dep,st.dep); });
-      return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d}:{k:'run',lbl:'🟢 جارية',R,S,d}; }
+      return d!=null&&d>10?{k:'late',lbl:'🔴 جارية — متأخرة '+d+' د',R,S,d,fo}:{k:'run',lbl:'🟢 جارية',R,S,d,fo}; }
     if(today&&legNext(it,t)) return {k:'wait',lbl:'⏳ بكرة '+t.t0+' (بعد منتصف الليل)',R,S,next:1};
     if(today&&t0!=null&&nm!=null&&nm-t0>10) return {k:'late',lbl:'🔴 ما تسجّلت مغادرتها',R,S};   // بدون لفّ منتصف الليل: رحلة 13:00 ما تصير «متأخرة» الساعة 00:20
     return {k:'wait',lbl:'⏳ لم تبدأ',R,S}; }
@@ -2935,23 +2936,35 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const ovd=x=>{ if(x.s.k!=='run') return 0; const S=x.s.S,R=x.s.R; let li=-1; R.forEach((r,i)=>{ if(r&&(r.arr||r.dep||r.skip)) li=i; }); if(li<0||li>=S.length-1) return 0;
       const r=R[li]; if(r.arr&&!r.dep&&!r.skip) return 0; const a=mins(S[li+1].arr||S[li+1].dep); if(a==null) return 0; const v=(((mins(nowHM())-a)%1440)+1440+720)%1440-720; return v>15?v:0; };
     /* 🔴 تدخل فوري = شي يصير الحين ويحتاج اتصال/تصرّف · 🟠 تحتاج مراجعة = تسجيل ناقص أو مشكوك فيه يتصحح من آفاقي (مو مستعجل) */
+    /* طلب العمليات: 🔴 تدخل فوري = المغادرة من المحطة الأولى + الوصول للمحطة الأخيرة + عطل/حادث
+       (يطلع بعد 10 د تأخير، والمسموح 20 د) · 🟡 تدخل ثانوي = المحطات الوسطية وبلاغات الكابتن العادية */
+    const URG_MIN=10, ALLOW_MIN=20;
     const late20=x=>x.s.k==='late'&&!x.s.noarr&&!/تسجيل الوصول/.test(x.s.lbl||'');
-    const isUrg=x=>noOpen(x)||(late20(x)&&!oldNoDep(x))||ovd(x)>0||isCap(x)||nOI(x)>0;
-    const isRev=x=>x.s.rv>0||!!x.s.noarr||/تسجيل الوصول/.test(x.s.lbl||'')||oldNoDep(x)||(x.s.k==='run'&&ear(x)>0);
-    const urg=ALL.filter(isUrg), urgS=new Set(urg), rev=ALL.filter(x=>!urgS.has(x)&&isRev(x)), revS=new Set(rev);
-    const need=urg.concat(rev), needS=new Set(need), capL=ALL.filter(x=>isCap(x)||nOI(x)>0);
+    const depLate=x=>!started(x)&&x.s.k==='late'&&!oldNoDep(x)?Math.max(URG_MIN+1,ago(x)):0;               // 🚩 ما تحركت من المحطة الأولى (فات موعدها > 10 د)
+    const finOver=x=>started(x)&&x.s.k!=='done'&&x.s.fo!=null&&x.s.fo>URG_MIN&&x.s.fo<=60?x.s.fo:0;          // 🏁 فات موعد الوصول للمحطة الأخيرة (> 10 د) — بعد ساعة تروح «تحتاج مراجعة» (غالباً وصل وما سجّل)
+    const capHard=x=>{ if(x.y) return !!x.cap; return (OPS.capt||[]).some(c=>c.kind==='issue'&&c.trip===x.t.trip&&!OPS.issues.some(i=>i.id===capId(c)&&i.status==='تم الحل')&&/عطل|حادث|breakdown|accident/i.test(capTxt(c))); };
+    const hard=x=>capHard(x)||(x.y?nOI(x)>0:OPS.issues.some(i=>i.trip===x.t.trip&&i.status==='مفتوح'&&!/^CAP-/.test(String(i.id))&&/عطل|حادث/.test(String(i.kind||''))));                                                                     // 🔧 عطل أو حادث
+    const nxI=x=>{ let li=-1; x.s.R.forEach((r,i)=>{ if(r&&(r.arr||r.dep||r.skip)) li=i; }); return li+1; };
+    const ovdMid=x=>ovd(x)>0&&nxI(x)<x.s.S.length-1?ovd(x):0;                                               // 📍 فات موعد محطة وسطية
+    const isUrg=x=>noOpen(x)||depLate(x)>0||finOver(x)>0||hard(x);
+    const isSec=x=>started(x)&&x.s.k!=='done'&&(late20(x)||ovdMid(x)>0||ear(x)>0)||isCap(x)||nOI(x)>0;
+    const isRev=x=>x.s.rv>0||!!x.s.noarr||/تسجيل الوصول/.test(x.s.lbl||'')||oldNoDep(x);
+    const urg=ALL.filter(isUrg), urgS=new Set(urg), sec2=ALL.filter(x=>!urgS.has(x)&&isSec(x)), secS=new Set(sec2), rev=ALL.filter(x=>!urgS.has(x)&&!secS.has(x)&&isRev(x)), revS=new Set(rev);
+    const need=urg.concat(sec2,rev), needS=new Set(need), capL=ALL.filter(x=>isCap(x)||nOI(x)>0);
+    const why=x=>hard(x)?'hard':(noOpen(x)||depLate(x))?'dep':'arr', nW=k=>urg.filter(x=>why(x)===k).length;
     const run=ALL.filter(x=>x.s.k==='run'&&!needS.has(x));
     const soon=x=>{ const l=leftMin(x); return l!=null&&l<=60&&l>=-10; };
     const upc=ALL.filter(x=>x.s.k==='wait'&&!needS.has(x)&&(x.y||!today||OPS_OPEN.has(x.t.trip)||(!x.s.next&&soon(x))));
     const done=ALL.filter(x=>x.s.k==='done'&&!needS.has(x));
-    urg.sort((a,b)=>(isCap(b)?1:0)-(isCap(a)?1:0)||(b.y?1:0)-(a.y?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    sec2.sort((a,b)=>(b.y?1:0)-(a.y?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
+    urg.sort((a,b)=>(hard(b)?1:0)-(hard(a)?1:0)||(b.y?1:0)-(a.y?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     rev.sort((a,b)=>(b.y?1:0)-(a.y?1:0)||((mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     [run,upc,done].forEach(L=>L.sort((a,b)=>(b.y?1:0)-(a.y?1:0)||(mins(a.t.t0)??0)-(mins(b.t.t0)??0)));
     // العدادات = فلاتر (اضغط يعرض هذي بس، واضغط مرة ثانية يرجع الكل)
     const tile=(k,n,lbl,bg,fg)=>{ const on=OPS_CF.has(k), z=!n; if(z){ bg='#f1f5f9'; fg='#475569'; } return `<button type="button" data-cf="${k}" style="text-align:start;font:inherit;cursor:pointer;background:${bg};border-radius:12px;padding:8px 12px;border:${on?'3px solid '+fg:'3px solid transparent'};box-shadow:${on?'0 2px 8px rgba(0,0,0,.15)':'none'}">
       <div style="font-size:14px;font-weight:800;color:${fg};white-space:nowrap">${lbl}</div><div style="display:flex;justify-content:space-between;align-items:end;gap:6px"><span style="font-size:28px;font-weight:900;color:${fg}">${n}</span><span style="font-size:11px;color:${fg};opacity:.8">${on?'✓ مختار':''}</span></div></button>`; };
     const tiles=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 4px">
-      ${tile('urg',urg.length,'🔴 تدخل فوري','#fee2e2','#b91c1c')}${tile('rev',rev.length,'🟠 تحتاج مراجعة','#ffedd5','#c2410c')}${tile('cap',capOpen,'🟡 بلاغات مفتوحة','#fef3c7','#92400e')}
+      ${tile('urg',urg.length,'🔴 تدخل فوري','#fee2e2','#b91c1c')}${tile('sec',sec2.length,'🟡 تدخل ثانوي','#fef9c3','#854d0e')}${tile('rev',rev.length,'🟠 تحتاج مراجعة','#ffedd5','#c2410c')}${tile('cap',capOpen,'🚨 بلاغات مفتوحة','#fef3c7','#92400e')}
       ${tile('run',run.length,'🟢 رحلات منتظمة','#dcfce7','#166534')}${tile('upc',upc.length,'🔵 مغادرة خلال ساعة','#dbeafe','#1d4ed8')}${tile('done',done.length,'✅ مكتملة','#f1f5f9','#334155')}</div>
       <div class="bnote" style="margin:0 0 10px">اضغط على مؤشر أو أكثر عشان تعرض رحلاته بس${OPS_CF.size?` · <button class="bbtn sm" data-cf="all">✕ عرض الكل</button>`:''}</div>`;
     const lastEv=x=>{ let li=-1; x.s.R.forEach((r,i)=>{ if(r&&(r.arr||r.dep)) li=i; }); if(li<0) return ''; const r=x.s.R[li], st=x.s.S[li].st;
@@ -3014,14 +3027,19 @@ html.nw-ro [data-fnok]{pointer-events:none}
         else main=pill('🟠 '+esc(S.lbl),'#c2410c','#ffedd5');
         if(S.rv&&(S.noarr||/تسجيل الوصول/.test(S.lbl||''))) tags.push(tag('ما انسجل الوصول','#c2410c'));
         if(ear(x)&&!/قبل الموعد/.test(main)) tags.push(tag('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#b45309'));
-      } else if(mode==='need'||mode==='stale'){
+      } else if(mode==='need'||mode==='stale'||mode==='sec'){
         const sl=isCap(x)?Math.max(0,...capList().filter(v=>v.c.trip===x.t.trip&&!v.done).map(supLateMin)):0;
-        if(sl) main=pill('🔴 ما انعيّنت حافلة إسناد · '+sl+' د','#b91c1c','#fee2e2');
+        const ov=(v,t)=>tags.unshift(tag(v>ALLOW_MIN?'⛔ تجاوز المسموح ('+ALLOW_MIN+' د)':'⏳ باقي '+(ALLOW_MIN-v)+' د على المسموح ('+ALLOW_MIN+' د)',v>ALLOW_MIN?'#7f1d1d':'#b45309'));
+        if(mode==='need'){ const w=why(x); tags.push(tag(w==='hard'?'🔧 عطل / حادث':w==='dep'?'🚩 المغادرة من المحطة الأولى':'🏁 الوصول للمحطة الأخيرة','#7f1d1d')); }
+        if(mode==='need'&&!sl&&!hard(x)&&finOver(x)){ main=pill('🏁 ما وصل المحطة الأخيرة · فات موعدها بـ '+finOver(x)+' د','#b91c1c','#fee2e2'); ov(finOver(x)); }
+        else if(mode==='need'&&!sl&&!hard(x)&&depLate(x)){ main=pill('🚩 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2'); ov(depLate(x)); }
+        else if(sl) main=pill('🔴 ما انعيّنت حافلة إسناد · '+sl+' د','#b91c1c','#fee2e2');
+        else if(mode==='need'&&hard(x)&&isCap(x)) main=pill('🔧 بلاغ عطل / حادث من الكابتن','#b91c1c','#fee2e2');
         else if(noOpen(x)) main=pill('🔴 ما فتح الرابط · تطلع '+esc(x.t.t0),'#b91c1c','#fee2e2');
         else if(S.noarr||/تسجيل الوصول/.test(S.lbl||'')) main=pill('⚠️ ما انسجل الوصول','#9a3412','#ffedd5');
         else if(S.k==='late'&&!started(x)) main=pill('🔴 ما تحركت · موعدها '+esc(x.t.t0),'#b91c1c','#fee2e2');
-        else if(ovd(x)) main=pill('⚠️ ما وصل المحطة التالية · فات بـ '+ovd(x)+' د','#b91c1c','#fee2e2');
-        else if(S.k==='late'&&lat!=null) main=pill('🔴 متأخرة '+lat+' د','#b91c1c','#fee2e2');
+        else if(ovd(x)) main=pill('⚠️ ما وصل المحطة التالية · فات بـ '+ovd(x)+' د',mode==='sec'?'#854d0e':'#b91c1c',mode==='sec'?'#fef9c3':'#fee2e2');
+        else if(S.k==='late'&&lat!=null) main=pill((mode==='sec'?'🟡':'🔴')+' متأخرة '+lat+' د',mode==='sec'?'#854d0e':'#b91c1c',mode==='sec'?'#fef9c3':'#fee2e2');
         else if(S.k==='late') main=pill('🔴 متأخرة','#b91c1c','#fee2e2');
         else if(isCap(x)) main=pill('🚨 فيها بلاغ كابتن','#92400e','#fef3c7');
         else if(nOI(x)) main=pill('⚠️ مشكلة مفتوحة','#b91c1c','#fee2e2');
@@ -3031,6 +3049,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         if(isCap(x)&&!/بلاغ/.test(main)) tags.push(tag('🚨 بلاغ كابتن','#b45309'));
         if(nOI(x)&&!/مشكلة مفتوحة/.test(main)) tags.push(tag('⚠️ '+nOI(x)+' مشكلة مفتوحة','#dc2626'));
         if(ear(x)&&!/قبل الموعد/.test(main)) tags.push(tag('🟡 غادر قبل الموعد في '+ear(x)+' محطة','#b45309'));
+        if(mode==='sec'){ const st=ovdMid(x)?((x.s.S[nxI(x)]||{}).st||''):''; tags.unshift(tag((isCap(x)||nOI(x))&&!late20(x)&&!ovdMid(x)&&!ear(x)?'🚨 بلاغ / مشكلة مفتوحة':'📍 المحطات الوسطية'+(st?': '+esc(st):''),'#854d0e')); }
       } else if(mode==='run'){ const j=J(x); main=pill('🟢 '+(j.short||'في الوقت'),'#166534','#dcfce7'); if(lat!=null&&lat>5&&!/متأخر/.test(j.short)) tags.push(tag('متأخر '+lat+' د','#b45309')); }
       else if(mode==='upc') main=pill('⏳ تطلع '+esc(x.t.t0),'#334155','#f1f5f9');
       else { const r=x.s.R[x.s.R.length-1]||{}; main=pill('✅ وصلت'+(r.arr?' '+esc(r.arr):''),'#166534','#dcfce7'); }
@@ -3040,7 +3059,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       return `<button class="bbtn sm" data-qact="${nx.kind}" data-i="${nx.i??''}" ${a} style="white-space:nowrap">${lbl}</button>`; };
     // صف الرحلة: الرحلة · آخر محطة · المحطة التالية · الحالة · الإجراء — مؤشر التقدم تحت المحطتين والسائقين بخط أصغر، والباقي داخل الكارت
     const row0=(x,mode)=>{ const k=okey(x.t), op=OPS_OPEN.has(k), drv=x.it.drivers.map(iq=>esc((DRV[iq]||[])[1]||iq)).join(' + '), j=J(x), bus=busOf(x.it);
-      const urgM=mode==='need', act=mode==='rev'?'🔎 تحقق':urgM?'📞 متابعة':'التفاصيل';
+      const urgM=mode==='need'||mode==='sec', act=mode==='rev'?'🔎 تحقق':urgM?'📞 متابعة':'التفاصيل';
       const nst=mode==='upc'?`<span style="color:#2563eb">🔵</span> ${esc(x.t.fr)} · المغادرة <b dir="ltr">${esc(x.t.t0)}</b>`:j.next||'<span class="bnote" style="margin:0">—</span>';
       return `<div style="border-top:1px solid var(--border-tertiary,#e5e7eb)${x.y?';background:rgba(99,102,241,.05)':''}">
         <div data-opsopen="${esc(k)}" class="opr" style="display:grid;grid-template-columns:minmax(115px,140px) minmax(0,2fr) minmax(150px,1fr) auto;gap:12px;align-items:center;padding:9px 12px;cursor:pointer">
@@ -3054,13 +3073,14 @@ html.nw-ro [data-fnok]{pointer-events:none}
         ${op?`<div style="padding:0 8px 8px">${opsCard(x)}</div>`:''}</div>`; };
     // رحلة أمس: ترسم داخل سياق أمس (بياناتها وتاريخها) — والأزرار تتسجّل على تاريخ أمس
     const row=(x,mode)=>{ if(!x.y) return row0(x,mode); const sv=ctxIn(); try{ return `<div data-odate="${esc(Y.date)}">${row0(x,mode)}</div>`; } finally{ ctxOut(sv); } };
-    const sec=(title,color,L,mode,fold)=>{ if(!L.length) return '';
+    const sec=(title,color,L,mode,fold,sub)=>{ if(!L.length) return '';
       const open=!fold||OPS_SEC[fold]||OPS_CF.size>0, ny=L.filter(x=>x.y).length;
-      return `<div style="margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center"><b style="color:${color};font-size:16px">${title} (${L.length})${ny?` <span style="font-size:12px;color:#4338ca;font-weight:700">· منها ${ny} 🌙 من أمس</span>`:''}</b>${fold&&!OPS_CF.size?`<button class="bbtn sm" data-opssec="${fold}">${open?'إخفاء':'عرض'}</button>`:''}</div>
+      return `<div style="margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center"><b style="color:${color};font-size:16px">${title} (${L.length})${sub||''}${ny?` <span style="font-size:12px;color:#4338ca;font-weight:700">· منها ${ny} 🌙 من أمس</span>`:''}</b>${fold&&!OPS_CF.size?`<button class="bbtn sm" data-opssec="${fold}">${open?'إخفاء':'عرض'}</button>`:''}</div>
         ${open?`<div style="border:1px solid var(--border-tertiary,#e5e7eb);border-radius:12px;overflow:hidden;background:var(--surface-1,transparent)">${L.map(x=>row(x,mode)).join('')}</div>`:''}`; };
     let h=''; const F=OPS_CF, on=k=>!F.size||F.has(k);
-    if(on('urg')) h+=sec('🔴 تدخل فوري','#b91c1c',urg,'need')||(F.size?'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل فوري الحين</div>':'');
+    if(on('urg')) h+=sec('🔴 تدخل فوري','#b91c1c',urg,'need',0,` <span style="font-size:12px;font-weight:700">· 🚩 مغادرة ${nW('dep')} · 🏁 وصول ${nW('arr')} · 🔧 عطل/حادث ${nW('hard')}</span>`)||(F.size?'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل فوري الحين</div>':'');
     if(!F.size&&!urg.length) h+='<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل فوري الحين</div>';
+    if(on('sec')) h+=sec('🟡 تدخل ثانوي — المحطات الوسطية','#854d0e',sec2,'sec')||(F.has('sec')?'<div class="bnote" style="margin:6px 0;color:#16a34a">✅ ما فيه رحلات تحتاج تدخل ثانوي الحين</div>':'');
     if(on('rev')) h+=sec('🟠 تحتاج مراجعة','#c2410c',rev,'rev');
     if(F.has('cap')) h+=sec('🟡 رحلات فيها بلاغ مفتوح','#92400e',capL,'need')||'<div class="bnote" style="margin:6px 0">ما فيه رحلات فيها بلاغ مفتوح.</div>';
     if(on('run')) h+=sec('🟢 رحلات منتظمة','#166534',run,'run');
