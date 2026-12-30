@@ -95,7 +95,7 @@ NWI18N.add({
 "إخفاء التفاصيل": "Hide details",
 "إدارة": "Admin",
 "إدارة التشغيل": "Operations Management",
-"إدارة الحافلات": "Fleet Management",
+"إدارة الأسطول": "Fleet Management",
 "إدارة الرحلات": "Trip Management",
 "إدارة حافلات الإسناد": "Replacement Bus Management",
 "إذا أنت الحين في رحلة، افتح": "If you are on a trip now, open",
@@ -297,10 +297,10 @@ NWI18N.add({
 "الإسناد": "Replacement",
 "الاثنين": "Monday",
 "الاحتياج": "Need",
-"الاحتياج اليومي": "Daily need",
+"الاحتياج التشغيلي": "Fleet Requirements",
 "الاحتياج حسب الجدول": "Need per schedule",
 "الاحتياج حسب الفئة": "Need by category",
-"الاحتياج يومياً": "Daily need",
+"الاحتياج يومياً": "Fleet Requirements",
 "الاحتياط": "Spare",
 "الاحتياط موجود": "Spare available",
 "الازدحام المروري": "Traffic jam",
@@ -815,7 +815,7 @@ NWI18N.add({
 "تنفتح بعد إرسال المخالفات": "Opens after sending violations",
 "تنفتح محادثة الكابتن والرسالة جاهزة، أرسلها": "The captain's chat opens with the message ready — send it",
 "تهريب موية": "Water leak",
-"توازن الكراجات": "Depot balance",
+"التوازن التشغيلي للكراجات": "Depot Fleet Balance",
 "تواصلنا مع الكابتن": "We contacted the captain",
 "توقف": "Stop",
 "توقف الحافلة بشكل مفاجئ": "Bus stopped suddenly",
@@ -1199,7 +1199,7 @@ NWI18N.add({
 "فيه واجبات ما انعيّنت لها حافلة": "There are duties without an assigned bus",
 "فيها بلاغ كابتن": "Has captain report",
 "فيها ملاحظة": "Has a note",
-"قائمة الحافلات": "Bus list",
+"سجل الأسطول": "Fleet Register",
 "قابل للتعديل": "Editable",
 "قبل": "before",
 "قبل أمس": "Day before yesterday",
@@ -1534,10 +1534,10 @@ NWI18N.add({
 "مو من كراجك أو التبديل مو حقك": "not from your depot, or the swap isn't yours",
 "مو موجود في الروستر": "not in the roster",
 "مو موجود في روستر هذا اليوم حالياً": "not in this day's roster currently",
-"مو موجود في قائمة الحافلات": "not in the bus list",
+"مو موجود في سجل الأسطول": "not in the bus list",
 "مو موجودة في الكراج": "not at the depot",
 "موافق": "Approved",
-"مواقع الحافلات": "Bus locations",
+"مواقع وحركة الحافلات": "Fleet Movement & Location",
 "مواقع المحطات في رابط جدول الرحلة": "Stop locations are in the trip schedule link",
 "موظف العمليات": "Operations staff",
 "موظف العمليات المرسل": "Sending operations staff",
@@ -2066,4 +2066,6 @@ NWI18N.add({
   [/(\d+)\s*س(?![\u0621-\u064A])/g,'$1 h',1]
 ]);
 
-NWI18N.add({"الحافلة المقترحة لـ": "Suggested bus for", "ليش ما اعتمدتها؟ اختر السبب": "Why didn't you adopt it? Choose the reason", "عطل في الحافلة": "Bus breakdown", "حادث": "Accident", "في الصيانة أو الفحص": "In maintenance or inspection", "مو موجودة في الكراج": "Not at the depot", "ما وصلت أو تأخر وصولها": "Hasn't arrived or arriving late", "طلب غرفة العمليات أو توزيع خاص": "Operations room request or special allocation", "سبب آخر": "Other reason", "ملاحظة (اختياري)": "Note (optional)", "اكتب السبب (مطلوب)": "Type the reason (required)", "مثلاً: عطل في المكيف / موجودة في الرياض": "e.g. AC fault / it is in Riyadh", "حفظ": "Save", "الحافلة": "Bus", "بتتحول حالتها إلى": "will change its status to", "في إدارة الحافلات، وتطلع من الاقتراحات لين ترجع": "in Fleet Management, and drops out of suggestions until it returns to", "شغالة": "Operating", "صيانة": "Maintenance"});
+NWI18N.add({"الحافلة المقترحة لـ": "Suggested bus for", "ليش ما اعتمدتها؟ اختر السبب": "Why didn't you adopt it? Choose the reason", "عطل في الحافلة": "Bus breakdown", "حادث": "Accident", "في الصيانة أو الفحص": "In maintenance or inspection", "مو موجودة في الكراج": "Not at the depot", "ما وصلت أو تأخر وصولها": "Hasn't arrived or arriving late", "طلب غرفة العمليات أو توزيع خاص": "Operations room request or special allocation", "سبب آخر": "Other reason", "ملاحظة (اختياري)": "Note (optional)", "اكتب السبب (مطلوب)": "Type the reason (required)", "مثلاً: عطل في المكيف / موجودة في الرياض": "e.g. AC fault / it is in Riyadh", "حفظ": "Save", "الحافلة": "Bus", "بتتحول حالتها إلى": "will change its status to", "في إدارة الأسطول، وتطلع من الاقتراحات لين ترجع": "in Fleet Management, and drops out of suggestions until it returns to", "شغالة": "Operating", "صيانة": "Maintenance"});
+
+NWI18N.add({"📈 تحليل الأداء التشغيلي": "📈 Operational Performance Analysis", "🔄 تحديث البيانات": "🔄 Refresh Data", "← لوحة تحكم المرحّل": "← Dispatcher Dashboard", "لوحة تحكم المرحّل": "Dispatcher Dashboard", "📊 الاحتياج التشغيلي": "📊 Fleet Requirements", "الاحتياج التشغيلي": "Fleet Requirements", "📍 مواقع وحركة الحافلات": "📍 Fleet Movement & Location", "مواقع وحركة الحافلات": "Fleet Movement & Location", "⚖️ التوازن التشغيلي للكراجات": "⚖️ Depot Fleet Balance", "التوازن التشغيلي للكراجات": "Depot Fleet Balance", "📋 سجل الأسطول": "📋 Fleet Register", "سجل الأسطول": "Fleet Register", "🚍 إدارة الأسطول": "🚍 Fleet Management", "إدارة الأسطول": "Fleet Management", "تحليل الأداء التشغيلي": "Operational Performance Analysis"});
