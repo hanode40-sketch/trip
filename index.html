@@ -2568,7 +2568,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(Y.date!==yd||!Y.roster||Date.now()-Y.rAt>600e3){ const r=await auth.call('rosterGet',{date:yd});
         if(r&&r.ok){ const R={}; (r.rows||[]).forEach(x=>{ const k=nk(x[0]), v=[String(x[1]||''),String(x[2]||'')]; R[k]=v; if(k.includes('+')) k.split('+').forEach(q=>{ if(q&&!R[q]) R[q]=v; }); });
           (r.cancels||[]).forEach(c=>{ R['__x'+nk(c.trip)]=1; }); Y.roster=R; Y.rAt=Date.now(); } }
-      const [j,rd]=await Promise.all([auth.call('opsDay',{date:yd}),auth.call('routeDay',{date:yd}).catch(()=>null)]); if(rd&&rd.ok) Y.buses=rd.buses||{};
+      const [j,rd]=await Promise.all([auth.call('opsDay',{date:yd}),auth.call('routeDay',{date:yd}).catch(()=>null)]); if(rd&&rd.ok){ Y.buses=rd.buses||{}; Y.sent={}; (rd.sent||[]).forEach(x=>{ const k=x[0]+'|'+x[1]; (Y.sent[k]=Y.sent[k]||[]).push({kind:x[2],by:x[3],at:x[4]}); }); }
       if(j&&j.ok&&!CTX){ const O={stops:{},issues:j.issues||[],trips:{},capt:j.capt||[]}; (j.stops||[]).forEach(x=>{ O.stops[opsKey(x.trip,x.seq)]=x; }); (j.trips||[]).forEach(x=>{ O.trips[x.trip]=x; }); Y.ops=O; Y.date=yd; }
     }catch(_){} finally{ Y.busy=false; }
     if(OPS_MODE&&$('bDate').value===td) drawOps();
@@ -2649,8 +2649,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // الضغط داخل خانة (وقت/ركاب/قائمة) في رحلة أمس: ما ندخل سياق أمس — لأن الخروج منه يعيد رسم الصفحة ويضيّع المؤشر من الخانة
   const ctxOfClick=el=>el&&el.closest&&el.closest('input,select,textarea')?null:ctxOf(el);
   const ctxOf=el=>{ const b=el&&el.closest&&el.closest('[data-odate]'); return b&&Y.ops&&b.dataset.odate===Y.date?{date:Y.date}:null; };
-  function ctxIn(){ const sv={OPS,BUSES,ROSTER}; CTX={date:Y.date}; OPS=Y.ops; BUSES=Y.buses||{}; ROSTER=Y.roster; return sv; }
-  function ctxOut(sv){ Y.ops=OPS; OPS=sv.OPS; BUSES=sv.BUSES; ROSTER=sv.ROSTER; CTX=null; }
+  function ctxIn(){ const sv={OPS,BUSES,ROSTER,SENT}; CTX={date:Y.date}; OPS=Y.ops; BUSES=Y.buses||{}; ROSTER=Y.roster; if(Y.sent) SENT=Y.sent; return sv; }
+  function ctxOut(sv){ Y.ops=OPS; OPS=sv.OPS; BUSES=sv.BUSES; ROSTER=sv.ROSTER; SENT=sv.SENT; CTX=null; }
   const okey=t=>(CTX?'Y:':'')+t.trip;   // مفتاح فتح الكارت: رحلة أمس غير رحلة اليوم بنفس الرقم
   async function runCtx(cx,fn){ if(!cx||CTX) return fn(); const sv=ctxIn(); try{ return await fn(); } finally{ ctxOut(sv); opsDrawSoon(); } }
   /* رحلة بعد منتصف الليل لواجب يطلع بالمساء (مثل واجب 22:30 ورحلته 03:00) = تمشي اليوم اللي بعده — ما تنحسب متأخرة ولا قادمة اليوم */
@@ -2931,7 +2931,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       if(mate) return {k:'n',t:'⚪ ما سجّل (مو دوره غالباً)'};
       if(op||any) return started?{k:'o',t:'🟠 فتح الرابط وما سجّل'}:{k:'g',t:'🟢 فتح الرابط'+(op?' '+op.at:'')};
       if(!OPEN_LIVE) return null;
-      const sent=sentOf(x.it,iq).some(z=>z.kind==='مسار'||z.kind==='بطاقة');   // المسار وبطاقة الحافلة الثنتين فيها الرابط
+      const sent=(x.y&&Y.sent?(Y.sent[x.it.duty+'|'+iq]||[]):sentOf(x.it,iq)).some(z=>z.kind==='مسار'||z.kind==='بطاقة');   // رحلات أمس: الإرسال من سجل أمس   // المسار وبطاقة الحافلة الثنتين فيها الرابط
       if(!started&&left!=null&&left>15) return {k:'n',t:sent?'⚪ لم يفتح رابط الرحلة بعد':'⚪ لسا ما انرسل له الرابط'};
       return {k:'r',t:sent?'🔴 لم يفتح رابط الرحلة':'🔴 ما انرسل له الرابط',sent}; };
     // قبل المغادرة بـ 15 د (أو تأخرت) وولا كابتن فتح الرابط = تدخل فوري
