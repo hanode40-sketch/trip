@@ -2155,7 +2155,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   document.getElementById('supPage').innerHTML='<div class="bmsg" style="padding:30px;text-align:center">⏳ جاري التحميل...</div>';
   if(h==='#support'){ document.title='إدارة حافلات الإسناد · منصة إدارة العمليات';
     var t=function(){ var e=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!e) return false;
-      if(!e.dataset.t0){ e.dataset.t0=e.textContent; sm.dataset.t0=sm.textContent; } var en=(localStorage.getItem('hubLang')==='en'); e.textContent=en?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(en?'حافلات الإسناد':'Replacement Bus Management'); return true; };
+      if(!e.dataset.t0){ e.dataset.t0=e.textContent; sm.dataset.t0=sm.textContent; } var en=(localStorage.getItem('hubLang')==='en'); e.textContent=en?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent=en?'Northwest Bus · Operations Management Platform':'نورث ويست باص · منصة إدارة العمليات'; return true; };
     if(!t()){ var mo=new MutationObserver(function(){ if(t()) mo.disconnect(); }); mo.observe(document.documentElement,{childList:true,subtree:true}); setTimeout(function(){ mo.disconnect(); },15000); } }
 })();</script>
   <div class="btabs"><button data-bt="board" class="on">📋 لوحة الترحيل</button><button data-bt="ops" style="display:none">🛰️ مركز التحكم CDC</button><button data-bt="locs">📍 دليل المواقع التشغيلية</button><button data-bt="manual">✍️ إرسال الرحلة يدويًا</button></div>
@@ -5204,7 +5204,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
   // «سجل حافلات الإسناد» من قسم السجلات في القائمة الجانبية يفتح الصفحة على #log
   let REP_DONE=0;
   function progHead(on){ const h=document.querySelector('header.nwh h1'), sm=document.querySelector('header.nwh small'); if(!h) return;
-    if(on){ if(!h.dataset.t0){ h.dataset.t0=h.textContent; sm.dataset.t0=sm.textContent; } h.textContent=UI_LANG==='en'?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent='Northwest Bus · '+(UI_LANG==='en'?'حافلات الإسناد':'Replacement Bus Management'); document.title='إدارة حافلات الإسناد · منصة إدارة العمليات'; }
+    if(on){ if(!h.dataset.t0){ h.dataset.t0=h.textContent; sm.dataset.t0=sm.textContent; } h.textContent=UI_LANG==='en'?'Replacement Bus Management':'حافلات الإسناد'; sm.textContent=UI_LANG==='en'?'Northwest Bus · Operations Management Platform':'نورث ويست باص · منصة إدارة العمليات'; document.title='إدارة حافلات الإسناد · منصة إدارة العمليات'; }
     else if(h.dataset.t0){ h.textContent=h.dataset.t0; sm.textContent=sm.dataset.t0; } }
   /* =====================================================================
      🚍 إدارة الحافلات (#fleet) — المرحلة الأولى
