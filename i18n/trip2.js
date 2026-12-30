@@ -2084,3 +2084,5 @@ NWI18N.add({"حالات تتطلب المتابعة":"Follow-up cases","حالا
 "مغادرة محطة الانطلاق":"Departure from origin","الوصول للمحطة النهائية":"Arrival at final stop","تجاوز موعد الوصول المجدول للمحطة النهائية":"Scheduled arrival at final stop exceeded",
 "لم تُسجَّل مغادرة محطة الانطلاق":"Departure from origin not recorded","لم يفتح السائق رابط الرحلة":"Driver hasn't opened the trip link","لم يفتح رابط الرحلة":"Hasn't opened the trip link",
 "لم يفتح رابط الرحلة بعد":"Hasn't opened the trip link yet","لا توجد حالات تتطلب المتابعة حاليًا":"No follow-up cases right now","المحطات الوسطية":"Middle stops"});
+NWI18N.add({"عادي / ♿ كراسي متحركة":"Standard / ♿ Wheelchair","🚌 عادي / ♿ كراسي متحركة":"🚌 Standard / ♿ Wheelchair","أمس":"Yesterday","الكراج":"Depot","🔁 منقولة":"🔁 Transferred","آخر تشغيل":"Last run",
+"حسب آخر رحلة أمس (ما اشتغلت اليوم)":"Based on yesterday's last trip (not run today)","حسب الكراج المسجّل لها":"Based on its registered depot","منقولة لهذا الكراج":"Transferred to this depot","حسب آخر تشغيل لها (أقدم من يومين)":"Based on its last run (older than 2 days)","واقفة:":"Out of service:"});
