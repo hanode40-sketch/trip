@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230a"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 /* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
 if(!/[?&](card|c)=/.test(location.search)){try{if(location.hash==='#ops'||localStorage.getItem('nwTripTab')!=='manual'){document.documentElement.classList.add('tab-boot');document.write('<style>.tab-boot .wrap{display:none!important}</style>');setTimeout(function(){document.documentElement.classList.remove('tab-boot')},15000);}}catch(e){}}
@@ -4218,10 +4218,10 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(!FL_ENK){ const ks=Object.keys(FL_EN).filter(x=>x.length>1).sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')); FL_ENK=new RegExp('(^|[^\\u0621-\\u065F])('+ks.join('|')+')(?=$|[^\\u0621-\\u065F])','g'); } return t.replace(FL_ENK,(m,p1,w)=>p1+FL_EN[w]); };
   function trText(t){
     // القاموس الموحّد أول (مطابقة كاملة بدون خلط)؛ القاموس القديم هنا احتياط فقط
-    if(PG==='fleet'){ const f=flTr(t); if(f!==t) return f; }
+    if(PG==='fleet'){ const f=flTr(t); if(f!==t&&!/[\u0621-\u064A]/.test(f)) return f; }
     if(window.NWI18N&&NWI18N.lang&&NWI18N.lang()==='en'){ const u=NWI18N.t(t); if(u!==t) return u; }
     const o=t; for(const [a,e] of EN) if(t.includes(a)) t=t.split(a).join(e);
-    return /[\u0621-\u064A]/.test(t)&&/[A-Za-z]/.test(t.replace(/[A-Za-z0-9-]+/g,m=>o.includes(m)?'':m))&&/[\u0621-\u064A][A-Za-z]|[A-Za-z][\u0621-\u064A]/.test(t)?o:t; }
+    return /[\u0621-\u064A]/.test(t)?o:t; }   // كل شي أو لا شي: ما نعرض نص نصه عربي ونصه إنجليزي
   function trNode(root){
     if(UI_LANG!=='en'||!root) return;
     const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); let n;
