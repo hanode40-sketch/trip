@@ -1934,7 +1934,7 @@ function captInit(groups,D){
   /* رأس جدول التوازن ثابت فوق وقت النزول (تحت شريط العنوان) — على الجوال الجدول يتمرر بالعرض */
   .fl-ntw{overflow:visible}.fl-ntw .fl-nt thead th{position:sticky;top:var(--nwhH,0px);z-index:6;background:var(--nw-card,#fff);box-shadow:0 1px 0 var(--nw-line,#e2e8f0)}
   @media (max-width:900px){.fl-ntw{overflow-x:auto}}
-  .fl-sgw{overflow:auto;max-height:490px;border:1px solid var(--nw-line,#e2e8f0);border-radius:10px}.fl-sgw thead th{position:sticky;top:0;z-index:2;background:var(--nw-card,#fff);box-shadow:0 1px 0 var(--nw-line,#e2e8f0)}
+  .fl-sgt{font-weight:800;font-size:14px;margin:0 2px 6px}.fl-sgw{overflow:auto;max-height:490px;border:1px solid var(--nw-line,#e2e8f0);border-radius:10px}.fl-sgw thead th{position:sticky;top:0;z-index:2;background:var(--nw-card,#fff);box-shadow:0 1px 0 var(--nw-line,#e2e8f0)}
   .fl-nt tr[data-flnr] td{text-align:start;background:color-mix(in srgb,currentColor 4%,transparent);font-size:13px!important}
   .fl-nt .fl-pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
   .fl-tw{max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);overflow:auto;border-radius:14px;background:var(--nw-card,#fff);border:1px solid var(--nw-border,#e2e8f0)}
@@ -5391,13 +5391,13 @@ html.nw-ro [data-fnok]{pointer-events:none}
     const kc=(t,v,s,c)=>`<div class="fk" style="--c:${c}"><div class="fk-h"><span class="fk-t">${t}</span></div><div class="fk-big" style="color:${c}">${v}</div><div class="fk-lb">${s}</div></div>`;
     h+=`<div class="fk-w" style="margin-bottom:10px">${kc('📋 واجبات لها اقتراح',n,'خلال الفترة','#0f766e')}${kc('✅ اعتمد المقترحة',ok,pc(ok,n)+'% من الواجبات','#16a34a')}${kc('↩️ ما اعتمدها',no,pc(no,n)+'% · بسبب مكتوب '+(no-noR),'#ea580c')}${kc('⚠️ بدون سبب',noR,noR?'سكّن غيرها بدون ما يكتب السبب':'كل الحالات مكتوب سببها',noR?'#dc2626':'#64748b')}</div>`;
     const grp=(f,lbl)=>{ const G={}; L.forEach(x=>{ const k=f(x)||'—', o=G[k]=G[k]||{n:0,ok:0}; o.n++; if(x.ok) o.ok++; });
-      return `<div style="flex:1;min-width:260px"><table class="ops-t"><thead><tr><th>${lbl}</th><th>لها اقتراح</th><th>اعتمد</th><th>النسبة</th></tr></thead><tbody>${Object.entries(G).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>{ const p=pc(o.ok,o.n); return `<tr><td><b>${esc(k)}</b></td><td class="n">${o.n}</td><td class="n">${o.ok}</td><td class="n"><b style="color:${p>=80?'#16a34a':p>=50?'#ea580c':'#dc2626'}">${p}%</b></td></tr>`; }).join('')}</tbody></table></div>`; };
-    h+=`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px">${grp(x=>x.g,'الكراج')}${grp(x=>x.by,'سكّنها')}</div>`;
+      return `<div style="flex:1;min-width:280px"><div class="fl-sgt">${lbl==='الكراج'?'🏢 حسب الكراج':'👤 حسب المرحّل'}</div><div class="fl-sgw" style="max-height:330px"><table class="ops-t"><thead><tr><th>${lbl}</th><th>لها اقتراح</th><th>اعتمد</th><th>النسبة</th></tr></thead><tbody>${Object.entries(G).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>{ const p=pc(o.ok,o.n); return `<tr><td><b>${esc(k)}</b></td><td class="n">${o.n}</td><td class="n">${o.ok}</td><td class="n"><b style="color:${p>=80?'#16a34a':p>=50?'#ea580c':'#dc2626'}">${p}%</b></td></tr>`; }).join('')}</tbody></table></div></div>`; };
+    h+=`<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px">${grp(x=>x.g,'الكراج')}${grp(x=>x.by,'سكّنها')}</div>`;
     const NO=L.filter(x=>!x.ok);
-    if(NO.length){ const RS={}; NO.forEach(x=>{ const k=(x.note||'بدون سبب').split(' — ')[0]; RS[k]=(RS[k]||0)+1; });
-      h+=`<div class="fk-oc" style="margin-bottom:8px;flex-wrap:wrap">${Object.entries(RS).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<span${k==='بدون سبب'?' style="color:#dc2626"':''}>${esc(k)} <b>${c}</b></span>`).join('')}</div>
+    if(NO.length){
+      h+=`<div class="fl-sgt">↩️ الواجبات اللي ما اعتُمدت فيها الحافلة المقترحة (${NO.length})</div>
         <div class="fl-sgw"><table class="ops-t"><thead><tr><th>التاريخ</th><th>الواجب</th><th>الكراج</th><th>المقترحة</th><th>انسكنت</th><th>السبب</th><th>سكّنها</th><th>الوقت</th></tr></thead><tbody>${NO.map(x=>`<tr><td>${esc(dn(x.d))}</td><td><b>${esc(x.duty)}</b></td><td>${esc(x.g)}</td><td class="n">${esc(x.sug)}</td><td class="n"><b>${x.bus?esc(x.bus):'<span style="color:#dc2626">شالها</span>'}</b></td><td>${x.note?esc(x.note):'<b style="color:#dc2626">بدون سبب</b>'}</td><td>${esc(x.by||'')}</td><td dir="ltr">${esc(String(x.at||'').slice(5,16))}</td></tr>`).join('')}</tbody></table></div>
-        ${NO.length>10?`<div class="bnote" style="margin:6px 0 0">${NO.length} واجب — مرّر داخل الجدول لفوق وتحت</div>`:''}`; }
+`; }
     else h+='<div class="bnote">✅ كل الواجبات اعتمد فيها المرحّل الحافلة المقترحة.</div>';
     return h+'</div>'; }
   function flAnHtml(){ const A=FL_AN, R=A.res;

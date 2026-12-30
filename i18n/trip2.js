@@ -2097,3 +2097,4 @@ NWI18N.add({},[[/^باقي (\d+) مهمة بدون حافلة$/,'$1 tasks still 
 NWI18N.add({"المتواجد في الكراج":"At the depot"});
 NWI18N.add({"▲ عرض أقل":"▲ Show less"},[[/^▼ عرض الكل \((\d+)\)$/,'▼ Show all ($1)']]);
 NWI18N.add({},[[/^(\d+) واجب — مرّر داخل الجدول لفوق وتحت$/,'$1 duties — scroll inside the table']]);
+NWI18N.add({"🏢 حسب الكراج":"🏢 By depot","👤 حسب المرحّل":"👤 By dispatcher"},[[/^↩️ الواجبات اللي ما اعتُمدت فيها الحافلة المقترحة \((\d+)\)$/,'↩️ Duties where the suggested bus was not adopted ($1)']]);
