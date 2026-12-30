@@ -2094,3 +2094,4 @@ NWI18N.add({"🛠 إسناد":"🛠 Backup","رجعت للكراج بعد عطل
 NWI18N.add({"📦 تخزين مؤقت":"📦 Temp from storage","حافلة تخزين مستخدمة مؤقتاً — ترجع تخزين لما توصل الشميسي":"Storage bus in temporary use — returns to storage once back at Al-Shumaisi"});
 NWI18N.add({"مهمة تشغيلية":"operational tasks","مهمة بدون حافلة":"tasks without a bus","واجب في لوحة الترحيل — الواجبات اللي تمشي بنفس الحافلة تنحسب مهمة وحدة":"duties on the dispatch board — duties run by the same bus count as one task"});
 NWI18N.add({},[[/^باقي (\d+) مهمة بدون حافلة$/,'$1 tasks still without a bus']]);
+NWI18N.add({"المتواجد في الكراج":"At the depot"});
