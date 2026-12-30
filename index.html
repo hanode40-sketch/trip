@@ -5737,7 +5737,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         const F={f,od:{},oy:{},by:(ry&&ry.buses)||{},by2:(ry2&&ry2.buses)||{},date,y,sup:(spr&&spr.ok&&spr.items)||[]}, NT=flNight(F,'today'); flBalSave(F);
         const tO=NT.rows.reduce((x,r)=>x+r.ok,0), tD=NT.rows.reduce((x,r)=>x+r.dn,0), tR=NT.rows.reduce((x,r)=>x+(r.res||0),0), tot=BUS_DATA.length;
         const cov=r=>{ const sp=r.ok-r.dn; if(sp<0) return 'def'; if(!r.res) return 'none'; if(sp<=0) return 'zero'; if(sp<r.res) return 'part'; return 'ok'; };
-        SNAP_FL={tot,ok:tO,stop:tot-tO,need:tD,res:tR,sur:tO-tD-tR,rows:NT.rows.filter(r=>r.c!=='غير محدد').map(r=>({g:gN(r.c)||r.c,ok:r.ok,dn:r.dn,res:r.res,diff:r.diff,cov:cov(r),sp:r.ok-r.dn}))};
+        SNAP_FL={tot,ok:tO,stop:tot-tO,need:tD,res:tR,sur:tO-tD-tR,rows:NT.rows.filter(r=>r.c!=='غير محدد').map(r=>({g:gN(r.c)||r.c,ok:r.ok,out:r.o.out.length,dn:r.dn,res:r.res,diff:r.diff,cov:cov(r),sp:r.ok-r.dn}))};
       }catch(_){ SNAP_FLAT=0; } }
     function snapPost(){ try{
       const today=$('bDate').value===iso(new Date()), g=$('bGar').value, all0=dayItems().filter(it=>gOk(it,g)), act=all0.filter(it=>!it.off);
