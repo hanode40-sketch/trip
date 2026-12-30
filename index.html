@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230c"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=1230g"><\/script><script src="i18n/trip2.js?v=1230d"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 /* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
 var NW_SNAP=/[?&]snap=1/.test(location.search)&&window.parent!==window; if(NW_SNAP){ window.alert=function(){}; window.confirm=function(){return false}; window.prompt=function(){return null}; }   // الصفحة الرئيسية تحمّلها مخفية عشان «وضع التشغيل الحين»
@@ -5250,6 +5250,40 @@ html.nw-ro [data-fnok]{pointer-events:none}
   const FL_CATG={VIP:['⭐ VIP','#7c3aed'],STD:['🚌 عادي / ♿ كراسي متحركة','#2563eb']};
   // مصدر مكان الحافلة في رصيد المبيت (بدل العلامات الصغيرة * و ك و **): شارة واضحة + شرح تحت القائمة
   const FL_SRCM={yest:['s-y','أمس','حسب آخر رحلة أمس (ما اشتغلت اليوم)'],gar:['s-g','الكراج','حسب الكراج المسجّل لها'],mv:['s-m','🔁 منقولة','منقولة لهذا الكراج'],old:['s-o','آخر تشغيل','حسب آخر تشغيل لها (أقدم من يومين)']};
+
+  /* 📅 النسخة اليومية من التوازن (رصيد المبيت لكل كراج + حافلاته) — تنحفظ في السيرفر وتنقارن بأي يوم قبل */
+  let FL_HIST=null, FL_HIST_BUSY=0, FL_CMP='';
+  const FL_SC={yest:'y',gar:'g',mv:'m',old:'o'}, FL_SCR={y:'yest',g:'gar',m:'mv',o:'old'};
+  const flBalRows=NT=>NT.rows.map(r=>({g:r.c,ok:r.ok,dn:r.dn,res:r.res,diff:r.diff,b:['VIP','STD'].flatMap(c=>r.o.ok[c]).map(b=>b+(FL_SC[NT.src[b]]?':'+FL_SC[NT.src[b]]:'')),out:r.o.out}));
+  const flHash=t=>{ let h=0; for(let i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))|0; return String(h); };
+  function flBalSave(F){ try{ const td=iso(new Date()); if(!F||F.date!==td||!DUTIES.length) return;
+      const rows=flBalRows(flNight(F,'today')), h=flHash(JSON.stringify(rows)); let c={}; try{ c=JSON.parse(localStorage.getItem('nwFlBal1')||'{}'); }catch(_){}
+      if(c.d===td&&(c.h===h||Date.now()-(c.t||0)<5*60e3)) return;
+      try{ localStorage.setItem('nwFlBal1',JSON.stringify({d:td,h,t:Date.now()})); }catch(_){}
+      auth.call('fleetBalSave',{date:td,rows}).then(j=>{ if(j&&j.ok&&FL_HIST&&!FL_HIST.__no) FL_HIST[td]={rows,at:j.at}; else if(!j||!j.ok) try{ localStorage.removeItem('nwFlBal1'); }catch(_){} }).catch(()=>{ try{ localStorage.removeItem('nwFlBal1'); }catch(_){} });
+    }catch(_){} }
+  function flLoadHist(){ if(FL_HIST||FL_HIST_BUSY) return; FL_HIST_BUSY=1;
+    auth.call('fleetBalGet',{days:31}).then(j=>{ FL_HIST=j&&j.ok?(j.days||{}):(j&&j.error==='UNKNOWN_ACTION'?{__no:1}:null); if(FL_HIST&&typeof PG!=='undefined'&&PG==='fleet'&&FL_TAB==='bal') flDraw(); }).catch(()=>{}).finally(()=>{ FL_HIST_BUSY=0; }); }
+  function flCmpHtml(NT){ const base=NT.tmw, dl=d=>d.split('-').reverse().slice(0,2).join('/'), wd=d=>new Date(d+'T12:00:00').toLocaleDateString(UI_LANG==='en'?'en-GB':'ar-SA-u-nu-latn',{weekday:'long'});
+    let h=`<div class="rp" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">📅 التغيّر في رصيد المبيت مقارنة بيوم سابق</h3>`;
+    if(!FL_HIST){ flLoadHist(); return h+`</div><div class="bnote" style="margin:6px 0 0">⏳ جاري تحميل الأيام المحفوظة...</div></div>`; }
+    if(FL_HIST.__no) return h+`</div><div class="bnote" style="margin:6px 0 0">يحتاج نشر كود Apps Script الجديد (Fleet.gs + Code.gs).</div></div>`;
+    const ds=Object.keys(FL_HIST).filter(d=>d<base).sort().reverse();
+    if(!ds.length) return h+`</div><div class="bnote" style="margin:6px 0 0">📅 حفظ رصيد المبيت اليومي بدأ — المقارنة مع الأيام اللي قبل تظهر من بكرة.</div></div>`;
+    const sel=ds.includes(FL_CMP)?FL_CMP:ds[0], old={}, cur={};
+    (FL_HIST[sel].rows||[]).forEach(r=>old[r.g]=r); flBalRows(NT).forEach(r=>cur[r.g]=r);
+    h+=`<label style="font-size:13px;display:flex;align-items:center;gap:6px">مقارنة رصيد ${esc(wd(base))} <b dir="ltr">${dl(base)}</b> مع <select data-flcmp style="font:inherit;padding:4px 8px;border-radius:8px">${ds.map(d=>`<option value="${d}"${d===sel?' selected':''}>${esc(wd(d))} ${dl(d)}</option>`).join('')}</select></label></div>`;
+    const bb=r=>new Set((r&&r.b||[]).map(x=>String(x).split(':')[0]));
+    const G=[...new Set(Object.keys(cur).concat(Object.keys(old)))].filter(g=>g!=='غير محدد').map(g=>{ const o=old[g], c=cur[g], A=bb(o), B=bb(c);
+      const OUT=(c&&c.out||[]).concat(...Object.values(cur).map(r=>r.out||[])); const why=b=>{ const z=OUT.find(t=>String(t).split(' ')[0]===b); return z?String(z).slice(b.length).trim():''; };
+      return {why,g,o:o?o.ok:0,c:c?c.ok:0,od:o?o.diff:null,cd:c?c.diff:null,inn:[...B].filter(x=>!A.has(x)),outt:[...A].filter(x=>!B.has(x)),dn0:o?o.dn:0,dn1:c?c.dn:0}; })
+      .sort((a,b)=>(b.inn.length+b.outt.length)-(a.inn.length+a.outt.length)||((a.g===FL_MAIN)?-1:0));
+    const sg3=v=>v==null?'—':v>0?`<b dir="ltr" style="color:#16a34a">+${v}</b>`:v<0?`<b dir="ltr" style="color:#dc2626">−${-v}</b>`:'<b style="opacity:.6">0</b>';
+    const chip=(L,c,w)=>L.length?L.map(b=>{ const y=w?w(b):''; return `<span class="flb" style="color:${c}"><bdi>${esc(b)}</bdi>${y?`<i style="background:#fee2e2;color:#991b1b">${esc(y.replace(/[()]/g,''))}</i>`:''}</span>`; }).join(' '):'<span class="bnote" style="margin:0">—</span>';
+    h+=`<div style="overflow-x:auto;margin-top:8px"><table class="ops-t fl-nt"><thead><tr><th>موقع التشغيل</th><th>رصيد المبيت<br><span class="bnote" style="margin:0">${dl(sel)}</span></th><th>رصيد المبيت<br><span class="bnote" style="margin:0">${dl(base)}</span></th><th>الفائض / العجز<br><span class="bnote" style="margin:0">${dl(sel)} ← ${dl(base)}</span></th><th>🟢 حافلات دخلت الكراج</th><th>🔴 حافلات طلعت من الكراج</th></tr></thead><tbody>`+
+      G.map(x=>`<tr><td><b>${esc(x.g)}</b>${x.dn0!==x.dn1?`<div class="bnote" style="margin:0">الاحتياج ${x.dn0} ← ${x.dn1}</div>`:''}</td><td class="n">${x.o}</td><td class="n">${x.c}${x.c!==x.o?` <bdi dir="ltr" style="font-size:12px">(${sg3(x.c-x.o)})</bdi>`:''}</td><td class="n" style="font-size:14px">${sg3(x.od)} ← ${sg3(x.cd)}</td><td style="text-align:start;font-size:12px">${chip(x.inn,'#16a34a')}</td><td style="text-align:start;font-size:12px">${chip(x.outt,'#dc2626',x.why)}</td></tr>`).join('')+
+      `</tbody></table></div><div class="bnote" style="margin:6px 0 0">رصيد المبيت = الحافلات الجاهزة اللي باتت في الكراج (حسب آخر رحلة لها). النسخة تنحفظ تلقائياً كل يوم وتتثبت بعد ما يخلص اليوم${FL_HIST[sel].at?' · آخر تحديث لنسخة '+dl(sel)+': '+esc(String(FL_HIST[sel].at).slice(11,16)):''}.</div></div>`;
+    return h; }
   // اقتراح الكراج: المدينة اللي انتهت فيها آخر رحلة نفّذتها الحافلة (البدائل وقت الأعطال تنسجل في نظام الإسناد)
   // كراج الحافلة المقترح = المدينة اللي انتهت فيها آخر رحلة لها (مو كراج خروج الواجب)
   const flDutyGar=d=>{ const it=DUTIES.find(t=>t.duty===d); if(!it) return ''; const sp=sugSpan(it); return (sp&&garOf(sp.to))||garOf((it.disp||{}).disp||'')||''; };
@@ -5426,7 +5460,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
     if(yd){ const du=DUTIES.find(x=>x.duty===yd), lt=du&&du.trips[du.trips.length-1]; return {k:'yest',c:'#7c3aed',t:'🌙 آخر موقع مسجل بالأمس: '+esc(lt?lt.to:'—'),s:'أمس · واجب '+esc(yd)}; }
     const u=F.f.usage[b]; if(u&&u.last) return {k:'idle',c:'#94a3b8',t:'🅿️ غير مخصصة لرحلات اليوم',s:'آخر تشغيل '+esc(u.last.split('-').reverse().slice(0,2).join('/'))+' · واجب '+esc(u.duty)};
     return {k:'none',c:'#94a3b8',t:'⚪ لم تُشغَّل خلال آخر 30 يومًا',s:''}; }
-  function flDraw(){ const m=$('supPage'), F=FL; if(!F) return; const S=F.f.status, U=F.f.usage, can=F.f.canEdit;
+  function flDraw(){ const m=$('supPage'), F=FL; if(!F) return; if(!m.dataset.flcmp){ m.dataset.flcmp=1; m.addEventListener('change',e=>{ const x=e.target.closest&&e.target.closest('[data-flcmp]'); if(x){ FL_CMP=x.value; flDraw(); } }); } const S=F.f.status, U=F.f.usage, can=F.f.canEdit;
     const GL=F.f.garages||[...new Set(GAR.map(x=>x[1]))], STS=F.f.states||Object.keys(FL_ST).filter(Boolean);
     const tab=(k,l)=>`<button class="bchip${FL_TAB===k?' on':''}" data-flt="${k}" style="font-size:15px;padding:10px 16px">${l}</button>`;
     let h=`<div class="rp" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -5482,7 +5516,8 @@ html.nw-ro [data-fnok]{pointer-events:none}
             <tr data-flnr="${i}" style="display:none"><td colspan="10" style="font-size:12px;line-height:1.9">${['VIP','STD'].map(c=>r.o.ok[c].length?`<b style="color:${FL_CATG[c][1]}">${FL_CATG[c][0]}:</b> ${r.o.ok[c].map(b=>{ const w=NT.src[b], m=FL_SRCM[w]; return `<span class="flb${m?' '+m[0]:''}"${m?` title="${m[2]}"`:''}><bdi>${esc(b)}</bdi>${m?`<i>${m[1]}</i>`:''}</span>`; }).join(' ')}`:'').filter(Boolean).join('<br>')}${r.o.out.length?`<br><b>واقفة:</b> ${esc(r.o.out.join('، '))}`:''}
               <div class="fl-lg">${Object.keys(FL_SRCM).filter(k=>r.o.ok.VIP.concat(r.o.ok.STD).some(b=>NT.src[b]===k)).map(k=>`<span class="flb ${FL_SRCM[k][0]}"><i>${FL_SRCM[k][1]}</i></span> ${FL_SRCM[k][2]}`).join(' &nbsp;·&nbsp; ')}</div></td></tr>`).join('')+
           `<tr style="font-weight:800"><td>المجموع</td><td class="n">${tO}</td><td class="n">${tD}</td><td class="n">${tR}</td><td class="n" style="font-size:16px">${sg2(tO-tD-tR)}</td><td colspan="5"></td></tr></tbody></table></div>
-          <div class="bnote" style="margin:6px 0 0">* ما اشتغلت اليوم (مكانها حسب أمس) · ك = حسب الكراج المسجّل في «سجل الأسطول» · 🔁 منقولة لهذا الكراج · ** حسب آخر تشغيل.</div></div>`; }
+          <div class="bnote" style="margin:6px 0 0">اضغط «عرض تفاصيل الحافلات» عشان تشوف حافلات كل كراج ومصدر مكانها.</div></div>`; }
+      h+=flCmpHtml(NT0); flBalSave(F);
       h+=`<div class="rp" style="margin-bottom:12px"><h3 style="margin:0 0 8px">🔁 توصيات إعادة توزيع الحافلات <span class="bnote" style="margin:0">(حسب المبيت ورحلات بكرة)</span></h3>${moves.length?'<div style="display:flex;flex-direction:column;gap:6px">'+moves.map(m=>m.from?`<div class="fk-oc" style="font-size:14px">🚌 انقل <b style="color:#2563eb">${m.n}</b> ${m.n>1?'حافلات':'حافلة'} من <b>${esc(m.from)}</b> ← إلى <b>${esc(m.to)}</b>${m.cat?` <span class="bnote" style="margin:0">(الناقص عنده: ${esc(m.cat)})</span>`:''}</div>`:`<div class="fk-note">⚠️ ${esc(m.to)} ناقص ${m.n} وما فيه زايد يغطيه</div>`).join('')+'</div>':'<div class="bnote" style="margin:0">✅ كل كراج عنده احتياجه واحتياطه — ما يحتاج نقل.</div>'}
 </div>`;
       if(D.length) h+=flDaysChart(F,D); }
@@ -5686,7 +5721,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       try{ const date=iso(new Date()), y=iso(new Date(Date.now()-864e5)), y2=iso(new Date(Date.now()-2*864e5));
         const [f,ry,ry2]=await Promise.all([auth.call('fleetGet',{}),auth.call('routeDay',{date:y}).catch(()=>null),auth.call('routeDay',{date:y2}).catch(()=>null)]);
         if(!f||!f.ok){ SNAP_FL={no:1}; return; }
-        const F={f,od:{},oy:{},by:(ry&&ry.buses)||{},by2:(ry2&&ry2.buses)||{},date,y}, NT=flNight(F,'today');
+        const F={f,od:{},oy:{},by:(ry&&ry.buses)||{},by2:(ry2&&ry2.buses)||{},date,y}, NT=flNight(F,'today'); flBalSave(F);
         const tO=NT.rows.reduce((x,r)=>x+r.ok,0), tD=NT.rows.reduce((x,r)=>x+r.dn,0), tR=NT.rows.reduce((x,r)=>x+(r.res||0),0), tot=BUS_DATA.length;
         const cov=r=>{ const sp=r.ok-r.dn; if(sp<0) return 'def'; if(!r.res) return 'none'; if(sp<=0) return 'zero'; if(sp<r.res) return 'part'; return 'ok'; };
         SNAP_FL={tot,ok:tO,stop:tot-tO,need:tD,res:tR,sur:tO-tD-tR,rows:NT.rows.filter(r=>r.c!=='غير محدد').map(r=>({g:gN(r.c)||r.c,ok:r.ok,dn:r.dn,res:r.res,diff:r.diff,cov:cov(r),sp:r.ok-r.dn}))};
