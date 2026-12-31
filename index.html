@@ -2839,7 +2839,9 @@ html.nw-ro [data-fnok]{pointer-events:none}
   /* 📤 إرسال البلاغ للكراج: رسالة واتساب جاهزة (الموظف يختار قروب/رقم الكراج) — النوع، الوقت، الرحلة، الواجب، الحافلة، الكباتن وجوالاتهم، والموقع */
   /* إرسال البلاغ للكراج — مقسوم: cgHtml (الحقول) · cgSend (الرسالة + الإسناد + الصور) · cgBind (الصور)
      ينستخدم من «📤 إرسال للكراج» في البلاغ، ومن نافذة «🚨 بلاغ جديد» (حفظ وإرسال بخطوة وحدة) */
-  function capGarage(id){
+  /* رابط الصورة: يفتح في المتصفح على طول (رابط drive.google.com يفتح تطبيق Drive ويسأل عن الحساب في الجوال) */
+function phUrl(u){ u=String(u||''); const m=u.match(/\/d\/([\w-]{20,})/)||u.match(/[?&]id=([\w-]{20,})/)||(/^[\w-]{20,}$/.test(u)?[0,u]:null); return m?'https://lh3.googleusercontent.com/d/'+m[1]:u; }
+function capGarage(id){
     const X=capList().find(v=>v.id===id); if(!X) return;
     qModal('📤 إرسال البلاغ للكراج',cgHtml(X),'💬 فتح الواتساب',m=>cgSend(m,X));
     const M=[...document.querySelectorAll('.bmodal')].pop(); if(M) cgBind(M); }
@@ -2913,7 +2915,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
       const w=how==='app'?null:(preW||window.open('about:blank', how==='web'?'nwWaWeb':'_blank'));
       const R=await up(), urls=R.filter(j=>j&&j.ok).map(j=>j.url);
       if(!urls.length){ if(w) w.close(); throw new Error('ما قدرنا نرفع الصور — جرّب مرة ثانية أو أرسل بدون صور'); }
-      L.splice(cut,0,'الصور ('+urls.length+'):',...urls.map((u,i)=>(i+1)+') '+u));
+      L.splice(cut,0,'الصور ('+urls.length+'):',...urls.map((u,i)=>(i+1)+') '+phUrl(u)));
       const t=encodeURIComponent(L.join('\n'));
       if(how==='app') location.href=waUrl(t); else if(w) w.location.href=waUrl(t); else window.open(waUrl(t),'_blank');
     } }
@@ -3216,7 +3218,7 @@ html.nw-ro [data-fnok]{pointer-events:none}
         :`<div style="color:${c};font-weight:800;font-size:12px">⚪ تعذر التحقق${E&&E.min&&!E.real?' · الاشتباه ~'+E.min+' د':''}</div>`;
       h+=`<div style="color:#16a34a;font-size:12px;font-weight:700">✅ تم التحقق عبر آفاقي</div>${who}`;
       if(v.nt) h+=`<div class="bnote" style="margin:0">📝 ${esc(v.nt)}</div>`;
-      if(v.ph) h+=`<a class="bnote" href="${esc(/^https?:/.test(v.ph)?v.ph:'https://drive.google.com/file/d/'+encodeURIComponent(v.ph)+'/view')}" target="_blank" rel="noopener">📎 صورة آفاقي</a>`;
+      if(v.ph) h+=`<a class="bnote" href="${esc(phUrl(v.ph))}" target="_blank" rel="noopener">📎 صورة آفاقي</a>`;
       if(/^مبكرة مؤكدة/.test(v.res)) h+=` <button class="bbtn sm" data-dvviol style="margin-top:4px">📝 محضر مخالفة</button>`;
       return h+' '+btn('✏️ تعديل',1); }
     if(E&&!E.real&&E.min) return `<div style="border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:6px 8px;margin-top:4px;font-size:12px;line-height:1.6;color:#7f1d1d">
