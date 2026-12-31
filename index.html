@@ -2913,7 +2913,7 @@ function capGarage(id){
       const up=()=>Promise.all(PH.map(x=>auth.call('opsPhoto',{date:opsDate(),trip:c.trip,img:x.data}).catch(()=>null)));
       // الصور: ترتفع على Drive وروابطها تنحط في الرسالة (الواتساب يفتح على طول — بدون قائمة المشاركة)
       const w=how==='app'?null:(preW||window.open('about:blank', how==='web'?'nwWaWeb':'_blank'));
-      const R=await up(), urls=R.filter(j=>j&&j.ok).map(j=>j.k?'https://op.nwbus.sa/p/?'+j.k:j.url);
+      const R=await up(), urls=R.filter(j=>j&&j.ok).map(j=>j.k?'https://op.nwbus.sa/all-op/p/?'+j.k:j.url);
       if(!urls.length){ if(w) w.close(); throw new Error('ما قدرنا نرفع الصور — جرّب مرة ثانية أو أرسل بدون صور'); }
       L.splice(cut,0,'الصور ('+urls.length+'):',...urls.map((u,i)=>(i+1)+') '+phUrl(u)));
       const t=encodeURIComponent(L.join('\n'));
