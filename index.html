@@ -400,7 +400,7 @@ function setUiLangShared(l){ UI_LANG=l; try{ localStorage.setItem('hubLang',l); 
 uiLangArBtn.addEventListener('click', ()=>setUiLangShared('ar'));
 uiLangEnBtn.addEventListener('click', ()=>setUiLangShared('en'));
 let LANG_PEND=false; // تبويب مخفي: يأجّل تغيير اللغة لين ينفتح (إعادة رسم كل التبويبات بنفس اللحظة كانت تعلّق المتصفح)
-window.addEventListener('storage',e=>{ if(e.key==='hubLang'){ const l=e.newValue==='en'?'en':'ar'; if(l!==UI_LANG){ UI_LANG=l; if(document.hidden) LANG_PEND=true; else applyUILang(); } } });
+window.addEventListener('storage',e=>{ if(e.key==='hubLang'&&!NW_SNAP){ const l=e.newValue==='en'?'en':'ar'; if(l!==UI_LANG){ UI_LANG=l; if(document.hidden) LANG_PEND=true; else applyUILang(); } } });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&LANG_PEND){ LANG_PEND=false; applyUILang(); } });
 
 // Each entry: [code, start, end, dispatchTime, directionKey, dutyCode]
@@ -4342,8 +4342,7 @@ function capGarage(id){
   }
   function unTr(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())) if(n.__ar!=null){ n.nodeValue=n.__ar; n.__ar=null; }
     root.querySelectorAll('[placeholder],[title]').forEach(el=>['placeholder','title'].forEach(k=>{ if(el['__ar_'+k]){ el.setAttribute(k,el['__ar_'+k]); el['__ar_'+k]=null; } })); }
-  let trBusy=false;
-  new MutationObserver(()=>{ if(trBusy||UI_LANG!=='en') return; trBusy=true; try{ trNode($('bWrap')); document.querySelectorAll('.bmod,.bsug').forEach(trNode); }finally{ trBusy=false; } })
+  let trBusy=false, trN=0, trT=0; new MutationObserver(()=>{ if(trBusy||UI_LANG!=='en') return; const nw=Date.now(); if(nw-trT>1000){ trT=nw; trN=0; } if(++trN>25) return; /* حماية من حلقة ترجمة لا نهائية (تعليق الصفحة) */ trBusy=true; try{ trNode($('bWrap')); document.querySelectorAll('.bmod,.bsug').forEach(trNode); }finally{ trBusy=false; } })
     .observe(document.body,{childList:true,subtree:true,characterData:true});
   const _apply=window.applyUILang;
   if(typeof _apply==='function') window.applyUILang=applyUILang=function(){ _apply.apply(this,arguments); if(UI_LANG==='en'){ trNode($('bWrap')); } else { unTr($('bWrap')); } draw(); if(PG==='log') supReport(); else if(PG==='sup') supPicker(); };
