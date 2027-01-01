@@ -4941,7 +4941,8 @@ function capGarage(id){
       <div class="xform">
         <label class="full">مصير الحافلة المتعطلة <select id="cFate">${SUP_CLOSE.map(k=>`<option value="${k}">${SUP_FATES[k]}</option>`).join('')}</select></label>
         <label class="full">تم التبديل بحافلة الإسناد؟ <select id="cSwap"><option value="">— اختر —</option><option value="yes">🔁 نعم — تم التبديل</option><option value="no">✋ لا — لم يتم التبديل</option></select></label>
-        <label>وقت وصول حافلة الإسناد للموقع <input id="cArr" type="datetime-local" value="${esc(x.arriveAt||nowLocal())}"></label>
+        ${x.supBus?'':`<label>رقم حافلة الإسناد <input id="cSup" inputmode="numeric" maxlength="6" placeholder="مثلاً 4111"><small class="bnote" style="display:block;margin:2px 0 0">مطلوب لو تم التبديل</small></label>`}
+    <label>وقت وصول حافلة الإسناد للموقع <input id="cArr" type="datetime-local" value="${esc(x.arriveAt||nowLocal())}"></label>
         <label class="full">ملاحظة <input id="cNote" placeholder="مثلاً: الركاب انتقلوا لحافلة الإسناد، الحافلة المتعطلة في ورشة الشميسي"></label>
       </div><div id="cSw" class="bnote" style="display:none">🔁 عند الإغلاق يتغيّر <b>رقم الحافلة</b> في بطاقة الواجب تلقائياً من <b>${esc(x.brokenBus||'—')}</b> إلى حافلة الإسناد <b>${esc(x.supBus||'—')}</b>.</div><div id="cErr" class="bwarn" style="display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn p" id="cOk">✅ إغلاق البلاغ</button></div>`);
@@ -4949,8 +4950,11 @@ function capGarage(id){
     const sw=()=>{ if(q('#cFate').value==='swapped') q('#cSwap').value='yes'; q('#cSw').style.display=q('#cSwap').value==='yes'&&x.supBus?'':'none'; if(q('#cSwap').value) q('#cErr').style.display='none'; }; q('#cFate').onchange=sw; q('#cSwap').onchange=sw; sw();
     q('#cOk').onclick=async()=>{ const f=q('#cFate').value, n=q('#cNote').value.trim(), swp=q('#cSwap').value; if(f==='other'&&n.length<3){ q('#cErr').textContent='اكتب ملاحظة توضّح المصير'; q('#cErr').style.display=''; return; }
       if(!swp){ q('#cErr').textContent='اختر: تم التبديل بحافلة الإسناد أو لا'; q('#cErr').style.display=''; return; }
+    const sb=q('#cSup')?q('#cSup').value.replace(/\D/g,''):''; if(q('#cSup')&&(swp==='yes'||f==='swapped')&&!/^\d{4}$/.test(sb)){ q('#cErr').textContent='اكتب رقم حافلة الإسناد اللي تم التبديل فيها'; q('#cErr').style.display=''; return; }
+    if(sb){ if(sb===String(x.brokenBus)){ q('#cErr').textContent='رقم حافلة الإسناد نفس الحافلة المتعطلة'; q('#cErr').style.display=''; return; } x.supBus=sb; }
       q('#cOk').disabled=true;
-      try{ const j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,swap:swp,fateNote:[swp==='yes'&&f!=='swapped'?'تم التبديل بحافلة الإسناد':swp==='no'?'لم يتم التبديل':'',n].filter(Boolean).join(' — '),arriveAt:q('#cArr').value,status:'closed'}});
+      try{ let j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,swap:swp,fateNote:[swp==='yes'&&f!=='swapped'?'تم التبديل بحافلة الإسناد':swp==='no'?'لم يتم التبديل':'',n].filter(Boolean).join(' — '),arriveAt:q('#cArr').value,status:'closed',...(sb?{supBus:sb}:{})}});
+      if(sb&&j&&!j.ok&&j.error==='BAD_DATA') j=await auth.call('supportUpdate',{id:x.id,patch:{fate:f,swap:swp,fateNote:[swp==='yes'&&f!=='swapped'?'تم التبديل بحافلة الإسناد':swp==='no'?'لم يتم التبديل':'',n].filter(Boolean).join(' — '),arriveAt:q('#cArr').value,status:'closed'}}); // السيرفر القديم (قبل تحديث Support.gs)
         // CLOSED = البلاغ انغلق قبل (غالباً من أول ضغطة والنت قطع قبل ما يوصل الرد، أو أغلقه موظف ثاني) — نعتبره تم
         const already=j&&!j.ok&&j.error==='CLOSED';
         if(!already&&(!j||!j.ok)) throw new Error((j&&j.error)||''); m.remove();
