@@ -1288,7 +1288,7 @@ function captInit(groups,D){
   const gpsWeak=()=>{ const a=accOf(); return a!=null&&a>ACC_MAX&&Date.now()>WEAK_OK; };
   const fixGps=(after)=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; GERR='';
       if(p.coords.accuracy>ACC_MAX){ WEAK_OK=Date.now()+5*60e3; alert('📍 موقعك لسا غير دقيق (±'+km(p.coords.accuracy)+').\nتأكد إن الموقع (GPS) شغّال من إعدادات الجوال: اسحب الشاشة من فوق ← «الموقع / Location».\nتقدر تسجّل الحين، بس إذا الموقع بعيد تنحسب سكيب.\n\nYour location is still not accurate — turn on GPS (Location) in phone settings.'); }
-      paint(); after&&after(); }, e=>{ GERR=e&&e.code===1?'denied':'na'; paint(); },{enableHighAccuracy:true,timeout:15000,maximumAge:0}); }catch(_){ } };
+      paint(); after&&after(); }, e=>{ GERR=e&&e.code===1?'denied':'na'; if(GERR!=='denied'){ WEAK_OK=Date.now()+5*60e3; } paint(); if(GERR!=='denied') after&&after(); },{enableHighAccuracy:true,timeout:15000,maximumAge:0}); }catch(_){ } };
   // زر البداية يتفعّل قبل موعد مغادرة الرحلة بربع ساعة (التاريخ من الرابط، والرحلات بعد منتصف الليل تنحسب لليوم اللي بعده)
   const OPEN_BEFORE=15;   // دقائق قبل المغادرة
   const mm=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); return m?+m[1]*60+ +m[2]:null; }, base=mm((groups[0]||{}).time);
@@ -1334,7 +1334,7 @@ function captInit(groups,D){
     EV.push({trip:g.code,seq:i,kind:'arr',at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); paint(); setTimeout(paint,UNDO_MS+1000);
     if(isSkip({d:ev.dist})) setTimeout(()=>alert('⛔ أنت بعيد عن المحطة ('+km(ev.dist)+') — تم تسجيلها «سكيب».\nYou are far from the stop — recorded as SKIPPED.'),300);
     if(!(await send(ev))){ const q=ld(QK); q.push(ev); sv(QK,q); } }
-  async function recDep(g,i,btn){ if(gpsWeak()){ fixGps(); return; } btn.disabled=true; btn.textContent='⏳ ...';
+  async function recDep(g,i,btn){ if(gpsWeak()){ btn.disabled=true; btn.innerHTML='📍 جاري تحديد موقعك… لحظة<br><small>Getting your location… · لوکیشن لی جا رہی ہے</small>'; fixGps(()=>{ if(!has(g.code,i,'dep')) recDep(g,i,btn); }); return; } // الموقع ضعيف: نحدّثه ونكمّل التسجيل لحاله (قبل: يحدّث الموقع بس والكابتن يحسب إن الضغطة ما انقبلت) btn.disabled=true; btn.textContent='⏳ ...';
     if(!pos()) await new Promise(r=>{ try{ navigator.geolocation.getCurrentPosition(p=>{ POS={c:p.coords,t:Date.now()}; r(); },()=>r(),{enableHighAccuracy:true,timeout:8000,maximumAge:60000}); }catch(_){ r(); } });
     const ev=mk(g,i,'dep'); EV.push({trip:g.code,seq:i,kind:'dep',at:ev.dt,ts:ev.ts,d:ev.dist}); sv(EK,EV); paint();
     if(isSkip({d:ev.dist})) setTimeout(()=>alert('⚠️ أنت بعيد عن المحطة ('+km(ev.dist)+') — اضغط «غادرت» لحظة تحركك من المحطة نفسها.\nYou are far from the stop — tap «Departed» at the stop when you move.'),300);
