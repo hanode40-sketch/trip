@@ -113,4 +113,4 @@ NWI18N.add({ '💬 فتح الواتساب': '💬 Open WhatsApp', '🏢 أرس�
 /* الحافلة المقترحة في لوحة الترحيل */
 NWI18N.add({ '💡 المقترح:': '💡 Suggested:', '✅ اعتماد': '✅ Approve', 'مراجعة واعتماد الكل': 'Review & approve all', '💡 جاري تجهيز الحافلة المقترحة…': '💡 Preparing the suggested bus…',
   'واجب له حافلة مقترحة': 'duties have a suggested bus', 'حافلة بتكمل أكثر من يوم واقفة': 'bus(es) will be idle over a day', 'لو ما اشتغلت اليوم (تدوير):': 'if not used today (rotation):' },
- [[/^ما فيه حافلة جاهزة في (.+) وصلت قبل الخروج بـ 5 ساعات$/, 'No ready bus in $1 that arrived 5 hours before departure']]);
+ [[/^ما فيه حافلة جاهزة في (.+) وصلت قبل الخروج بـ 7 ساعات$/, 'No ready bus in $1 that arrived 7 hours before departure']]);
