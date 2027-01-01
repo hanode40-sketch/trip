@@ -399,7 +399,9 @@ function applyUILang(){
 function setUiLangShared(l){ UI_LANG=l; try{ localStorage.setItem('hubLang',l); }catch(e){} applyUILang(); }
 uiLangArBtn.addEventListener('click', ()=>setUiLangShared('ar'));
 uiLangEnBtn.addEventListener('click', ()=>setUiLangShared('en'));
-window.addEventListener('storage',e=>{ if(e.key==='hubLang'){ const l=e.newValue==='en'?'en':'ar'; if(l!==UI_LANG){ UI_LANG=l; applyUILang(); } } });
+let LANG_PEND=false; // تبويب مخفي: يأجّل تغيير اللغة لين ينفتح (إعادة رسم كل التبويبات بنفس اللحظة كانت تعلّق المتصفح)
+window.addEventListener('storage',e=>{ if(e.key==='hubLang'){ const l=e.newValue==='en'?'en':'ar'; if(l!==UI_LANG){ UI_LANG=l; if(document.hidden) LANG_PEND=true; else applyUILang(); } } });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&LANG_PEND){ LANG_PEND=false; applyUILang(); } });
 
 // Each entry: [code, start, end, dispatchTime, directionKey, dutyCode]
 // code = exact value from Column A of the schedule file (unique per trip, e.g. "NW15-O-1")
