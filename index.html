@@ -3682,9 +3682,9 @@ function capGarage(id){
   // 💡 الحافلة المقترحة للتسكين (كل الكراجات ما عدا الشميسي): حافلة جاهزة باتت في نفس المدينة ووصلت قبل الخروج بـ 5 ساعات على الأقل — الأولوية للي واقفة أطول (تدوير: ما تبقى حافلة واقفة أكثر من يوم)
   const SUG_MIN=300, SUG_SKIP='الشميسي'; let BSUG={date:'',st:0,by1:{},by2:{},f:null,memo:null};
   function sugLoad(date){ if(!date||(BSUG.date===date&&BSUG.st)) return; const D=n=>iso(new Date(new Date(date+'T12:00:00').getTime()-n*864e5));
-    BSUG={date,st:1,by1:{},by2:{},f:null,memo:null};
-    Promise.all([auth.call('routeDay',{date:D(1)}).catch(()=>null),auth.call('routeDay',{date:D(2)}).catch(()=>null),auth.call('fleetGet',{}).catch(()=>null)]).then(([a,b,f])=>{
-      if(BSUG.date!==date) return; BSUG.by1=(a&&a.buses)||{}; BSUG.by2=(b&&b.buses)||{}; BSUG.f=f&&f.ok?f:null; BSUG.st=2; BSUG.memo=null; try{ draw(); }catch(_){} }); }
+    BSUG={date,st:1,by1:{},by2:{},f:null,memo:null,rej:new Set()};
+    Promise.all([auth.call('routeDay',{date:D(1)}).catch(()=>null),auth.call('routeDay',{date:D(2)}).catch(()=>null),auth.call('fleetGet',{}).catch(()=>null),auth.call('fleetSugRep',{from:date,to:date}).catch(()=>null)]).then(([a,b,f,sr])=>{
+      if(BSUG.date!==date) return; BSUG.by1=(a&&a.buses)||{}; BSUG.by2=(b&&b.buses)||{}; BSUG.f=f&&f.ok?f:null; ((sr&&sr.rows)||[]).forEach(o=>{ if(o.sug&&o.note&&(o.bus0||o.bus)!==o.sug) BSUG.rej.add(String(o.sug)); }); BSUG.st=2; BSUG.memo=null; try{ draw(); }catch(_){} }); }
   function sugSpan(it){ const hm=x=>{ const m=String(x||'').match(/(\d+):(\d+)/); return m?+m[1]*60+ +m[2]:null; }; let base=0, prev=null, s=null, e=null, fr='', to='';
     (it.trips||[]).forEach((t,i)=>{ let a=hm(t.t0), b=hm(t.t1); if(a==null) return; a+=base; if(prev!=null&&a<prev-180){ base+=1440; a+=1440; } if(b!=null){ b+=base; if(b<a){ b+=1440; base+=1440; } } else b=a; if(s==null){ s=a; fr=t.fr; } e=b; to=t.to; prev=b; });
     return s==null?null:{s,e,fr,to}; }
@@ -3692,12 +3692,13 @@ function capGarage(id){
   const mvMs=x=>{ const m=String((x||{}).mvAt||'').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/); return (x||{}).mv&&m?new Date(m[1]+'T'+m[2]+':'+m[3]+':00').getTime():null; };
   const dayMs=(d,min)=>new Date(d+'T00:00:00').getTime()+min*6e4;
   function sugAll(){ if(BSUG.memo) return BSUG.memo; const R={}; if(BSUG.st!==2) return R;
-    const items=dayItems().filter(it=>!it.extra), DM={}; DUTIES.forEach(it=>{ if(!it.extra) DM[it.duty]=it; });
+    const REJ=BSUG.rej||new Set(); // حافلة رفضها مرحّل اليوم (مع سبب) ← ما تنقترح مرة ثانية نفس اليوم
+  const items=dayItems().filter(it=>!it.extra), DM={}; DUTIES.forEach(it=>{ if(!it.extra) DM[it.duty]=it; });
     const S=(BSUG.f&&BSUG.f.status)||{}, ready=b=>{ const st=(S[b]||{}).st||''; return !st||st==='شغالة'||st==='احتياط'; };
     const asg={}; Object.entries(BUSES).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(b) (asg[b]=asg[b]||[]).push(du); });
     const pool=[], seen=new Set(), endOf=(L,off)=>{ let best=null; L.forEach(du=>{ const it=DM[du]; const sp=it&&sugSpan(it); if(sp&&(!best||sp.e>best.e)) best={...sp,du}; }); return best&&{...best,e:best.e-off}; };
     const mapA=o=>{ const r={}; Object.entries(o||{}).forEach(([du,v])=>{ const b=String((v||[])[0]||'').replace(/\D/g,''); if(b) (r[b]=r[b]||[]).push(du); }); return r; }, A1=mapA(BSUG.by1), A2=mapA(BSUG.by2);
-    BUSL.forEach(([b])=>{ if(!ready(b)) return; let e=null, src='';
+    BUSL.forEach(([b])=>{ if(!ready(b)||REJ.has(String(b))) return; let e=null, src='';
       if(asg[b]){ e=endOf(asg[b],0); src='today'; } else if(A1[b]){ e=endOf(A1[b],1440); src='y1'; } else if(A2[b]){ e=endOf(A2[b],2880); src='y2'; }
       const mv=mvMs(S[b]); if(mv!=null&&src!=='today'&&(!e||mv>dayMs(BSUG.date,e.e))){ const at=Math.round((mv-dayMs(BSUG.date,0))/6e4); pool.push({b,city:S[b].mv,at,src:'mv',t:hmS(at)}); }
       else if(e) pool.push({b,city:garOf(e.to)||'',at:e.e,src,du:e.du,t:hmS(e.e)}); else if((S[b]||{}).gar) pool.push({b,city:S[b].gar,at:-9999,src:'gar'});
@@ -3708,8 +3709,9 @@ function capGarage(id){
       const m=String(it.duty).match(/^(.*)-(\d+)-(\d+)$/); if(m&&+m[3]>1){ const pd=m[1]+'-'+m[2]+'-'+(+m[3]-1), pb=String(((BUSES[pd]||[])[0])||'').replace(/\D/g,''); if(pb&&ready(pb)){ R[it.duty]={b:pb,why:'نفس حافلة الجزء الأول ('+pd+')',city}; return; } }
       const c=pool.filter(x=>x.city===city&&!used.has(x.b)&&x.src!=='today'&&x.at<=sp.s-SUG_MIN).concat(pool.filter(x=>x.city===city&&x.src==='today'&&!R.__u?.has(x.b)&&x.at<=sp.s-SUG_MIN&&!Object.values(R).some(r=>r.b===x.b)))
         .filter(x=>!Object.values(R).some(r=>r&&r.b===x.b));
-      const cat=x=>{ const k=(BUSL.find(r=>r[0]===x.b)||[])[2]; return k==='VIP'; };
-      const idle=x=>sp.s-x.at>=1440?0:1; c.sort((a,b)=>(idle(a)-idle(b))||((cat(a)===vip?0:1)-(cat(b)===vip?0:1))||a.at-b.at);
+      const cat=x=>{ const k=(BUSL.find(r=>r[0]===x.b)||[])[2]; return k==='VIP'; }, isW=x=>((BUSL.find(r=>r[0]===x.b)||[])[2]==='WCR'), wcr=busKey(it.bus)==='WHEELCHAIR';
+   if(wcr){ const cw=c.filter(isW); c.length=0; c.push(...cw); } // رحلة كراسي متحركة: تنقترح لها حافلة كراسي بس
+      const idle=x=>sp.s-x.at>=1440?0:1; c.sort((a,b)=>(idle(a)-idle(b))||((cat(a)===vip?0:1)-(cat(b)===vip?0:1))||(wcr?0:(isW(a)?1:0)-(isW(b)?1:0))||a.at-b.at);
       const pick=c[0]; if(pick){ used.add(pick.b); const w=pick.src==='gar'?'مسجّلة على كراج '+city:pick.src==='mv'?'🔁 منقولة إلى '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t:pick.src==='today'?'تخلص '+pick.du+' الساعة '+pick.t:'وصلت '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t+' ('+pick.du+')'; R[it.duty]={b:pick.b,why:w+(pick.src!=='gar'&&sp.s-pick.at>=1440?' · ⏳ واقفة من '+Math.round((sp.s-pick.at)/60)+' ساعة':''),city,idleH:pick.src!=='gar'?Math.round((sp.s-pick.at)/60):null}; }
       else R[it.duty]={b:'',city}; });
     R.__idle=pool.filter(x=>x.src!=='today'&&x.src!=='gar'&&!used.has(x.b)&&!Object.values(R).some(r=>r&&r.b===x.b)&&x.at<=0&&x.city&&x.city!==SUG_SKIP).map(x=>({b:x.b,city:x.city,h:Math.round((1440-x.at)/60)}));
@@ -3756,7 +3758,7 @@ function capGarage(id){
     const sg=(it.garage||'')!==SUG_SKIP&&BSUG.st===2?(sugAll()[duty]||{}).b||'':'';
     let note='';
     let sugSt='';
-    if(sg&&val&&val!==sg&&!opt.sug){ const r=await sugReason(sg,duty); if(!r) return; note=r.note; sugSt=r.st; }
+    if(sg&&val&&val!==sg&&!opt.sug){ const r=await sugReason(sg,duty); if(!r) return; note=r.note; sugSt=r.st; if(BSUG.rej) BSUG.rej.add(String(sg)); BSUG.memo=null; }
     if(val&&BUSL.length&&!BUSL.some(x=>x[0]===val||x[1]===val)&&!confirm(L('رقم الحافلة '+val+' مو موجود في سجل الأسطول — تحفظه كذا؟','Bus '+val+' is not in the bus list — save anyway?'))) return;
     const hit=BUSL.find(x=>x[1]===val&&x[0]!==val); if(hit) val=hit[0];   // كتب رقم اللوحة بدل رقم الحافلة
     const old=BUSES[it.duty]; BUSES[it.duty]=[val,auth.name||'','الحين…']; draw();
@@ -5462,19 +5464,22 @@ function capGarage(id){
     if(!S.rows) return h+`<div class="fk-note">${S.err==='no'||!S.err?'ما قدرت أجيب التقرير — تأكد إن آخر نسخة من السيرفر منشورة.':esc(S.err)}</div></div>`;
     if(!S.rows.length) return h+'<div class="bnote">ما فيه واجبات طلع لها اقتراح خلال الفترة (الاقتراح بدأ يوم 30/12، وما يشمل كراج الشميسي).</div></div>';
     const DG={}; DUTIES.forEach(it=>{ if(!it.extra) DG[it.duty]=it.garage||''; });
-    const L=S.rows.map(r=>({...r,g:DG[r.duty]||'غير محدد',ok:r.bus===r.sug})).sort((a,b)=>(b.d+b.at).localeCompare(a.d+a.at));
-    const n=L.length, ok=L.filter(x=>x.ok).length, no=n-ok, noR=L.filter(x=>!x.ok&&!x.note).length, pc=(a,b)=>b?Math.round(a/b*100):0;
+    const L=S.rows.map(r=>({...r,g:DG[r.duty]||'غير محدد',ok:(r.bus0||r.bus)===r.sug,by:r.by0||r.by,at:r.at0||r.at})).sort((a,b)=>(b.d+b.at).localeCompare(a.d+a.at));
+  // نفس الحافلة انرفضت قبل في نفس اليوم ← الاقتراح المكرر ما ينحسب على المرحّل (النظام كان يعيد اقتراحها)
+  { const seen=new Set(); L.slice().reverse().forEach(x=>{ if(x.ok) return; const k=x.d+'|'+x.sug; if(seen.has(k)) x.rep=1; else seen.add(k); }); }
+    const n=L.filter(x=>!x.rep).length, ok=L.filter(x=>x.ok).length, no=n-ok, noR=L.filter(x=>!x.ok&&!x.rep&&!x.note).length, pc=(a,b)=>b?Math.round(a/b*100):0;
     const kc=(t,v,s,c)=>`<div class="fk" style="--c:${c}"><div class="fk-h"><span class="fk-t">${t}</span></div><div class="fk-big" style="color:${c}">${v}</div><div class="fk-lb">${s}</div></div>`;
     h+=`<div class="fk-w" style="margin-bottom:10px">${kc('📋 واجبات لها اقتراح',n,'خلال الفترة','#0f766e')}${kc('✅ اعتمد المقترحة',ok,pc(ok,n)+'% من الواجبات','#16a34a')}${kc('↩️ ما اعتمدها',no,pc(no,n)+'% · بسبب مكتوب '+(no-noR),'#ea580c')}${kc('⚠️ بدون سبب',noR,noR?'سكّن غيرها بدون ما يكتب السبب':'كل الحالات مكتوب سببها',noR?'#dc2626':'#64748b')}</div>`;
-    const grp=(f,lbl)=>{ const G={}; L.forEach(x=>{ const k=f(x)||'—', o=G[k]=G[k]||{n:0,ok:0}; o.n++; if(x.ok) o.ok++; });
+    const grp=(f,lbl)=>{ const G={}; L.filter(x=>!x.rep).forEach(x=>{ const k=f(x)||'—', o=G[k]=G[k]||{n:0,ok:0}; o.n++; if(x.ok) o.ok++; });
       return `<div style="flex:1;min-width:280px"><div class="fl-sgt">${lbl==='الكراج'?'🏢 حسب الكراج':'👤 حسب المرحّل'}</div><div class="fl-sgw" style="max-height:330px"><table class="ops-t"><thead><tr><th>${lbl}</th><th>لها اقتراح</th><th>اعتمد</th><th>النسبة</th></tr></thead><tbody>${Object.entries(G).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>{ const p=pc(o.ok,o.n); return `<tr><td><b>${esc(k)}</b></td><td class="n">${o.n}</td><td class="n">${o.ok}</td><td class="n"><b style="color:${p>=80?'#16a34a':p>=50?'#ea580c':'#dc2626'}">${p}%</b></td></tr>`; }).join('')}</tbody></table></div></div>`; };
     h+=`<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px">${grp(x=>x.g,'الكراج')}${grp(x=>x.by,'سكّنها')}</div>`;
-    const NO=L.filter(x=>!x.ok);
+    const NO=L.filter(x=>!x.ok&&!x.rep), REP=L.filter(x=>x.rep);
     if(NO.length){
       h+=`<div class="fl-sgt">↩️ الواجبات اللي ما اعتُمدت فيها الحافلة المقترحة (${NO.length})</div>
-        <div class="fl-sgw"><table class="ops-t"><thead><tr><th>التاريخ</th><th>الواجب</th><th>الكراج</th><th>المقترحة</th><th>انسكنت</th><th>السبب</th><th>سكّنها</th><th>الوقت</th></tr></thead><tbody>${NO.map(x=>`<tr><td>${esc(dn(x.d))}</td><td><b>${esc(x.duty)}</b></td><td>${esc(x.g)}</td><td class="n">${esc(x.sug)}</td><td class="n"><b>${x.bus?esc(x.bus):'<span style="color:#dc2626">شالها</span>'}</b></td><td>${x.note?esc(x.note):'<b style="color:#dc2626">بدون سبب</b>'}</td><td>${esc(x.by||'')}</td><td dir="ltr">${esc(String(x.at||'').slice(5,16))}</td></tr>`).join('')}</tbody></table></div>
+        <div class="fl-sgw"><table class="ops-t"><thead><tr><th>التاريخ</th><th>الواجب</th><th>الكراج</th><th>المقترحة</th><th>انسكنت</th><th>السبب</th><th>سكّنها</th><th>الوقت</th></tr></thead><tbody>${NO.map(x=>`<tr><td>${esc(dn(x.d))}</td><td><b>${esc(x.duty)}</b></td><td>${esc(x.g)}</td><td class="n">${esc(x.sug)}</td><td class="n"><b>${x.bus0?esc(x.bus0):x.bus?esc(x.bus):'<span style="color:#dc2626">شالها</span>'}</b></td><td>${x.note?esc(x.note):'<b style="color:#dc2626">بدون سبب</b>'}</td><td>${esc(x.by||'')}</td><td dir="ltr">${esc(String(x.at||'').slice(5,16))}</td></tr>`).join('')}</tbody></table></div>
 `; }
     else h+='<div class="bnote">✅ كل الواجبات اعتمد فيها المرحّل الحافلة المقترحة.</div>';
+  if(REP.length) h+=`<div class="bnote" style="margin-top:8px">🔁 ما انحسب ${REP.length} اقتراح مكرر: النظام كان يعيد اقتراح حافلة رفضها مرحّل قبل في نفس اليوم. من الحين الحافلة اللي تنرفض ما تنقترح مرة ثانية نفس اليوم.</div>`;
     return h+'</div>'; }
   function flAnHtml(){ const A=FL_AN, R=A.res;
     let h=`<div class="rp" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📈 تحليل الأداء خلال الفترة</h3><label class="bnote" style="margin:0">من تاريخ <input type="date" data-fan="from" value="${esc(A.from)}" style="font:inherit;padding:6px"></label><label class="bnote" style="margin:0">إلى تاريخ <input type="date" data-fan="to" value="${esc(A.to)}" style="font:inherit;padding:6px"></label>
