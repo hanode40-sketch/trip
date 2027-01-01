@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem('nwTheme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script>
 /* نظام الدخول — ما يُطلب من الكابتن اللي يفتح رابط جدول الرحلة من واتساب */
-if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=0101a"><\/script><script src="i18n/trip2.js?v=1231a"><\/script>');}
+if(!/[?&](card|c)=/.test(location.search)){document.write('<script src="https://op.nwbus.sa/all-op/auth.js" data-tool="trip"><\/script><script src="https://op.nwbus.sa/all-op/i18n.js" data-nobtn><\/script><script src="https://op.nwbus.sa/all-op/i18n/common.js"><\/script><script src="i18n/trip.js?v=0101b"><\/script><script src="i18n/trip2.js?v=1231a"><\/script>');}
 /* رابط الكابتن: نخفي واجهة «مسار الرحلة» من أول لحظة (قبل كانت تطلع ثواني لين يحمّل السكربت وبعدين تتحول لجدول الرحلة) */
 /* مركز التحكم أو لوحة الترحيل: نخفي «إرسال الرحلة يدويًا» لين يتحدد التبويب (كان يطلع لحظة وبعدين يتحول) */
 var NW_SNAP=/[?&]snap=1/.test(location.search)&&window.parent!==window; if(NW_SNAP){ window.alert=function(){}; window.confirm=function(){return false}; window.prompt=function(){return null}; }   // الصفحة الرئيسية تحمّلها مخفية عشان «وضع التشغيل الحين»
@@ -3680,7 +3680,7 @@ function capGarage(id){
   const busFull=it=>{ const no=busOf(it), x=no&&BUSL.find(r=>r[0]===no); return x&&x[1]?no+' / '+x[1]:no; };   // "4012 / 3893" = رقم الحافلة / رقم اللوحة
   const TYPEMAP={VIP:'VIP',WCR:'WHEELCHAIR',STD:'STANDARD'};
   // 💡 الحافلة المقترحة للتسكين (كل الكراجات ما عدا الشميسي): حافلة جاهزة باتت في نفس المدينة ووصلت قبل الخروج بـ 7 ساعات على الأقل — الأولوية للي واقفة أطول (تدوير: ما تبقى حافلة واقفة أكثر من يوم)
-  const SUG_MIN=420, SUG_SKIP='الشميسي'; let BSUG={date:'',st:0,by1:{},by2:{},f:null,memo:null};
+  const SUG_MIN=420, SUG_MIN_G={'البشائر':360}, sugMin=c=>SUG_MIN_G[c]||SUG_MIN, /* البشائر: حافلة وحدة رايح جاي (توصل 10:37 وتطلع 5:00) ← 6 ساعات */ SUG_SKIP='الشميسي'; let BSUG={date:'',st:0,by1:{},by2:{},f:null,memo:null};
   function sugLoad(date){ if(!date||(BSUG.date===date&&BSUG.st)) return; const D=n=>iso(new Date(new Date(date+'T12:00:00').getTime()-n*864e5));
     BSUG={date,st:1,by1:{},by2:{},f:null,memo:null,rej:new Set()};
     Promise.all([auth.call('routeDay',{date:D(1)}).catch(()=>null),auth.call('routeDay',{date:D(2)}).catch(()=>null),auth.call('fleetGet',{}).catch(()=>null),auth.call('fleetSugRep',{from:date,to:date}).catch(()=>null)]).then(([a,b,f,sr])=>{
@@ -3707,7 +3707,7 @@ function capGarage(id){
     const todo=items.filter(it=>!it.off&&!busOf(it)&&(it.garage||'')!==SUG_SKIP).map(it=>({it,sp:sugSpan(it)})).filter(x=>x.sp).sort((a,b)=>a.sp.s-b.sp.s);
     todo.forEach(({it,sp})=>{ const city=garOf(sp.fr)||it.garage||'', vip=busKey(it.bus)==='VIP';
       const m=String(it.duty).match(/^(.*)-(\d+)-(\d+)$/); if(m&&+m[3]>1){ const pd=m[1]+'-'+m[2]+'-'+(+m[3]-1), pb=String(((BUSES[pd]||[])[0])||'').replace(/\D/g,''); if(pb&&ready(pb)){ R[it.duty]={b:pb,why:'نفس حافلة الجزء الأول ('+pd+')',city}; return; } }
-      const c=pool.filter(x=>x.city===city&&!used.has(x.b)&&x.src!=='today'&&x.at<=sp.s-SUG_MIN).concat(pool.filter(x=>x.city===city&&x.src==='today'&&!R.__u?.has(x.b)&&x.at<=sp.s-SUG_MIN&&!Object.values(R).some(r=>r.b===x.b)))
+      const c=pool.filter(x=>x.city===city&&!used.has(x.b)&&x.src!=='today'&&x.at<=sp.s-sugMin(city)).concat(pool.filter(x=>x.city===city&&x.src==='today'&&!R.__u?.has(x.b)&&x.at<=sp.s-sugMin(city)&&!Object.values(R).some(r=>r.b===x.b)))
         .filter(x=>!Object.values(R).some(r=>r&&r.b===x.b));
       const cat=x=>{ const k=(BUSL.find(r=>r[0]===x.b)||[])[2]; return k==='VIP'; }, isW=x=>((BUSL.find(r=>r[0]===x.b)||[])[2]==='WCR'), wcr=busKey(it.bus)==='WHEELCHAIR';
    // رحلة كراسي متحركة: الأولوية لحافلة كراسي، ولو ما فيه ← حافلة عادية
@@ -3718,7 +3718,7 @@ function capGarage(id){
     BSUG.memo=R; return R; }
   function hmS(m){ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
   function sugHtml(it){ if((it.garage||'')===SUG_SKIP||it.extra) return ''; if(BSUG.st!==2) return BSUG.st===1?'<div class="bsugx s">💡 جاري تجهيز الحافلة المقترحة…</div>':''; const x=sugAll()[it.duty]; if(!x) return '';
-    if(!x.b) return `<div class="bsugx none">⚠️ ما فيه حافلة جاهزة في <b>${esc(x.city||'المدينة')}</b> وصلت قبل الخروج بـ 7 ساعات</div>`;
+    if(!x.b) return `<div class="bsugx none">⚠️ ما فيه حافلة جاهزة في <b>${esc(x.city||'المدينة')}</b> وصلت قبل الخروج بـ ${sugMin(x.city)/60} ساعات</div>`;
     const info=BUSL.find(r=>r[0]===x.b);
     return `<div class="bsugx">💡 المقترح: <b dir="ltr" style="font-size:16px">${esc(x.b)}</b>${info?` <span class="s">(${esc(info[2])})</span>`:''} · <span class="s">${esc(x.why)}</span> <button class="bbtn sm p" data-bussave="${esc(it.duty)}" data-sugbus="${esc(x.b)}">✅ اعتماد</button></div>`; }
   function busRow(it){
@@ -4321,7 +4321,7 @@ function capGarage(id){
   [/^(\d+) حافلة · بيانات يوم$/, '$1 buses · data for'], [/^باقي (\d+) واجب بدون حافلة$/, '$1 duties still without a bus'], [/^(\d+) واجب$/, '$1 duties'], [/^من (\d+) جاهزة$/, 'of $1 ready'], [/^تستهلك (\d+)% من الحافلات الجاهزة$/, 'uses $1% of ready buses'], [/^(\d+) واقفة \(صيانة \/ حادث \/ تخزين…\)$/, '$1 stopped (maintenance / accident / storage…)'], [/^جاهزة (\d+)$/, 'ready $1'], [/^واقفة (\d+)$/, 'stopped $1'], [/^رحلات (\d+)$/, 'trips $1'], [/^احتياط (\d+)$/, 'spares $1'], [/^زايد (\d+)$/, 'surplus $1'], [/^(\d+) من (\d+) كراج$/, '$1 of $2 depots'], [/^(\d+) حافلة$/, '$1 buses'], [/^من (\d+) حافلة$/, 'of $1 buses'], [/^من (\d+) حافلة \(الباقي واقفة\)$/, 'of $1 buses (the rest are stopped)'],
   [/^(\d+) من (\d+)$/, '$1 of $2'], [/^✅ (\d+) من (\d+)$/, '✅ $1 of $2'], [/^✅ (\d+) احتياط$/, '✅ $1 spares'], [/^⚠️ ناقص (\d+) احتياط$/, '⚠️ short $1 spare(s)'], [/^❌ ما يكفي الرحلات \(ناقص (\d+)\)$/, '❌ Not enough for trips (short $1)'],
   [/^\+(\d+) واقفة$/, '+$1 stopped'], [/^مطلوب (\d+)$/, 'required $1'], [/^خارج التشغيل (\d+)$/, 'Out of operation $1'], [/^📅 كم شغّلنا حافلة يومياً \(آخر (\d+) يوم\)$/, '📅 Buses run per day (last $1 days)'],
-  [/^⚠️ (\d+) كراج احتياطه ناقص$/, '⚠️ $1 depot(s) short of spares'], [/^تغطية (\d+)% من الاحتياج$/, '$1% of need covered'], [/^ما فيه حافلة جاهزة في (.+) وصلت قبل الخروج بـ 7 ساعات$/, 'No ready bus in $1 that arrived 7 hours before departure'],
+  [/^⚠️ (\d+) كراج احتياطه ناقص$/, '⚠️ $1 depot(s) short of spares'], [/^تغطية (\d+)% من الاحتياج$/, '$1% of need covered'], [/^ما فيه حافلة جاهزة في (.+) وصلت قبل الخروج بـ (\d+) ساعات$/, 'No ready bus in $1 that arrived $2 hours before departure'],
   [/^خلال (\d+) يوم$/, 'over $1 days'], [/^الأعلى (\d+) · الأقل (\d+)$/, 'highest $1 · lowest $2'], [/^(\d+) خطوط:/, '$1 lines:']
 ];
   let FL_ENK=null; const flTr=t=>{ const k=t.trim(); if(!k) return t; if(FL_EN[k]) return t.replace(k,FL_EN[k]); for(const [r,v] of FL_RX){ if(r.test(k)) return t.replace(k,k.replace(r,v)); }
