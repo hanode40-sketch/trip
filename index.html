@@ -4779,7 +4779,63 @@ function capGarage(id){
   // الحذف: المدير والمشرف أي بلاغ — وصاحب البلاغ بلاغه هو
   // الحذف: مع جدول الصلاحيات = «كامل» أو صاحب البلاغ (لو مو «عرض») · قبله: المدير/المشرف أو صاحب البلاغ
   const supCanDel=x=>{ const mine=String(x.by||'').trim()===String(auth.name||'').trim(), ro=document.documentElement.classList.contains('nw-ro');
-    if(auth.grid) return (auth.level&&auth.level('trip')==='f')||(mine&&!ro); return canUp||mine; };
+    if(auth.grid) return (auth.level&&auth.level('trip')==='f')||(mine&&!ro); return canUp||mine; };  // ✏️ تعديل بلاغ: المفتوح لصاحب «تسجيل»، والمغلق للمدير أو «كامل» — مع سبب، وكل تغيير ينحفظ في سجل التعديلات
+  const supCanEdit=x=>{ const ro=document.documentElement.classList.contains('nw-ro'); if(ro) return false; if(x.status==='closed') return !!(auth.level&&auth.level('trip')==='f'); return !!canUp; };
+  const SUP_EK={supBus:'حافلة الإسناد',d1Name:'السائق',d2Name:'السائق الثاني',reason:'سبب التعطل',reasonNote:'تفاصيل العطل',location:'الموقع',mapUrl:'رابط الموقع',garage:'الكراج المرسل',breakAt:'وقت التعطل',outAt:'خروج الإسناد',arriveAt:'وصول الإسناد',paxAt:'نقل الركاب',pax:'عدد الركاب',fate:'المصير',swap:'تم التبديل',fateNote:'ملاحظة الإغلاق'};
+  function supEdit(x){
+    const cl=x.status==='closed', dv=(v)=>esc(String(v||'').slice(0,16)), dn=(id,nm)=>id?esc((nm||'')+' — '+id):'';
+    const DL=(typeof DRIVER_DATA!=='undefined'?DRIVER_DATA:[]).map(r=>`<option value="${esc((r[1]||'')+' — '+r[0])}">`).join('');
+    const m=modal(`<h3 style="margin:0 0 4px">✏️ تعديل بلاغ حافلة الإسناد — ${esc(x.duty)}</h3>
+      <div class="bnote" style="margin-top:0">المتعطلة <b>${esc(x.brokenBus)}</b> · ${esc(String(x.date).split('-').reverse().join('/'))}${cl?' · <b>البلاغ مغلق</b>':''}</div>
+      <datalist id="eDrv">${DL}</datalist>
+      <div class="xform">
+        <label>رقم حافلة الإسناد <input id="eSup" inputmode="numeric" maxlength="6" value="${esc(x.supBus||'')}"></label>
+        <label>الكراج المرسل <select id="eGar">${GKNOWN.map(g=>`<option${g===x.garage?' selected':''}>${g}</option>`).join('')}</select></label>
+        <label>سائق الإسناد <input id="eD1" list="eDrv" value="${dn(x.d1,x.d1Name)}" placeholder="اكتب الاسم أو رقم الإقامة"></label>
+        <label>السائق الثاني <input id="eD2" list="eDrv" value="${dn(x.d2,x.d2Name)}" placeholder="اختياري"></label>
+        <label>سبب التعطل <select id="eRs">${SUP_REASONS.map(r=>`<option${r===x.reason?' selected':''}>${r}</option>`).join('')}</select></label>
+        <label>الموقع <input id="eLoc" value="${esc(x.location||'')}"></label>
+        <label class="full">تفاصيل العطل <input id="eRn" value="${esc(x.reasonNote||'')}"></label>
+        <label class="full">رابط الموقع <input id="eMap" value="${esc(x.mapUrl||'')}" placeholder="https://maps..."></label>
+        <label>وقت التعطل <input id="eBrk" type="datetime-local" value="${dv(x.breakAt)}"></label>
+        <label>خروج حافلة الإسناد <input id="eOut" type="datetime-local" value="${dv(x.outAt)}"></label>
+        <label>وصول حافلة الإسناد <input id="eArr" type="datetime-local" value="${dv(x.arriveAt)}"></label>
+        <label>نقل الركاب <input id="ePaxAt" type="datetime-local" value="${dv(x.paxAt)}"></label>
+        <label>عدد الركاب <input id="ePax" type="number" min="0" max="99" value="${esc(x.pax||'')}"></label>
+        ${cl?`<label>مصير الحافلة المتعطلة <select id="eFate">${[...new Set(SUP_CLOSE.concat(x.fate&&SUP_FATES[x.fate]?[x.fate]:[]))].map(k=>`<option value="${k}"${k===x.fate?' selected':''}>${SUP_FATES[k]}</option>`).join('')}</select></label>
+        <label>تم التبديل بحافلة الإسناد؟ <select id="eSw"><option value="yes"${x.swap==='نعم'?' selected':''}>🔁 نعم</option><option value="no"${x.swap!=='نعم'?' selected':''}>✋ لا</option></select></label>
+        <label class="full">ملاحظة الإغلاق <input id="eFn" value="${esc(x.fateNote||'')}"></label>`:''}
+        <label class="full" id="eDutyL" style="display:none;flex-direction:row;align-items:center;gap:8px"><input id="eDuty" type="checkbox" checked style="width:auto"> غيّر رقم الحافلة في بطاقة الواجب إلى حافلة الإسناد</label>
+        <label class="full">سبب التعديل (إلزامي) <input id="eWhy" placeholder="مثلاً: نسيت رقم حافلة الإسناد / الوقت انكتب غلط"></label>
+      </div>
+      <div class="bnote">${cl?'لو غيّرت حافلة الإسناد أو «تم التبديل»، كراجات الحافلتين في إدارة الأسطول تتحدث. ':''}كل تعديل ينحفظ في سجل التعديلات باسمك.</div>
+      <div id="eErr" class="bwarn" style="display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn p" id="eOk">💾 حفظ التعديل</button></div>`);
+    const q=s2=>m.querySelector(s2), err=t=>{ q('#eErr').textContent=t; q('#eErr').style.display=''; };
+    const iq=v=>{ const mm=String(v||'').match(/(\d{5,})\s*$/); return mm?mm[1]:''; }, nm=v=>String(v||'').replace(/\s*—\s*\d{5,}\s*$/,'').trim();
+    const updD=()=>{ const nb=q('#eSup').value.replace(/\D/g,''), sw=cl?(q('#eSw').value==='yes'||q('#eFate').value==='swapped'):false; q('#eDutyL').style.display=sw&&nb&&nb!==String(x.supBus||'')?'flex':'none'; };
+    q('#eSup').oninput=updD; if(cl){ q('#eSw').onchange=updD; q('#eFate').onchange=()=>{ if(q('#eFate').value==='swapped') q('#eSw').value='yes'; updD(); }; } updD();
+    q('#eOk').onclick=async()=>{ const why=q('#eWhy').value.trim(); if(why.length<3) return err('اكتب سبب التعديل');
+      const nb=q('#eSup').value.replace(/\D/g,''); if(nb&&nb===String(x.brokenBus)) return err('رقم حافلة الإسناد نفس الحافلة المتعطلة');
+      const d1v=q('#eD1').value.trim(), d2v=q('#eD2').value.trim(); if(d1v&&!iq(d1v)) return err('اختر سائق الإسناد من القائمة (لازم رقم الإقامة)'); if(d2v&&!iq(d2v)) return err('اختر السائق الثاني من القائمة (لازم رقم الإقامة)');
+      const E={supBus:nb,garage:q('#eGar').value,d1:iq(d1v),d1Name:nm(d1v),d2:iq(d2v),d2Name:nm(d2v),reason:q('#eRs').value,reasonNote:q('#eRn').value.trim(),location:q('#eLoc').value.trim(),mapUrl:q('#eMap').value.trim(),breakAt:q('#eBrk').value,outAt:q('#eOut').value,arriveAt:q('#eArr').value,paxAt:q('#ePaxAt').value,pax:q('#ePax').value};
+      if(cl){ E.fate=q('#eFate').value; E.swap=q('#eFate').value==='swapped'?'yes':q('#eSw').value; E.fateNote=q('#eFn').value.trim(); if(E.swap==='yes'&&!nb) return err('«تم التبديل» يحتاج رقم حافلة الإسناد'); }
+      if(E.mapUrl&&!/^https:\/\//i.test(E.mapUrl)) return err('رابط الموقع لازم يبدأ بـ https://');
+      const doDuty=q('#eDutyL').style.display!=='none'&&q('#eDuty').checked;
+      q('#eOk').disabled=true;
+      try{ const j=await auth.call('supportUpdate',{id:x.id,patch:{edit:E,editReason:why}});
+        if(!j||!j.ok) throw new Error({FORBIDDEN:'ما عندك صلاحية تعديل البلاغ المغلق',NEED_REASON:'اكتب سبب التعديل',NEED_SUP:'«تم التبديل» يحتاج رقم حافلة الإسناد',SAME_BUS:'رقم حافلة الإسناد نفس الحافلة المتعطلة',NOT_FOUND:'البلاغ مو موجود'}[(j&&j.error)||'']||((j&&j.error)||'')||'تعذّر الحفظ');
+        m.remove(); if(j.rec) Object.assign(x,j.rec);
+        if(doDuty) await supSwapBus(x);
+        await supRefresh();
+        const msg=[]; if(j.same) msg.push('ما فيه تغيير — البيانات نفسها.'); if(j.garSwap&&j.garSwap.a) msg.push('🔁 كراج '+j.garSwap.a+' صار '+j.garSwap.ga+' · و'+j.garSwap.b+' صار '+j.garSwap.gb+' (إدارة الأسطول).'); if(j.garCheck) msg.push('⚠️ التبديل القديم ('+j.garCheck.join(' ↔ ')+') ما يرجع لحاله — راجع كراج الحافلتين في إدارة الأسطول.'); if(j.garSwapErr) msg.push('⚠️ ما تحدّث كراج الحافلات: '+j.garSwapErr);
+        if(msg.length) alert(msg.join('\n'));
+      }catch(e){ q('#eOk').disabled=false; err('تعذّر الحفظ: '+(/fetch|network|Load failed|timeout/i.test(e.message||'')?'النت ضعيف — حدّث الصفحة وتأكد قبل ما تعيد':(e.message||''))); } };
+  }
+  async function supHist(x){ const m=modal(`<h3 style="margin:0 0 8px">📜 سجل تعديلات البلاغ — ${esc(x.duty)}</h3><div id="hB" class="bnote">⏳ جاري التحميل...</div><div style="text-align:end;margin-top:10px"><button class="bbtn" data-close>إغلاق</button></div>`);
+    try{ const j=await auth.call('supportUpdate',{id:x.id,patch:{history:1}}); const E=(j&&j.ok&&j.edits)||[]; const fv=(k,v)=>!v?'—':/At$/.test(k)?fmtDT(v):k==='swap'?v:String(v);
+      m.querySelector('#hB').innerHTML=!j||!j.ok?'تعذّر التحميل: '+esc((j&&j.error)||''):!E.length?'ما فيه تعديلات مسجّلة (التعديل القديم قبل السجل).':E.map(e=>`<div style="border:1px solid var(--nw-line,#e2e8f0);border-radius:10px;padding:8px 10px;margin-bottom:8px"><div><b>${esc(e.by)}</b> · <span dir="ltr">${esc(e.at)}</span></div><div style="margin:3px 0 5px">السبب: ${esc(e.why)}</div>${(e.changes||[]).map(c=>`<div>• ${esc(SUP_EK[c[0]]||c[0])}: <s style="opacity:.7">${esc(fv(c[0],c[1]))}</s> ← <b>${esc(fv(c[0],c[2]))}</b></div>`).join('')}</div>`).join('');
+    }catch(e){ m.querySelector('#hB').textContent='تعذّر التحميل: '+(e.message||''); } }
   function supDelete(x){
     const m=modal(`<h3 style="margin:0 0 10px">🗑 حذف بلاغ حافلة إسناد — ${esc(x.duty)}</h3>
       <div class="bnote" style="margin-top:0">المتعطلة <b>${esc(x.brokenBus)}</b> ← الإسناد <b>${esc(x.supBus)}</b> · ${esc(fmtDT(x.breakAt))} · بواسطة ${esc(x.by||'')}</div>
@@ -5098,7 +5154,7 @@ function capGarage(id){
           ${tbl('✅ مصير الحافلة',tally(VIEW.filter(x=>x.status==='closed'),x=>SUP_FATES[x.fate]||x.fate),L('المصير','Outcome'))}
         </div>
         <div style="overflow:auto;max-height:none"><table class="rtb"><tr><th>${L('التاريخ','Date')}</th><th>${L('الواجب / الرحلة','Duty / trip')}</th><th>${L('المتعطلة','Broken')}</th><th>${L('الإسناد','Support')}</th><th>${L('الكراج','Depot')}</th><th>${L('السبب','Reason')}</th><th>${L('الموقع','Location')}</th><th>${L('التعطل','Breakdown')}</th><th>${L('الوصول','Arrival')}</th><th>${L('الاستجابة','Response')}</th><th>${L('السائق','Driver')}</th><th>${L('الحالة','Status')}</th><th>${L('بواسطة','By')}</th><th></th></tr>
-        ${VIEW.map(x=>`<tr${x.status!=='closed'?' style="background:rgba(220,38,38,.07)"':''}><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.duty)}<div class="s">${esc(x.trip)}</div></td><td><b>${esc(x.brokenBus)}</b></td><td>${esc(x.supBus)}</td><td>${esc(gN(x.garage))}</td><td>${esc(x.reason)}</td><td>${esc(x.location)}${x.mapUrl?` <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">📍</a>`:''}</td><td>${esc(fmtDT(x.breakAt))}</td><td>${esc(fmtDT(x.arriveAt))}</td><td>${resp(x)==null?'—':durTxt(resp(x))}</td><td>${esc([x.d1Name,x.d2Name].filter(Boolean).join(' + '))}</td><td>${x.status==='closed'?'✅ '+esc(SUP_FATES[x.fate]||x.fate):'<b style="color:#dc2626">⚠️ '+L('مفتوح','Open')+'</b>'}</td><td>${esc(x.by)}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap;min-width:150px">${x.status!=='closed'?`${x.arriveAt?'':`<button class="bbtn sm" data-ra="arr" data-id="${esc(x.id)}">📍 وصلت الموقع</button>`}<button class="bbtn sm p" data-ra="close" data-id="${esc(x.id)}">✅ إغلاق البلاغ</button>`:''}<button class="bbtn sm" data-ra="go" data-id="${esc(x.id)}" title="فتح الواجب في لوحة الترحيل">📋</button><button class="bbtn sm wa" data-ra="wa" data-id="${esc(x.id)}" title="إرسال لسائق الإسناد">📤</button><button class="bbtn sm" data-ra="img" data-id="${esc(x.id)}" title="صورة النموذج">🖼</button><button class="bbtn sm" data-ra="print" data-id="${esc(x.id)}" title="طباعة / PDF">🖨️</button>${supCanDel(x)?`<button class="bbtn sm" data-ra="del" data-id="${esc(x.id)}" title="حذف" style="color:#dc2626">🗑</button>`:''}</div></td></tr>`).join('')}</table></div>`; };
+        ${VIEW.map(x=>`<tr${x.status!=='closed'?' style="background:rgba(220,38,38,.07)"':''}><td>${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(x.duty)}<div class="s">${esc(x.trip)}</div></td><td><b>${esc(x.brokenBus)}</b></td><td>${esc(x.supBus)}</td><td>${esc(gN(x.garage))}</td><td>${esc(x.reason)}</td><td>${esc(x.location)}${x.mapUrl?` <a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">📍</a>`:''}</td><td>${esc(fmtDT(x.breakAt))}</td><td>${esc(fmtDT(x.arriveAt))}</td><td>${resp(x)==null?'—':durTxt(resp(x))}</td><td>${esc([x.d1Name,x.d2Name].filter(Boolean).join(' + '))}</td><td>${x.status==='closed'?'✅ '+esc(SUP_FATES[x.fate]||x.fate):'<b style="color:#dc2626">⚠️ '+L('مفتوح','Open')+'</b>'}${/^✏️/.test(String(x.updated||''))?`<div><button class="bchip" data-ra="hist" data-id="${esc(x.id)}" style="font-size:11.5px;padding:2px 8px;margin-top:3px" title="سجل التعديلات">✏️ معدّل</button></div>`:''}</td><td>${esc(x.by)}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap;min-width:150px">${x.status!=='closed'?`${x.arriveAt?'':`<button class="bbtn sm" data-ra="arr" data-id="${esc(x.id)}">📍 وصلت الموقع</button>`}<button class="bbtn sm p" data-ra="close" data-id="${esc(x.id)}">✅ إغلاق البلاغ</button>`:''}<button class="bbtn sm" data-ra="go" data-id="${esc(x.id)}" title="فتح الواجب في لوحة الترحيل">📋</button><button class="bbtn sm wa" data-ra="wa" data-id="${esc(x.id)}" title="إرسال لسائق الإسناد">📤</button><button class="bbtn sm" data-ra="img" data-id="${esc(x.id)}" title="صورة النموذج">🖼</button><button class="bbtn sm" data-ra="print" data-id="${esc(x.id)}" title="طباعة / PDF">🖨️</button>${supCanEdit(x)?`<button class="bbtn sm" data-ra="edit" data-id="${esc(x.id)}" title="تعديل">✏️</button>`:''}${supCanDel(x)?`<button class="bbtn sm" data-ra="del" data-id="${esc(x.id)}" title="حذف" style="color:#dc2626">🗑</button>`:''}</div></td></tr>`).join('')}</table></div>`; };
     q('#rGo').onclick=async()=>{ const f=q('#rF').value, t=q('#rT').value; if(!f||!t||t<f) return alert('حدد الفترة صح');
       q('#rOut').innerHTML='<div class="bmsg">جاري التحميل...</div>';
       try{ const j=await auth.call('supportRange',{from:f,to:t});
@@ -5133,8 +5189,7 @@ function capGarage(id){
       if(k==='close') return supClose(x);
       if(k==='img') return supImage(x);
       if(k==='print') return supPrint(x);
-      if(k==='del') return supDelete(x);
-      if(k==='wa'){ const D=[x.d1,x.d2].filter(Boolean); if(D.length<2) return supSendWa(x,D[0]); return supSendWa(x,confirm(L('إرسال للسائق الأول ','Send to first driver ')+(x.d1Name||x.d1)+'?\n'+L('(إلغاء = للسائق الثاني ','(Cancel = second driver ')+(x.d2Name||x.d2)+')')?x.d1:x.d2); }
+      if(k==='del') return supDelete(x); if(k==='edit') return supEdit(x); if(k==='hist') return supHist(x); if(k==='wa'){ const D=[x.d1,x.d2].filter(Boolean); if(D.length<2) return supSendWa(x,D[0]); return supSendWa(x,confirm(L('إرسال للسائق الأول ','Send to first driver ')+(x.d1Name||x.d1)+'?\n'+L('(إلغاء = للسائق الثاني ','(Cancel = second driver ')+(x.d2Name||x.d2)+')')?x.d1:x.d2); }
       if(k==='go'){ history.replaceState(null,'',location.pathname+location.search); repHash(); $('bDate').value=x.date; Promise.resolve(loadDay()).then(()=>{ FILTER='sup'; draw(); }); return; }
       if(k==='arr'){ b.disabled=true; auth.call('supportUpdate',{id:x.id,patch:{arriveAt:nowLocal()}}).then(async j=>{ if(!j||!j.ok) throw new Error((j&&j.error)||''); await supRefresh(); }).catch(er=>{ b.disabled=false; alert(L('تعذّر الحفظ: ','Not saved: ')+(er.message||'')); }); }
     });
