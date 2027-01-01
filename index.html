@@ -1438,12 +1438,34 @@ function captInit(groups,D){
   const FQL=[['ar','عربي'],['en','English'],['ur','اردو'],['hi','हिन्दी'],['id','Indonesia']];
   let FL0='ar'; try{ FL0=localStorage.getItem('tcFaqL')||(['ur','hi','id'].includes(L3)?L3:'ar'); }catch(_){}
   const fq=document.createElement('details'); fq.className='cpt-note'; fq.id='tcFaq'; fq.style.cssText='margin:0 0 10px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#0f172a;color-scheme:light';
+  /* 🔊 الاستماع للأسئلة الشائعة: ملف صوت جاهز (audio/<اللغة>/<السؤال>.mp3) — ولو ما فيه، صوت الجوال لو يدعم اللغة */
+  const FQS={ar:'🔊 اسمع الجواب',en:'🔊 Listen',ur:'🔊 سنیں',hi:'🔊 सुनें',id:'🔊 Dengarkan'}, FQX={ar:'⏹ إيقاف',en:'⏹ Stop',ur:'⏹ روکیں',hi:'⏹ रोकें',id:'⏹ Berhenti'};
+  const FQP={ar:'🔊 اسمع كل التعليمات',en:'🔊 Listen to all instructions',ur:'🔊 تمام ہدایات سنیں',hi:'🔊 सभी निर्देश सुनें',id:'🔊 Dengarkan semua petunjuk'};
+  const FQN={ar:'الصوت غير متوفر بهذه اللغة في جوالك',en:'Audio is not available in this language on your phone',ur:'آپ کے فون پر اس زبان میں آواز دستیاب نہیں',hi:'आपके फ़ोन पर इस भाषा में आवाज़ उपलब्ध नहीं',id:'Suara belum tersedia dalam bahasa ini di ponsel Anda'};
+  const FQV={ar:'ar',en:'en',ur:'ur',hi:'hi',id:'id'};
+  let FQ_PLAY=null, FQ_AU=null, FQ_GEN=0;
+  const fqLbl=(b,on)=>{ if(!b) return; const L=FL0; b.textContent=on?(FQX[L]||FQX.en):(b.dataset.fqall?(FQP[L]||FQP.en):(FQS[L]||FQS.en)); };
+  const fqStop=()=>{ FQ_GEN++; try{ if(FQ_AU){ FQ_AU.pause(); FQ_AU.src=''; } }catch(_){} FQ_AU=null; try{ speechSynthesis.cancel(); }catch(_){} fqLbl(FQ_PLAY,false); FQ_PLAY=null; };
+  const fqTxt=(k,L)=>{ const f=FAQ.find(x=>x[0]===k); if(!f) return ''; const t=x=>String(x[L]||x.en||'').replace(/<[^>]+>/g,' ').replace(/[«»]/g,''); return t(f[2])+'. '+t(f[3]); };
+  const fqSay=(txt,L)=>new Promise((ok,no)=>{ try{ const vs=speechSynthesis.getVoices(), v=vs.find(x=>String(x.lang).toLowerCase().startsWith(FQV[L])); if(!v) return no('voice'); const u=new SpeechSynthesisUtterance(txt); u.voice=v; u.lang=v.lang; u.rate=.95; u.onend=()=>ok(); u.onerror=()=>no('tts'); speechSynthesis.speak(u); }catch(e){ no(e); } });
+  const fqFile=(k,L,g)=>new Promise((ok,no)=>{ const a=new Audio('audio/'+L+'/'+k+'.mp3'); FQ_AU=a; a.onended=()=>ok(); a.onerror=()=>no('file'); a.play().catch(no); });
+  const fqPlay=async(keys,btn)=>{ const g=++FQ_GEN, L=FL0; FQ_PLAY=btn; fqLbl(btn,true);
+    try{ speechSynthesis.getVoices(); }catch(_){}
+    for(const k of keys){ if(g!==FQ_GEN) return;
+      const d=fq.querySelector(`[data-fqk="${k}"]`); if(d&&keys.length>1){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'center'}); }
+      try{ await fqFile(k,L,g); }
+      catch(_){ if(g!==FQ_GEN) return; try{ await fqSay(fqTxt(k,L),L); }catch(e){ if(g!==FQ_GEN) return; fqLbl(btn,false); FQ_PLAY=null; if(btn){ const n=document.createElement('div'); n.style.cssText='font-size:12.5px;color:#b45309;margin-top:5px'; n.textContent=FQN[L]||FQN.en; btn.after(n); setTimeout(()=>n.remove(),5000); } return; } }
+    }
+    if(g===FQ_GEN){ fqLbl(btn,false); FQ_PLAY=null; } };
   const paintFaq=(open)=>{ const L=FL0, rtl=L==='ar'||L==='ur';
     fq.innerHTML=`<summary style="cursor:pointer;list-style:none;padding:11px 14px;font-weight:800;font-size:15px;text-align:center">❓ أسئلة شائعة · FAQ <small style="font-weight:600;color:#64748b">· سوالات · प्रश्न</small></summary>
       <div style="padding:0 12px 12px"><div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:8px">${FQL.map(([k,l])=>`<button type="button" data-fql="${k}" style="font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid #1d4ed8;background:${k===L?'#1d4ed8':'#fff'}!important;color:${k===L?'#fff':'#1e3a8a'}!important;-webkit-appearance:none;appearance:none">${l}</button>`).join('')}</div>
-      <div dir="${rtl?'rtl':'ltr'}" style="text-align:${rtl?'right':'left'};display:flex;flex-direction:column;gap:6px">${FAQ.map(([k,ic,q,a])=>`<details data-fqk="${k}" style="border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;background:#f8fafc"><summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none">${ic} ${q[L]||q.en}</summary><div style="margin-top:6px;font-size:14px;line-height:1.7;color:#334155">${a[L]||a.en}</div></details>`).join('')}</div></div>`;
+      <div dir="${rtl?'rtl':'ltr'}" style="text-align:${rtl?'right':'left'};display:flex;flex-direction:column;gap:6px">${FAQ.map(([k,ic,q,a])=>`<details data-fqk="${k}" style="border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;background:#f8fafc"><summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none">${ic} ${q[L]||q.en}</summary><div style="margin-top:6px;font-size:14px;line-height:1.7;color:#334155">${a[L]||a.en}</div><button type="button" data-fqa="${k}" style="margin-top:7px;font:inherit;font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid #f97316;background:#fff7ed!important;color:#9a3412!important;-webkit-appearance:none;appearance:none">${FQS[L]||FQS.en}</button></details>`).join('')}</div>
+      <button type="button" data-fqall="1" style="margin-top:10px;width:100%;font:inherit;font-size:14px;font-weight:800;padding:9px;border-radius:10px;border:0;background:#f97316!important;color:#fff!important;-webkit-appearance:none;appearance:none">${FQP[L]||FQP.en}</button></div>`;
     if(open) fq.open=true;
-    fq.querySelectorAll('[data-fql]').forEach(b=>b.onclick=e=>{ e.preventDefault(); FL0=b.dataset.fql; try{ localStorage.setItem('tcFaqL',FL0); }catch(_){} paintFaq(true); }); };
+    fq.querySelectorAll('[data-fql]').forEach(b=>b.onclick=e=>{ e.preventDefault(); fqStop(); FL0=b.dataset.fql; try{ localStorage.setItem('tcFaqL',FL0); }catch(_){} paintFaq(true); });
+    fq.querySelectorAll('[data-fqa]').forEach(b=>b.onclick=e=>{ e.preventDefault(); const on=FQ_PLAY===b; fqStop(); if(!on) fqPlay([b.dataset.fqa],b); });
+    fq.querySelectorAll('[data-fqall]').forEach(b=>b.onclick=e=>{ e.preventDefault(); const on=FQ_PLAY===b; fqStop(); if(!on) fqPlay(FAQ.map(x=>x[0]),b); }); };
   paintFaq(false);
   window.__tcFaq=(k)=>{ paintFaq(true); const d=fq.querySelector(`[data-fqk="${k}"]`); if(d){ d.open=true; setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'center'}),50); } };
   document.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('[data-faq]'); if(x){ e.preventDefault(); window.__tcFaq(x.dataset.faq); } });
