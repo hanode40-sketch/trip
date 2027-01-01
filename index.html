@@ -3710,9 +3710,9 @@ function capGarage(id){
       const c=pool.filter(x=>x.city===city&&!used.has(x.b)&&x.src!=='today'&&x.at<=sp.s-SUG_MIN).concat(pool.filter(x=>x.city===city&&x.src==='today'&&!R.__u?.has(x.b)&&x.at<=sp.s-SUG_MIN&&!Object.values(R).some(r=>r.b===x.b)))
         .filter(x=>!Object.values(R).some(r=>r&&r.b===x.b));
       const cat=x=>{ const k=(BUSL.find(r=>r[0]===x.b)||[])[2]; return k==='VIP'; }, isW=x=>((BUSL.find(r=>r[0]===x.b)||[])[2]==='WCR'), wcr=busKey(it.bus)==='WHEELCHAIR';
-   if(wcr){ const cw=c.filter(isW); c.length=0; c.push(...cw); } // رحلة كراسي متحركة: تنقترح لها حافلة كراسي بس
-      const idle=x=>sp.s-x.at>=1440?0:1; c.sort((a,b)=>(idle(a)-idle(b))||((cat(a)===vip?0:1)-(cat(b)===vip?0:1))||(wcr?0:(isW(a)?1:0)-(isW(b)?1:0))||a.at-b.at);
-      const pick=c[0]; if(pick){ used.add(pick.b); const w=pick.src==='gar'?'مسجّلة على كراج '+city:pick.src==='mv'?'🔁 منقولة إلى '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t:pick.src==='today'?'تخلص '+pick.du+' الساعة '+pick.t:'وصلت '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t+' ('+pick.du+')'; R[it.duty]={b:pick.b,why:w+(pick.src!=='gar'&&sp.s-pick.at>=1440?' · ⏳ واقفة من '+Math.round((sp.s-pick.at)/60)+' ساعة':''),city,idleH:pick.src!=='gar'?Math.round((sp.s-pick.at)/60):null}; }
+   // رحلة كراسي متحركة: الأولوية لحافلة كراسي، ولو ما فيه ← حافلة عادية
+      const idle=x=>sp.s-x.at>=1440?0:1; c.sort((a,b)=>(wcr?(isW(a)?0:1)-(isW(b)?0:1):0)||(idle(a)-idle(b))||((cat(a)===vip?0:1)-(cat(b)===vip?0:1))||(wcr?0:(isW(a)?1:0)-(isW(b)?1:0))||a.at-b.at);
+      const pick=c[0]; if(pick){ used.add(pick.b); const w=pick.src==='gar'?'مسجّلة على كراج '+city:pick.src==='mv'?'🔁 منقولة إلى '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t:pick.src==='today'?'تخلص '+pick.du+' الساعة '+pick.t:'وصلت '+city+' '+(pick.at>=0?'اليوم':pick.at>=-1440?'أمس':'قبل أمس')+' '+pick.t+' ('+pick.du+')'; R[it.duty]={b:pick.b,why:w+(wcr&&!isW(pick)?' · ♿ ما فيه حافلة كراسي متاحة — هذي عادية':'')+(pick.src!=='gar'&&sp.s-pick.at>=1440?' · ⏳ واقفة من '+Math.round((sp.s-pick.at)/60)+' ساعة':''),city,idleH:pick.src!=='gar'?Math.round((sp.s-pick.at)/60):null}; }
       else R[it.duty]={b:'',city}; });
     R.__idle=pool.filter(x=>x.src!=='today'&&x.src!=='gar'&&!used.has(x.b)&&!Object.values(R).some(r=>r&&r.b===x.b)&&x.at<=0&&x.city&&x.city!==SUG_SKIP).map(x=>({b:x.b,city:x.city,h:Math.round((1440-x.at)/60)}));
     BSUG.memo=R; return R; }
