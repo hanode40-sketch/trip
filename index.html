@@ -5046,7 +5046,7 @@ function capGarage(id){
     const gN=g=>UI_LANG==='en'&&GAR_EN[g]?GAR_EN[g]:g;
     const d0=new Date(), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
     const O=REP_OPTS||{}; REP_OPTS=null;
-    let first=iso(new Date(d0.getFullYear(),d0.getMonth(),1)); const today=iso(d0);
+    let first=iso(new Date(d0.getFullYear(),d0.getMonth()-(d0.getDate()<=7?1:0),1)); const today=iso(d0); // أول أسبوع من الشهر: يبدأ من أول الشهر اللي قبله (عشان السجل ما يطلع فاضي)
     if(O.open||prog){ const ds=SUP_OPEN.map(x=>x.date).filter(Boolean).sort(); if(ds[0]&&ds[0]<first) first=ds[0]; }
     const m=$('supPage'); $('bWrap').classList.add('rep'); window.scrollTo(0,0);
     const LIM=GLIM(), me=String(auth.name||'').trim(), GOPT=LIM||GKNOWN;
