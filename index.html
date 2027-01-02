@@ -3772,7 +3772,7 @@ function clashAsk(it,b,C){ return new Promise(res=>{ const m=modal(`<h3 style="m
   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px"><button class="bbtn" data-close>إلغاء — أختار حافلة ثانية</button><button class="bbtn p" id="clMove">🔁 انقلها لهالواجب (تنشال من ${C.over.map(x=>esc(x.du)).join(' و')})</button></div>`);
   let done=false; const fin=v=>{ if(done) return; done=true; m.remove(); res(v); };
   m.querySelector('#clMove').onclick=()=>fin('move'); new MutationObserver((_,o)=>{ if(!m.isConnected){ o.disconnect(); fin(null); } }).observe(document.body,{childList:true}); }); }
-function farAsk(it,b,C){ return new Promise(res=>{ const w=C.far, where=w.mv?'منقولة إلى '+w.city:'آخر رحلة '+(w.du||'')+(w.y?' (أمس)':'')+' انتهت في '+w.city+' الساعة '+hmS(w.e);
+function farAsk(it,b,C){ return new Promise(res=>{ const w=C.far, where=w.mv?'منقولة إلى '+w.city:'آخر رحلة '+(w.du||'')+(w.y?' (أمس)':'')+' انتهت في '+(w.to?w.to+' ('+w.city+')':w.city)+' الساعة '+hmS(w.e);
   const m=modal(`<h3 style="margin:0 0 8px;color:#b45309">⚠️ الحافلة ${esc(b)} آخر مرة كانت في ${esc(w.city)}</h3>
   <div class="bnote">${esc(where)} — والواجب <b>${esc(it.duty)}</b> يطلع من <b>${esc(C.dep)}</b>. متأكد إنها الحافلة الصح؟</div>
   <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">${['انتقلت فاضية للمدينة','السجل السابق غلط (الحافلة فعلاً هنا)','أخرى'].map((r,i)=>`<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="farR" value="${esc(r)}"${i?'':' checked'}> ${esc(r)}</label>`).join('')}
