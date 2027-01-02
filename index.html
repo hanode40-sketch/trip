@@ -3782,6 +3782,13 @@ function farAsk(it,b,C){ return new Promise(res=>{ const w=C.far, where=w.mv?'م
   m.querySelector('#farOk').onclick=()=>{ const r=(m.querySelector('[name=farR]:checked')||{}).value||'', n=m.querySelector('#farN').value.trim(); fin('📍 من '+w.city+' إلى '+C.dep+': '+r+(n?' — '+n:'')); };
   new MutationObserver((_,o)=>{ if(!m.isConnected){ o.disconnect(); fin(null); } }).observe(document.body,{childList:true}); }); }
 // ⛔ تعارضات اليوم في لوحة الترحيل (نفس الحافلة على واجبين بوقت متداخل)
+function stAsk(b,S0){ return new Promise(res=>{ const m=modal(`<h3 style="margin:0 0 8px;color:#b45309">🛠️ الحافلة ${esc(b)} حالتها «${esc(S0.st)}»</h3>
+  <div class="bnote">${S0.note?esc(S0.note)+' · ':''}${esc(S0.by||'')} ${esc(S0.at||'')}</div>
+  <div class="bnote" style="margin-top:6px">لو الحافلة تصلحت ورجعت للتشغيل، حوّلها «شغالة» عشان تنحسب جاهزة وتنقترح للواجبات.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px"><button class="bbtn" data-close>إلغاء</button><button class="bbtn" id="stKeep">حفظ بدون تغيير الحالة</button><button class="bbtn p" id="stUp">✅ رجعت للتشغيل — حوّلها شغالة</button></div>`);
+  let done=false; const fin=v=>{ if(done) return; done=true; m.remove(); res(v); };
+  m.querySelector('#stUp').onclick=()=>fin('up'); m.querySelector('#stKeep').onclick=()=>fin('keep');
+  new MutationObserver((_,o)=>{ if(!m.isConnected){ o.disconnect(); fin(null); } }).observe(document.body,{childList:true}); }); }
 function busClashAll(){ const by={}; dayItems().forEach(it=>{ const b=busOf(it); if(b) (by[b]=by[b]||[]).push(it); }); const R=[];
   Object.entries(by).forEach(([b,L])=>{ const sp=L.map(it=>({it,sp:sugSpan(it)})).filter(x=>x.sp); for(let i=0;i<sp.length;i++) for(let j=i+1;j<sp.length;j++){ const a=sp[i].sp, c=sp[j].sp; if(a.s<c.e&&c.s<a.e) R.push({b,a:sp[i].it.duty,c:sp[j].it.duty}); } }); return R; }
 async function saveBus(duty,val,opt){
@@ -3791,8 +3798,12 @@ async function saveBus(duty,val,opt){
  if(val&&!opt.force){ const vb=(BUSL.find(x=>x[1]===val&&x[0]!==val)||[])[0]||val, C=busClash(it,vb);
    if(C.over&&C.over.length){ const a=await clashAsk(it,vb,C); if(a!=='move') return;
      for(const x of C.over){ try{ const j=await auth.call('routeBus',{date:x.date,duty:x.du,bus:'',sug:'',note:'🔁 الحافلة '+vb+' انتقلت إلى '+it.duty,sugSt:''}); if(j&&j.ok){ if(x.y){ if(BSUG.by1) delete BSUG.by1[x.du]; } else BUSES[x.du]=j.bus; } else throw new Error((j&&j.error)||'ERR'); }catch(e){ alert(L('ما قدرنا نشيل الحافلة من ','Could not remove the bus from ')+x.du+': '+(e.message||e)); return; } }
-     BSUG.memo=null; }
-   else if(C.far&&!opt.sug){ const r=await farAsk(it,vb,C); if(r==null) return; farNote=r; } }
+     BSUG.memo=null; }   else if(C.far&&!opt.sug){ const r=await farAsk(it,vb,C); if(r==null) return; farNote=r; } }
+ // ✅ حالة الحافلة: فاضية ← تصير «شغالة» لحالها · صيانة/حادث/خارج الخدمة/عرض ← يسأل: رجعت للتشغيل؟
+ let markUp='';
+ if(val&&BSUG.f&&BSUG.f.status){ const vb=(BUSL.find(x=>x[1]===val&&x[0]!==val)||[])[0]||val, S0=BSUG.f.status[vb]||{}, st0=S0.st||'';
+   if(!st0) markUp='auto';
+   else if(['صيانة','حادث','خارج الخدمة','عرض ومناسبات'].includes(st0)){ const a=await stAsk(vb,S0); if(!a) return; if(a==='up') markUp='force'; } }
     const sg=(it.garage||'')!==SUG_SKIP&&BSUG.st===2?(sugAll()[duty]||{}).b||'':'';
     let note='';
     let sugSt='';
@@ -3801,7 +3812,8 @@ async function saveBus(duty,val,opt){
     const hit=BUSL.find(x=>x[1]===val&&x[0]!==val); if(hit) val=hit[0];   // كتب رقم اللوحة بدل رقم الحافلة
     if(farNote) note=note?note+' — '+farNote:farNote;
  const old=BUSES[it.duty]; BUSES[it.duty]=[val,auth.name||'','الحين…']; draw();
- try{ const j=await auth.call('routeBus',{date:it.date,duty:it.duty,bus:val,sug:sg,note,sugSt}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR'); BUSES[it.duty]=j.bus;
+ try{ const j=await auth.call('routeBus',{date:it.date,duty:it.duty,bus:val,sug:sg,note,sugSt,markUp}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR'); BUSES[it.duty]=j.bus;
+ if(j.fleetUp&&BSUG.f&&BSUG.f.status){ BSUG.f.status[j.fleetUp.bus]=j.fleetUp.s; BSUG.memo=null; }
       if(j.fleet&&BSUG.f&&BSUG.f.status){ BSUG.f.status[j.fleet.bus]=j.fleet.s; BSUG.memo=null; }   // الحافلة المقترحة تحولت صيانة/حادث ← تطلع من الاقتراحات
       else if(sugSt&&!j.fleet) setTimeout(()=>alert(L('انحفظ السبب، بس حالة الحافلة '+sg+' ما تغيّرت — السيرفر يحتاج تحديث (Code.gs و Fleet.gs)','Reason saved, but bus '+sg+' status did not change — the server needs an update')),50); }
     catch(e){ BUSES[it.duty]=old; alert(L('ما انحفظ رقم الحافلة: ','Bus number not saved: ')+(e.message||e)); }
