@@ -3549,7 +3549,8 @@ function capGarage(id){
       info.push(`<div class="bwarn" data-sgo="open" style="border-color:#dc2626;cursor:pointer" title="فتح سجل حافلات الإسناد">🛠 <b>${SO.length} بلاغ حافلة إسناد مفتوح</b> — مهمة: حدّد مصير الحافلة المتعطلة (أُصلحت / سُحبت / رجعت / تم التبديل) وأغلق البلاغ. `+
         Object.keys(byD).sort().map(d=>`<a href="#" data-sgo="${esc(d)}" style="color:inherit;font-weight:800">${esc(d.split('-').reverse().slice(0,2).join('/'))}: ${byD[d].map(x=>esc(x.duty)).join('، ')}</a>`).join(' · ')+` <div style="margin-top:10px"><span class="bbtn sm" style="display:inline-block">📝 فتح السجل للتحديث ←</span></div></div>`); }
     { const sa=(typeof specAlert==='function')?(()=>{ try{ return specAlert(); }catch(_){ return ''; } })():''; if(sa) info.push(sa); }
-    if(staleN) info.push(`<div class="bwarn">⚠️ ${staleN} واجب فيه كابتن انرسل له المسار ثم تغيّر الروستر وما عاد في الواجب — اضغط «⚠️ تغيّر بعد الإرسال» وبلّغهم بالإلغاء.</div>`);
+    { const CL=busClashAll(); if(CL.length) info.push(`<div class="bwarn" style="border-color:#fca5a5;background:#fef2f2;color:#991b1b">⛔ <b>${CL.length} حافلة مسجّلة على واجبين بوقت متداخل</b> — وحدة منهم غلط، صحّحها: ${CL.map(x=>`<b>${esc(x.b)}</b> (${esc(x.a)} ↔ ${esc(x.c)})`).join(' · ')}</div>`); }
+ if(staleN) info.push(`<div class="bwarn">⚠️ ${staleN} واجب فيه كابتن انرسل له المسار ثم تغيّر الروستر وما عاد في الواجب — اضغط «⚠️ تغيّر بعد الإرسال» وبلّغهم بالإلغاء.</div>`);
     if(ROSTER&&!ROSTER.__n) info.push('<div class="bwarn">⚠️ ما فيه روستر مرفوع لهذا التاريخ — الواجبات تطلع «لا يعمل اليوم» لين يترفع.</div>');
     if(ROSTER&&ROSTER.__n){   // تطابق الروستر مع الجدول: رحلات في الروستر مو موجودة في الجدول = غالباً روستر قديم أو جدول قديم
       const known=new Set((SCHED||[]).map(t=>nk(t.trip)).concat(EXTRAS.map(x=>nk(x.trip))));
@@ -3754,17 +3755,53 @@ function capGarage(id){
     $m('#swN').oninput=upd; $m('#swX').onclick=()=>done(null); m.onclick=e=>{ if(e.target===m) done(null); };
     $m('#swOk').onclick=()=>{ const w=SUG_WHY.find(x=>x[0]===$m('#swy').dataset.v), n=$m('#swN').value.trim(); if(!w) return;
       done({note:(w[0]==='other'?n:w[1].replace(/^\S+\s/,'')+(n?' — '+n:'')),st:w[2]}); }; }); }
-  async function saveBus(duty,val,opt){
-    const it=dayItems().find(x=>x.duty===duty); if(!it) return;
-    val=String(val||'').trim(); opt=opt||{};
+  /* ⛔ تعارض الحافلة: نفس الحافلة على واجب ثاني بوقت متداخل (حظر) · أو آخر مكان لها مدينة ثانية (تنبيه مع سبب) */
+function busSpanOf(du,off){ const it=DUTIES.find(x=>x.duty===du&&!x.extra)||DUTIES.find(x=>x.duty===du); const sp=it&&sugSpan(it); return sp?{du,s:sp.s-off,e:sp.e-off,fr:sp.fr,to:sp.to}:null; }
+const busNo=v=>String((v||[])[0]||'').replace(/\D/g,'');
+function busClash(it,b){ b=String(b||'').replace(/\D/g,''); const sp=sugSpan(it); if(!b||!sp) return {over:[]}; const L=[];
+  Object.entries(BUSES).forEach(([du,v])=>{ if(du!==it.duty&&busNo(v)===b){ const x=busSpanOf(du,0); if(x){ x.date=it.date; L.push(x); } } });
+  if(BSUG.date===it.date&&BSUG.st===2){ const yd=iso(new Date(new Date(it.date+'T12:00:00').getTime()-864e5)); Object.entries(BSUG.by1||{}).forEach(([du,v])=>{ if(busNo(v)===b){ const x=busSpanOf(du,1440); if(x){ x.y=1; x.date=yd; L.push(x); } } }); }
+  const over=L.filter(x=>x.s<sp.e&&sp.s<x.e), before=L.filter(x=>x.e<=sp.s).sort((a,c)=>c.e-a.e)[0];
+  const S=((BSUG.f&&BSUG.f.status)||{})[b]||{}; let where=before?{city:garOf(before.to),to:before.to,e:before.e,du:before.du,y:before.y}:null;
+  const mv=mvMs(S); if(mv!=null&&(!where||mv>dayMs(it.date,where.e))) where={city:S.mv,mv:1};
+  const dep=garOf(sp.fr)||it.garage||''; return {over,far:where&&where.city&&dep&&where.city!==dep?where:null,dep,sp}; }
+const spT=(x)=>hmS(x.s)+' ← '+hmS(x.e);
+function clashAsk(it,b,C){ return new Promise(res=>{ const m=modal(`<h3 style="margin:0 0 8px;color:#b91c1c">⛔ الحافلة ${esc(b)} مسجّلة على واجب ثاني بنفس الوقت</h3>
+  ${C.over.map(x=>`<div class="bwarn" style="margin:6px 0"><b>${esc(x.du)}</b>${x.y?' <small>(أمس)</small>':''} · ${esc(x.fr)} <span dir="ltr">${spT(x)}</span> ${esc(x.to)}</div>`).join('')}
+  <div class="bnote">هالواجب <b>${esc(it.duty)}</b> · ${esc(C.sp.fr)} <span dir="ltr">${spT(C.sp)}</span> ${esc(C.sp.to)} — الحافلة ما تقدر تكون على الاثنين.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px"><button class="bbtn" data-close>إلغاء — أختار حافلة ثانية</button><button class="bbtn p" id="clMove">🔁 انقلها لهالواجب (تنشال من ${C.over.map(x=>esc(x.du)).join(' و')})</button></div>`);
+  let done=false; const fin=v=>{ if(done) return; done=true; m.remove(); res(v); };
+  m.querySelector('#clMove').onclick=()=>fin('move'); new MutationObserver((_,o)=>{ if(!m.isConnected){ o.disconnect(); fin(null); } }).observe(document.body,{childList:true}); }); }
+function farAsk(it,b,C){ return new Promise(res=>{ const w=C.far, where=w.mv?'منقولة إلى '+w.city:'آخر رحلة '+(w.du||'')+(w.y?' (أمس)':'')+' انتهت في '+w.city+' الساعة '+hmS(w.e);
+  const m=modal(`<h3 style="margin:0 0 8px;color:#b45309">⚠️ الحافلة ${esc(b)} آخر مرة كانت في ${esc(w.city)}</h3>
+  <div class="bnote">${esc(where)} — والواجب <b>${esc(it.duty)}</b> يطلع من <b>${esc(C.dep)}</b>. متأكد إنها الحافلة الصح؟</div>
+  <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">${['انتقلت فاضية للمدينة','السجل السابق غلط (الحافلة فعلاً هنا)','أخرى'].map((r,i)=>`<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="farR" value="${esc(r)}"${i?'':' checked'}> ${esc(r)}</label>`).join('')}
+  <input id="farN" placeholder="ملاحظة (اختياري)" style="padding:9px;border:1px solid #cbd5e1;border-radius:9px;font:inherit"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="bbtn" data-close>إلغاء</button><button class="bbtn p" id="farOk">حفظ الحافلة</button></div>`);
+  let done=false; const fin=v=>{ if(done) return; done=true; m.remove(); res(v); };
+  m.querySelector('#farOk').onclick=()=>{ const r=(m.querySelector('[name=farR]:checked')||{}).value||'', n=m.querySelector('#farN').value.trim(); fin('📍 من '+w.city+' إلى '+C.dep+': '+r+(n?' — '+n:'')); };
+  new MutationObserver((_,o)=>{ if(!m.isConnected){ o.disconnect(); fin(null); } }).observe(document.body,{childList:true}); }); }
+// ⛔ تعارضات اليوم في لوحة الترحيل (نفس الحافلة على واجبين بوقت متداخل)
+function busClashAll(){ const by={}; dayItems().forEach(it=>{ const b=busOf(it); if(b) (by[b]=by[b]||[]).push(it); }); const R=[];
+  Object.entries(by).forEach(([b,L])=>{ const sp=L.map(it=>({it,sp:sugSpan(it)})).filter(x=>x.sp); for(let i=0;i<sp.length;i++) for(let j=i+1;j<sp.length;j++){ const a=sp[i].sp, c=sp[j].sp; if(a.s<c.e&&c.s<a.e) R.push({b,a:sp[i].it.duty,c:sp[j].it.duty}); } }); return R; }
+async function saveBus(duty,val,opt){
+ const it=dayItems().find(x=>x.duty===duty); if(!it) return;
+ val=String(val||'').trim(); opt=opt||{};
+ let farNote='';
+ if(val&&!opt.force){ const vb=(BUSL.find(x=>x[1]===val&&x[0]!==val)||[])[0]||val, C=busClash(it,vb);
+   if(C.over&&C.over.length){ const a=await clashAsk(it,vb,C); if(a!=='move') return;
+     for(const x of C.over){ try{ const j=await auth.call('routeBus',{date:x.date,duty:x.du,bus:'',sug:'',note:'🔁 الحافلة '+vb+' انتقلت إلى '+it.duty,sugSt:''}); if(j&&j.ok){ if(x.y){ if(BSUG.by1) delete BSUG.by1[x.du]; } else BUSES[x.du]=j.bus; } else throw new Error((j&&j.error)||'ERR'); }catch(e){ alert(L('ما قدرنا نشيل الحافلة من ','Could not remove the bus from ')+x.du+': '+(e.message||e)); return; } }
+     BSUG.memo=null; }
+   else if(C.far&&!opt.sug){ const r=await farAsk(it,vb,C); if(r==null) return; farNote=r; } }
     const sg=(it.garage||'')!==SUG_SKIP&&BSUG.st===2?(sugAll()[duty]||{}).b||'':'';
     let note='';
     let sugSt='';
     if(sg&&val&&val!==sg&&!opt.sug){ const r=await sugReason(sg,duty); if(!r) return; note=r.note; sugSt=r.st; if(BSUG.rej) BSUG.rej.add(String(sg)); BSUG.memo=null; }
     if(val&&BUSL.length&&!BUSL.some(x=>x[0]===val||x[1]===val)&&!confirm(L('رقم الحافلة '+val+' مو موجود في سجل الأسطول — تحفظه كذا؟','Bus '+val+' is not in the bus list — save anyway?'))) return;
     const hit=BUSL.find(x=>x[1]===val&&x[0]!==val); if(hit) val=hit[0];   // كتب رقم اللوحة بدل رقم الحافلة
-    const old=BUSES[it.duty]; BUSES[it.duty]=[val,auth.name||'','الحين…']; draw();
-    try{ const j=await auth.call('routeBus',{date:it.date,duty:it.duty,bus:val,sug:sg,note,sugSt}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR'); BUSES[it.duty]=j.bus;
+    if(farNote) note=note?note+' — '+farNote:farNote;
+ const old=BUSES[it.duty]; BUSES[it.duty]=[val,auth.name||'','الحين…']; draw();
+ try{ const j=await auth.call('routeBus',{date:it.date,duty:it.duty,bus:val,sug:sg,note,sugSt}); if(!j||!j.ok) throw new Error((j&&j.error)||'ERR'); BUSES[it.duty]=j.bus;
       if(j.fleet&&BSUG.f&&BSUG.f.status){ BSUG.f.status[j.fleet.bus]=j.fleet.s; BSUG.memo=null; }   // الحافلة المقترحة تحولت صيانة/حادث ← تطلع من الاقتراحات
       else if(sugSt&&!j.fleet) setTimeout(()=>alert(L('انحفظ السبب، بس حالة الحافلة '+sg+' ما تغيّرت — السيرفر يحتاج تحديث (Code.gs و Fleet.gs)','Reason saved, but bus '+sg+' status did not change — the server needs an update')),50); }
     catch(e){ BUSES[it.duty]=old; alert(L('ما انحفظ رقم الحافلة: ','Bus number not saved: ')+(e.message||e)); }
